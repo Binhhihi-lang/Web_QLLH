@@ -44,8 +44,100 @@ tags:
     description: Quản lý bản ghi đã xóa mềm và khôi phục (SCR-45, ADMIN)
   - name: Lịch học
     description: Lịch tổng hợp theo vai trò, BR-06 và BR-22
+  - name: Thông báo
+    description: Thông báo trong ứng dụng theo tài khoản đang đăng nhập
 
 paths:
+  /notifications:
+    get:
+      tags: [Thông báo]
+      summary: Lấy danh sách thông báo của tôi
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Danh sách phân trang, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/TrangThongBao' }
+        '401': { $ref: '#/components/responses/Loi401' }
+        '403': { $ref: '#/components/responses/Loi403' }
+        '422': { $ref: '#/components/responses/Loi422' }
+  /notifications/unread-count:
+    get:
+      tags: [Thông báo]
+      summary: Đếm thông báo chưa đọc của tôi
+      responses:
+        '200':
+          description: Số thông báo chưa đọc
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  message: { type: string }
+                  data:
+                    type: object
+                    required: [so_luong]
+                    properties:
+                      so_luong: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Loi401' }
+        '403': { $ref: '#/components/responses/Loi403' }
+  /notifications/{notification}/read:
+    patch:
+      tags: [Thông báo]
+      summary: Đánh dấu thông báo của tôi đã đọc
+      parameters:
+        - name: notification
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Thông báo đã cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  message: { type: string }
+                  data: { $ref: '#/components/schemas/ThongBao' }
+        '401': { $ref: '#/components/responses/Loi401' }
+        '403': { $ref: '#/components/responses/Loi403' }
+        '404': { $ref: '#/components/responses/Loi404' }
+  /notifications/read-all:
+    post:
+      tags: [Thông báo]
+      summary: Đánh dấu tất cả thông báo của tôi đã đọc
+      responses:
+        '200':
+          description: Đã đánh dấu tất cả đã đọc
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  message: { type: string }
+                  data:
+                    type: object
+                    required: [so_luong]
+                    properties:
+                      so_luong: { type: integer, const: 0 }
+        '401': { $ref: '#/components/responses/Loi401' }
+        '403': { $ref: '#/components/responses/Loi403' }
   /schedules:
     get:
       tags: [Lịch học]
@@ -3285,6 +3377,35 @@ components:
         type: integer
 
   schemas:
+    ThongBao:
+      type: object
+      required: [id, ma_loai, tieu_de, noi_dung, duong_dan, du_lieu, da_doc, tao_luc]
+      properties:
+        id: { type: string, format: uuid }
+        ma_loai: { type: string }
+        tieu_de: { type: string }
+        noi_dung: { type: string }
+        duong_dan: { type: string, nullable: true }
+        du_lieu: { type: object, additionalProperties: true }
+        da_doc: { type: boolean }
+        tao_luc: { type: string, format: date-time, nullable: true }
+
+    TrangThongBao:
+      type: object
+      required: [items, phan_trang]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ThongBao' }
+        phan_trang:
+          type: object
+          required: [trang_hien_tai, trang_cuoi, moi_trang, tong_so]
+          properties:
+            trang_hien_tai: { type: integer }
+            trang_cuoi: { type: integer }
+            moi_trang: { type: integer }
+            tong_so: { type: integer }
+
     LichHoc:
       type: object
       required: [id, ngay_hoc, gio_bat_dau, gio_ket_thuc, trang_thai, ly_do_huy, lop_hoc_phan, mon_hoc, hoc_ky, giang_vien, phong_hoc]

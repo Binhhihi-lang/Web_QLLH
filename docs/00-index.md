@@ -21,6 +21,10 @@ Phiên bản tài liệu: **v0.4** — cập nhật ngày 2026-10-26
 | [08-roadmap.md](08-roadmap.md) | Kế hoạch triển khai 10 tuần | ✅ Đã chốt | Thứ tự công việc |
 | [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống: sơ đồ tổng thể, backend, frontend, ERD, chỉ số sức khoẻ, phát hiện (3 chặn deploy / 15 nên sửa / 5 ghi nhận) — đo 2026-11-09 | ✅ Dùng được | Bức tranh kỹ thuật để review, bàn giao, thuyết trình |
 | [09-kien-truc-he-thong.html](09-kien-truc-he-thong.html) | Bản trực quan của `09` (mở bằng trình duyệt, tự chứa, có dark mode) | ✅ Dùng được | Trình bày, đọc nhanh |
+| [10-quy-trinh-lam-viec.md](10-quy-trinh-lam-viec.md) | Quy trình vận hành, 6 luật và số đo kinh tế đa agent | ✅ Dùng được | Điều phối công việc, QA |
+| [11-dac-ta-phan-quyen-khoa-ky-dashboard.md](11-dac-ta-phan-quyen-khoa-ky-dashboard.md) | Đặc tả phân quyền, khóa kỳ và dashboard | ✅ Dùng được | Phân quyền & dashboard |
+| [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | 🚧 Đang triển khai | Hệ thống thông báo |
+| [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
 | [tong-quan-kien-truc.html](tong-quan-kien-truc.html) | Sơ đồ kiến trúc trực quan (mở bằng trình duyệt) | ✅ Dùng được | Thuyết trình, giới thiệu dự án |
 

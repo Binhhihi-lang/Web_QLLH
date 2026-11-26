@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 
 class DangKyHocPhanService
 {
+    public function __construct(private readonly ThongBaoService $thongBaoService) {}
+
     /** @return array<int, array<string, mixed>> */
     public function dangKyHangLoat(LopHocPhan $lop, array $sinhVienIds, int $nguoiThucHienId): array
     {
@@ -153,6 +155,17 @@ class DangKyHocPhanService
                     ],
                     nguoiThucHienId: $nguoiThucHienId,
                 );
+
+                if ($sinhVien->user !== null) {
+                    $this->thongBaoService->gui(
+                        $sinhVien->user,
+                        'DANG_KY_HOC_PHAN',
+                        'Đã được đăng ký học phần',
+                        'Quản trị viên đã đăng ký bạn vào lớp '.$lop->ma_lop_hp.'.',
+                        '/dang-ky-cua-toi',
+                        ['lop_hoc_phan_id' => $lop->id],
+                    );
+                }
             }
 
             return $dangKy->fresh()->load($this->quanHeResource());
@@ -162,7 +175,7 @@ class DangKyHocPhanService
     public function huy(DangKyHocPhan $dangKy, User $nguoiThucHien, ?string $lyDo = null): DangKyHocPhan
     {
         return DB::transaction(function () use ($dangKy, $nguoiThucHien, $lyDo) {
-            $dangKy = DangKyHocPhan::query()->with('lopHocPhan.hocKy')->lockForUpdate()->findOrFail($dangKy->id);
+            $dangKy = DangKyHocPhan::query()->with(['lopHocPhan.hocKy', 'sinhVien.user'])->lockForUpdate()->findOrFail($dangKy->id);
             if ($dangKy->trang_thai !== DangKyHocPhan::ACTIVE) {
                 throw new LoiNghiepVu('DUPLICATE_ENROLLMENT', 'Đăng ký này đã được hủy.');
             }
@@ -189,6 +202,17 @@ class DangKyHocPhanService
                     ['trang_thai' => DangKyHocPhan::ACTIVE],
                     ['trang_thai' => DangKyHocPhan::CANCELLED, 'ly_do_huy' => $lyDo],
                     nguoiThucHienId: $nguoiThucHien->id);
+
+                if ($dangKy->sinhVien?->user !== null) {
+                    $this->thongBaoService->gui(
+                        $dangKy->sinhVien->user,
+                        'HUY_DANG_KY_HOC_PHAN',
+                        'Đăng ký học phần đã bị hủy',
+                        'Quản trị viên đã hủy đăng ký lớp '.$dangKy->lopHocPhan->ma_lop_hp.'.',
+                        '/dang-ky-cua-toi',
+                        ['lop_hoc_phan_id' => $dangKy->lopHocPhan->id],
+                    );
+                }
             }
 
             return $dangKy->fresh()->load($this->quanHeResource());
