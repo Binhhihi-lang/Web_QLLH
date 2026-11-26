@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 import { KhoaInput, KhoaNganhService } from '@core/services/khoa-nganh.service';
@@ -87,8 +88,12 @@ import { KhoaInput, KhoaNganhService } from '@core/services/khoa-nganh.service';
           </div>
         </section>
         <div class="hanh-dong">
-          <a class="nut-huy" routerLink="/khoa">Hủy</a>
+          <a class="nut-huy" routerLink="/khoa">
+            <span class="material-icons" aria-hidden="true">close</span>
+            Hủy
+          </a>
           <app-button type="submit" [loading]="dangGui()">
+            <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
             {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo khoa' }}
           </app-button>
         </div>
@@ -126,6 +131,7 @@ export class KhoaForm {
   private readonly service = inject(KhoaNganhService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly thamSoId = this.route.snapshot.paramMap.get('id');
 
   readonly id = this.layId(this.thamSoId);
@@ -192,6 +198,7 @@ export class KhoaForm {
     request.subscribe({
       next: () => {
         this.dangGui.set(false);
+        this.toast.hien(this.laChinhSua ? 'Cập nhật khoa thành công.' : 'Tạo khoa thành công.', 'success');
         void this.router.navigate(['/khoa']);
       },
       error: (error: unknown) => this.xuLyLoi(error),
@@ -232,7 +239,9 @@ export class KhoaForm {
         ),
       );
     }
-    this.loiChung.set(this.thongBaoLoi(error));
+    const msg = this.thongBaoLoi(error);
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 
   private thongBaoLoi(error: unknown): string {

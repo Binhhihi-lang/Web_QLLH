@@ -18,7 +18,7 @@ description: >-
    - **Frontend:** Model/Service (bám `docs/04`) → Mock Registry (`core/mock/registry/...`) → Standalone Component + Signals (tái sử dụng `shared/ui/*`) → Route & Menu (`vai_tro` khớp `data.roles`) → Spec Test.
 6. **Chạy Cổng:** `powershell -NoProfile -ExecutionPolicy Bypass -File tools/qllh-gate.ps1 -Target changed`.
 7. **Kiểm chứng:** Xác nhận output thật từ gate; nếu là UI, kiểm tra trình duyệt (desktop 1440px, mobile 390px, dark mode, console 0 lỗi).
-8. **Báo cáo:** Nêu rõ số đo trước/sau, danh sách file đã sửa/tạo, và việc còn lại (nếu có). Chỉ `git commit` / `git merge` / `git push` khi người dùng yêu cầu rõ ràng (dưới tên `ChuBinh05`, không gắn AI agent).
+8. **Báo cáo:** Nêu rõ số đo trước/sau, danh sách file đã sửa/tạo, và việc còn lại (nếu có). Chỉ `git commit` / `git merge` / `git push` khi người dùng yêu cầu rõ ràng (dùng cấu hình Git của máy thành viên, không gắn AI agent).
 
 ---
 

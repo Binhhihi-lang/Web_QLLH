@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\BuoiHoc;
+use App\Models\ChuongTrinhDaoTao;
+use App\Models\ChuongTrinhMon;
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
 use App\Models\HocKy;
 use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\MonHoc;
+use App\Models\Nganh;
 use App\Models\PhongHoc;
 use App\Models\SinhVien;
 use App\Models\User;
@@ -165,6 +168,39 @@ class DangKyHocPhanTest extends TestCase
             ->deleteJson("/api/enrollments/{$dangKy->id}", ['ly_do' => 'Điều chỉnh danh sách'])
             ->assertStatus(409)
             ->assertJsonPath('ma_loi', 'HAS_GRADE_OR_ATTENDANCE');
+    }
+
+    public function test_chan_admin_huy_dang_ky_khi_hoc_ky_da_dong_hoac_da_chot_diem(): void
+    {
+        $hocKy = HocKy::factory()->create(['trang_thai' => HocKy::CLOSED]);
+        $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
+        $sinhVien = SinhVien::factory()->create();
+        $dangKy = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lop->id,
+            'dang_ky_boi' => $this->admin->id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/enrollments/{$dangKy->id}", ['ly_do' => 'Thử hủy khi kỳ đã đóng'])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'SEMESTER_CLOSED');
+
+        $hocKyMo = $this->hocKyTrongDot();
+        $lopChotDiem = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyMo->id,
+            'chot_diem_luc' => now(),
+        ]);
+        $dangKyChot = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopChotDiem->id,
+            'dang_ky_boi' => $this->admin->id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/enrollments/{$dangKyChot->id}", ['ly_do' => 'Thử hủy khi đã chốt điểm'])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'GRADE_LOCKED');
     }
 
     public function test_chan_dang_ky_trung_mon_va_trung_lich(): void
@@ -358,6 +394,56 @@ class DangKyHocPhanTest extends TestCase
             ->getJson('/api/enrollments')
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    public function test_sinh_vien_khoa_cuoi_vuot_8_ky_duoc_dang_ky_mon_thuoc_ctdt(): void
+    {
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K63',
+            'nam_nhap_hoc' => 2021,
+        ]);
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K63',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K63',
+            'ten' => 'CTĐT K63',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+        $monKyCuoi = MonHoc::factory()->create();
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $monKyCuoi->id,
+            'ky_thu' => 8,
+            'bat_buoc' => true,
+        ]);
+
+        $svUser = User::factory()->sinhVien()->create();
+        SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+        ]);
+
+        // Năm học 2026-2027 kỳ 2 với K63 (nhập học 2021) => kỳ thứ 12 > 8 kỳ chính khóa.
+        $hocKy = HocKy::factory()->create([
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 2,
+            'mo_dang_ky_luc' => now()->subDay(),
+            'dong_dang_ky_luc' => now()->addDay(),
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+        $lop = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKy->id,
+            'mon_hoc_id' => $monKyCuoi->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
+            ->assertCreated();
     }
 
     private function hocKyTrongDot(): HocKy

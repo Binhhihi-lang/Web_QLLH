@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHocPhan } from '@core/models/dao-tao.model';
@@ -111,9 +112,17 @@ const BANG_DIEM = {
   tong_tin_chi: 5,
 };
 
-function taoComponent() {
+function taoComponent(tuyChon?: {
+  khoaHoc?: string;
+  namNhapHoc?: number;
+  kyDangMo?: { id: number; label: string; nam_hoc?: string; ky_thu?: number; trang_thai: string };
+  bangDiem?: typeof BANG_DIEM;
+}) {
+  const dsHocKy = tuyChon?.kyDangMo
+    ? [...HOC_KY.slice(0, 6), tuyChon.kyDangMo]
+    : HOC_KY;
   const lopHocPhan = {
-    layTuyChon: vi.fn(() => of(HOC_KY)),
+    layTuyChon: vi.fn(() => of(dsHocKy)),
     layDanhSach: vi.fn(() =>
       of({
         data: [LOP],
@@ -136,14 +145,31 @@ function taoComponent() {
     ),
     dangKyCuaToi: vi.fn(() => of({})),
   };
-  const chuongTrinh = { layCuaToi: vi.fn(() => of(CTDT)) };
+  const ct: ChuongTrinhDaoTao = tuyChon?.khoaHoc
+    ? { ...CTDT, khoa_hoc: tuyChon.khoaHoc, so_nam: 4, so_ky: 8 }
+    : CTDT;
+  const chuongTrinh = { layCuaToi: vi.fn(() => of(ct)) };
   const lichHoc = { layTatCa: vi.fn(() => of([])) };
-  const diem = { layDiemCuaToi: vi.fn(() => of(BANG_DIEM)) };
-  const auth = { nguoiDung: () => null };
+  const diem = { layDiemCuaToi: vi.fn(() => of(tuyChon?.bangDiem ?? BANG_DIEM)) };
+  const auth = {
+    nguoiDung: () =>
+      tuyChon?.khoaHoc
+        ? {
+            vai_tro: 'SINH_VIEN',
+            ho_so: {
+              ho_ten: 'Nguyễn Khóa Cuối',
+              ma_sv: 'SV63001',
+              khoa_hoc: tuyChon.khoaHoc,
+              nam_nhap_hoc: tuyChon.namNhapHoc ?? 2021,
+            },
+          }
+        : null,
+  };
 
   TestBed.configureTestingModule({
     imports: [DangKyHocPhanSinhVien],
     providers: [
+      provideRouter([]),
       { provide: LopHocPhanService, useValue: lopHocPhan },
       { provide: DangKyService, useValue: dangKy },
       { provide: ChuongTrinhService, useValue: chuongTrinh },
@@ -220,5 +246,68 @@ describe('DangKyHocPhanSinhVien', () => {
     expect(diem.layDiemCuaToi).toHaveBeenCalledTimes(6);
     expect(el.textContent).toContain('Kỹ thuật phần mềm nhập môn');
     expect(el.textContent).not.toContain('Giải tích 2');
+  });
+
+  it('closes the open class/schedule card panel when switching to another tab', () => {
+    const { fixture } = taoComponent();
+    const el: HTMLElement = fixture.nativeElement;
+
+    el.querySelector<HTMLTableRowElement>('tr.dong-chon')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('section.panel')).not.toBeNull();
+
+    const tabNguyenVong = [...el.querySelectorAll<HTMLButtonElement>('.thanh-tab button')].find((b) =>
+      b.textContent?.includes('Môn nguyện vọng'),
+    )!;
+    tabNguyenVong.click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('section.panel')).toBeNull();
+    expect(fixture.componentInstance.monDangChon()).toBeNull();
+  });
+
+  it('shows debt warning and auto-selects retake tab for a K63 student past 8 regular terms with failed subjects', () => {
+    const { fixture } = taoComponent({
+      khoaHoc: 'K63',
+      namNhapHoc: 2021,
+      kyDangMo: {
+        id: 7,
+        label: 'Học kỳ 2 năm học 2026-2027',
+        nam_hoc: '2026-2027',
+        ky_thu: 2,
+        trang_thai: 'UPCOMING',
+      },
+      bangDiem: BANG_DIEM,
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    const text: string = el.textContent ?? '';
+
+    expect(text).not.toContain('đang ở học kỳ thứ 12');
+    expect(text).toContain('đã kết thúc lộ trình chính khóa 8 học kỳ');
+    expect(text).toContain('Học lại');
+    expect(fixture.componentInstance.tab()).toBe('hoc-lai');
+  });
+
+  it('shows completion message when a K63 student past 8 regular terms has no failed subjects', () => {
+    const { fixture } = taoComponent({
+      khoaHoc: 'K63',
+      namNhapHoc: 2021,
+      kyDangMo: {
+        id: 7,
+        label: 'Học kỳ 2 năm học 2026-2027',
+        nam_hoc: '2026-2027',
+        ky_thu: 2,
+        trang_thai: 'UPCOMING',
+      },
+      bangDiem: {
+        ...BANG_DIEM,
+        mon_hoc: [BANG_DIEM.mon_hoc[1]], // Toàn bộ đều DAT, không có KHONG_DAT
+      },
+    });
+    const text: string = fixture.nativeElement.textContent ?? '';
+
+    expect(text).not.toContain('đang ở học kỳ thứ 12');
+    expect(text).toContain('Bạn đã hoàn thành toàn bộ các học phần trong chương trình đào tạo');
+    expect(text).toContain('Bạn đã hoàn thành chương trình đào tạo');
   });
 });

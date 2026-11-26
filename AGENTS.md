@@ -3,7 +3,7 @@
 ## Quy tắc của người dùng
 
 - Chỉ thực hiện `git commit`, `git merge`, `git push` khi người dùng yêu cầu rõ ràng; không tự ý commit/push khi chưa được giao.
-- Khi commit/merge/push thay người dùng, luôn dùng thông tin tác giả của người dùng (`ChuBinh05` <`chutienbinh060205@gmail.com`>), **tuyệt đối không** gắn `Co-Authored-By` hay bất kỳ dấu vết AI agent nào vào commit message.
+- Khi commit/merge/push thay người dùng, luôn dùng thông tin tác giả từ cấu hình Git trên máy hiện tại (`git config user.name` / `git config user.email`), **tuyệt đối không** gắn `Co-Authored-By` hay bất kỳ dấu vết AI agent nào vào commit message.
 - Khi bắt đầu một công việc code, tạo và checkout nhánh mới trước khi chỉnh sửa (trừ khi người dùng yêu cầu làm tiếp trên nhánh hiện tại). Dùng tên nhánh ngắn, tiếng Việt không dấu, mô tả rõ phạm vi công việc.
 - Commit message viết bằng tiếng Việt không dấu (hoặc theo quy ước dự án), ngắn gọn, nêu đúng thay đổi.
 - Với công việc frontend, ưu tiên giao diện đẹp, bám design system hiện có, responsive trên các kích thước màn hình và chất lượng Lighthouse tốt.

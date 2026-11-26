@@ -65,14 +65,175 @@ a {
   }
 }
 /* Thông báo dùng chung ở góc trên bên phải. */
+.mat-mdc-snack-bar-container.app-toast {
+  margin: 16px 20px 0 0 !important;
+  z-index: 1400;
+}
+
 .app-toast .mdc-snackbar__surface {
   color: var(--color-ink) !important;
   background: var(--color-surface) !important;
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-lg, 0 8px 24px rgb(15 23 42 / 16%));
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg, 0 12px 28px rgb(15 23 42 / 18%));
+  min-width: 300px;
 }
 
-.app-toast-success .mdc-snackbar__surface { border-left: 4px solid var(--color-success); }
-.app-toast-info .mdc-snackbar__surface { border-left: 4px solid var(--color-info); }
-.app-toast-warning .mdc-snackbar__surface { border-left: 4px solid var(--color-warning); }
-.app-toast-danger .mdc-snackbar__surface { border-left: 4px solid var(--color-danger); }
+.app-toast .mat-mdc-snack-bar-action {
+  color: var(--color-primary) !important;
+  font-weight: 650;
+}
+
+.app-toast-success .mdc-snackbar__surface {
+  border-color: rgba(21, 128, 61, 0.35);
+  border-left: 5px solid var(--color-success);
+}
+.app-toast-info .mdc-snackbar__surface {
+  border-color: rgba(3, 105, 161, 0.35);
+  border-left: 5px solid var(--color-info);
+}
+.app-toast-warning .mdc-snackbar__surface {
+  border-color: rgba(180, 83, 9, 0.35);
+  border-left: 5px solid var(--color-warning);
+}
+.app-toast-danger .mdc-snackbar__surface {
+  border-color: rgba(190, 18, 60, 0.4);
+  border-left: 5px solid var(--color-danger);
+}
+
+/* Đồng bộ chuẩn button cụ thể cho các nút thao tác, quay lại, hủy, xóa lọc toàn hệ thống. */
+.nut-sua,
+.nut-trang-thai,
+.nut-thao-tac,
+.nut-hanh-dong,
+.nut-chi-tiet,
+.nut-nho,
+.thu-lai,
+.nut-thu-lai,
+.nut-xem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1.5px solid rgba(15, 76, 129, 0.28);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nut-sua:hover:not(:disabled),
+.nut-trang-thai:hover:not(:disabled),
+.nut-thao-tac:hover:not(:disabled),
+.nut-hanh-dong:hover:not(:disabled),
+.nut-chi-tiet:hover:not(:disabled),
+.nut-nho:hover:not(:disabled),
+.thu-lai:hover:not(:disabled),
+.nut-thu-lai:hover:not(:disabled),
+.nut-xem:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.nut-xoa,
+.nut-thao-tac.nut-huy,
+.nut-thao-tac.nguy-hiem,
+.nut-hanh-dong.nguy-hiem,
+.nut-nho.nguy-hiem,
+.nut-trang-thai.nut-dong-ky {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1.5px solid rgba(190, 18, 60, 0.35);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nut-xoa:hover:not(:disabled),
+.nut-thao-tac.nut-huy:hover:not(:disabled),
+.nut-thao-tac.nguy-hiem:hover:not(:disabled),
+.nut-hanh-dong.nguy-hiem:hover:not(:disabled),
+.nut-nho.nguy-hiem:hover:not(:disabled),
+.nut-trang-thai.nut-dong-ky:hover:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-primary);
+}
+
+.xoa-loc,
+.nut-xoa-loc,
+.nut-quay-lai,
+.nut-huy:not(.nut-thao-tac),
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.xoa-loc:hover:not(:disabled),
+.nut-xoa-loc:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+  border-color: rgba(190, 18, 60, 0.45);
+  color: var(--color-danger);
+}
+
+.nut-quay-lai:hover:not(:disabled),
+.nut-huy:not(.nut-thao-tac):hover:not(:disabled),
+.back:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.nut-sua .material-icons,
+.nut-trang-thai .material-icons,
+.nut-thao-tac .material-icons,
+.nut-hanh-dong .material-icons,
+.nut-chi-tiet .material-icons,
+.nut-nho .material-icons,
+.thu-lai .material-icons,
+.nut-thu-lai .material-icons,
+.nut-xem .material-icons,
+.nut-xoa .material-icons,
+.xoa-loc .material-icons,
+.nut-xoa-loc .material-icons,
+.nut-quay-lai .material-icons,
+.nut-huy .material-icons,
+.back .material-icons {
+  font-size: 16px;
+  line-height: 1;
+}

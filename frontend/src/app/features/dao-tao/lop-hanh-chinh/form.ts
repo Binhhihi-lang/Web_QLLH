@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TuyChonNganh } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 import { LopHanhChinhInput, LopHanhChinhService } from './lop-hanh-chinh.service';
@@ -136,8 +137,12 @@ import { LopHanhChinhInput, LopHanhChinhService } from './lop-hanh-chinh.service
         </section>
 
         <div class="hanh-dong">
-          <a class="nut-huy" routerLink="/lop-hanh-chinh">Hủy</a>
+          <a class="nut-huy" routerLink="/lop-hanh-chinh">
+            <span class="material-icons" aria-hidden="true">close</span>
+            Hủy
+          </a>
           <app-button type="submit" [loading]="dangGui()">
+            <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
             {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo lớp' }}
           </app-button>
         </div>
@@ -304,6 +309,7 @@ export class LopHanhChinhForm {
   private readonly service = inject(LopHanhChinhService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly thamSoId = this.route.snapshot.paramMap.get('id');
 
   readonly id = this.layId(this.thamSoId);
@@ -397,20 +403,24 @@ export class LopHanhChinhForm {
     request.subscribe({
       next: (saved) => {
         this.dangGui.set(false);
+        this.toast.hien(this.laChinhSua ? 'Cập nhật lớp hành chính thành công.' : 'Tạo lớp hành chính thành công.', 'success');
         void this.router.navigate(['/lop-hanh-chinh', saved.id]);
       },
       error: (error: unknown) => {
         this.dangGui.set(false);
         if (error instanceof HttpErrorResponse && error.status === 422) {
           this.loiApi.set(error.error?.errors ?? {});
-          this.loiChung.set(error.error?.message ?? 'Dữ liệu không hợp lệ.');
+          const msg = error.error?.message ?? 'Dữ liệu không hợp lệ.';
+          this.loiChung.set(msg);
+          this.toast.hien(msg, 'danger');
           return;
         }
-        this.loiChung.set(
+        const msg =
           error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
             ? error.error.message
-            : 'Không thể lưu lớp. Kiểm tra kết nối rồi thử lại.',
-        );
+            : 'Không thể lưu lớp. Kiểm tra kết nối rồi thử lại.';
+        this.loiChung.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

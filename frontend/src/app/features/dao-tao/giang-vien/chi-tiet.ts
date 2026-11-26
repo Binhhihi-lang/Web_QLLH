@@ -94,42 +94,6 @@ import { StatusBadge } from '@shared/ui/status-badge';
       margin: 0 auto;
     }
 
-    .nut-quay-lai {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--color-ink-muted);
-      font-size: var(--text-small);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .nut-quay-lai:hover {
-      color: var(--color-primary);
-    }
-
-    .nut-quay-lai .material-icons,
-    .nut-sua .material-icons {
-      font-size: 18px;
-    }
-
-    .nut-sua {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 12px;
-      border-radius: var(--radius);
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      font-size: var(--text-small);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .nut-sua:hover {
-      filter: brightness(0.95);
-    }
-
     .khung {
       max-width: 880px;
       overflow: hidden;

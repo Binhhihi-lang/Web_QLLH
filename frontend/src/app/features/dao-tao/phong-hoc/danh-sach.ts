@@ -6,6 +6,7 @@ import { PhongHoc } from '@core/models/dao-tao.model';
 import { KetQuaHangLoat, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -79,12 +80,11 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
           </select>
         </label>
         <div class="cum-nut">
-          <app-button variant="primary" size="sm" (click)="apDungLoc()">
-            <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-            Áp dụng
-          </app-button>
           @if (coLoc()) {
-            <button type="button" class="xoa-loc" (click)="xoaLoc()">Xóa bộ lọc</button>
+            <button type="button" class="xoa-loc" (click)="xoaLoc()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+              Xóa bộ lọc
+            </button>
           }
         </div>
       </div>
@@ -351,24 +351,14 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       vertical-align: middle;
     }
 
-    .xoa-loc,
     .dong-ket-qua {
       min-height: 36px;
-      border: 0;
+      border: 1px solid var(--color-border);
       border-radius: var(--radius);
-      background: transparent;
+      background: var(--color-surface);
       color: var(--color-ink-muted);
       font: 600 var(--text-small) var(--font-body);
       cursor: pointer;
-    }
-
-    .xoa-loc {
-      padding: 7px 9px;
-    }
-
-    .xoa-loc:hover {
-      background: var(--color-danger-soft);
-      color: var(--color-danger);
     }
 
     .ket-qua {
@@ -442,28 +432,9 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
     .nhom-thao-tac {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       flex-wrap: wrap;
       min-width: 140px;
-    }
-
-    .nut-sua {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      min-height: 32px;
-      padding: 4px 7px;
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--color-primary);
-      font: 600 var(--text-caption) var(--font-body);
-      text-decoration: none;
-      cursor: pointer;
-    }
-
-    .nut-sua:hover:not(:disabled) {
-      background: var(--color-primary-soft);
     }
 
     .nut-sua:focus-visible,
@@ -474,21 +445,9 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       outline-offset: 2px;
     }
 
-    .nut-sua .material-icons {
-      font-size: 17px;
-    }
-
     .nut-sua:disabled {
       cursor: wait;
       opacity: 0.6;
-    }
-
-    .nut-xoa {
-      color: var(--color-danger);
-    }
-
-    .nut-xoa:hover:not(:disabled) {
-      background: var(--color-danger-soft);
     }
 
     .chi-xem {
@@ -538,6 +497,7 @@ export class PhongHocDanhSach {
   private readonly service = inject(PhongHocService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly dangTai = signal(true);
@@ -617,6 +577,7 @@ export class PhongHocDanhSach {
 
   doiLocTrangThai(event: Event): void {
     this.locTrangThai.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -675,13 +636,15 @@ export class PhongHocDanhSach {
         this.phongChoXoa.set(null);
         this.daChon.update((ids) => ids.filter((id) => Number(id) !== phong.id));
         if (this.rows().length === 1 && this.trang > 1) this.trang -= 1;
+        this.toast.hien(`Đã xóa phòng học ${phong.ma_phong}.`, 'success');
         this.tai();
       },
       error: (error: HttpErrorResponse) => {
         this.dangXoa.set(false);
-        this.lyDoChanXoa.set(
-          error.error?.message ?? 'Không xóa được phòng học. Kiểm tra kết nối rồi thử lại.',
-        );
+        const msg =
+          error.error?.message ?? 'Không xóa được phòng học. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChanXoa.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -724,9 +687,10 @@ export class PhongHocDanhSach {
       },
       error: (error: HttpErrorResponse) => {
         this.dangHangLoat.set(false);
-        this.loi.set(
-          error.error?.message ?? 'Không thể hoàn thành thao tác hàng loạt. Vui lòng thử lại.',
-        );
+        const msg =
+          error.error?.message ?? 'Không thể hoàn thành thao tác hàng loạt. Vui lòng thử lại.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -740,6 +704,10 @@ export class PhongHocDanhSach {
   private xongHangLoat(result: KetQuaHangLoat): void {
     this.dangHangLoat.set(false);
     this.ketQuaHangLoat.set(result);
+    this.toast.hien(
+      `Đã xử lý ${result.thanh_cong}/${result.chi_tiet.length} phòng học.`,
+      result.that_bai > 0 ? 'warning' : 'success',
+    );
     this.daChon.set(
       result.chi_tiet.filter((row) => row.ket_qua === 'THAT_BAI').map((row) => row.id),
     );

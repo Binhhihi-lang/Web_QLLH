@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { HocKy, TrangThaiHocKy } from '@core/models/dao-tao.model';
 import { PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { NgayVnPipe } from '@shared/pipes/ngay-vn.pipe';
@@ -99,12 +100,11 @@ type HanhDong = { loai: 'trang-thai'; hocKy: HocKy; trangThai: TrangThaiHocKy } 
           </select>
         </label>
         <div class="cum-nut">
-          <app-button variant="primary" size="sm" (click)="apDungLoc()">
-            <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-            Áp dụng
-          </app-button>
           @if (coLoc()) {
-            <button type="button" class="xoa-loc" (click)="xoaLoc()">Xóa bộ lọc</button>
+            <button type="button" class="xoa-loc" (click)="xoaLoc()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+              Xóa bộ lọc
+            </button>
           }
         </div>
       </div>
@@ -326,22 +326,6 @@ type HanhDong = { loai: 'trang-thai'; hocKy: HocKy; trangThai: TrangThaiHocKy } 
       vertical-align: middle;
     }
 
-    .xoa-loc {
-      min-height: 36px;
-      padding: 7px 9px;
-      border: 0;
-      border-radius: var(--radius);
-      background: transparent;
-      color: var(--color-ink-muted);
-      font: 600 var(--text-small) var(--font-body);
-      cursor: pointer;
-    }
-
-    .xoa-loc:hover {
-      background: var(--color-danger-soft);
-      color: var(--color-danger);
-    }
-
     .loi-thao-tac {
       display: block;
       margin-bottom: 12px;
@@ -362,43 +346,9 @@ type HanhDong = { loai: 'trang-thai'; hocKy: HocKy; trangThai: TrangThaiHocKy } 
     .nhom-thao-tac {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       flex-wrap: wrap;
       min-width: 145px;
-    }
-
-    .nut-sua,
-    .nut-trang-thai,
-    .nut-xoa {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      min-height: 32px;
-      padding: 4px 7px;
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: transparent;
-      font: 600 var(--text-caption) var(--font-body);
-      text-decoration: none;
-      cursor: pointer;
-    }
-
-    .nut-sua,
-    .nut-trang-thai {
-      color: var(--color-primary);
-    }
-
-    .nut-xoa {
-      color: var(--color-danger);
-    }
-
-    .nut-sua:hover,
-    .nut-trang-thai:hover {
-      background: var(--color-primary-soft);
-    }
-
-    .nut-xoa:hover {
-      background: var(--color-danger-soft);
     }
 
     .nut-sua:focus-visible,
@@ -407,12 +357,6 @@ type HanhDong = { loai: 'trang-thai'; hocKy: HocKy; trangThai: TrangThaiHocKy } 
     .xoa-loc:focus-visible {
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
-    }
-
-    .nut-sua .material-icons,
-    .nut-trang-thai .material-icons,
-    .nut-xoa .material-icons {
-      font-size: 17px;
     }
 
     .nut-sua:disabled,
@@ -444,6 +388,9 @@ export class HocKyDanhSach {
   private readonly service = inject(HocKyService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private namHocTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly dangTai = signal(true);
@@ -480,6 +427,9 @@ export class HocKyDanhSach {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.namHocTimer) clearTimeout(this.namHocTimer);
+    });
     this.tai();
   }
 
@@ -526,14 +476,18 @@ export class HocKyDanhSach {
 
   doiNamHoc(event: Event): void {
     this.locNamHoc.set((event.target as HTMLInputElement).value);
+    if (this.namHocTimer) clearTimeout(this.namHocTimer);
+    this.namHocTimer = setTimeout(() => this.apDungLoc(), 300);
   }
 
   doiKyThu(event: Event): void {
     this.locKyThu.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   doiTrangThai(event: Event): void {
     this.locTrangThai.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -639,6 +593,13 @@ export class HocKyDanhSach {
       if (action.loai === 'xoa' && this.rows().length === 1 && this.trang > 1) {
         this.trang -= 1;
       }
+      const msg =
+        action.loai === 'xoa'
+          ? `Đã xóa học kỳ ${action.hocKy.ten_hoc_ky}.`
+          : action.trangThai === 'ONGOING'
+            ? `Đã bắt đầu học kỳ ${action.hocKy.ten_hoc_ky}.`
+            : `Đã đóng học kỳ ${action.hocKy.ten_hoc_ky}.`;
+      this.toast.hien(msg, 'success');
       this.tai();
     };
     const xuLyLoi = (error: HttpErrorResponse) => {
@@ -647,6 +608,7 @@ export class HocKyDanhSach {
         error.error?.message ?? 'Không thể hoàn thành thao tác. Vui lòng kiểm tra và thử lại.';
       this.loiXacNhan.set(message);
       this.loiThaoTac.set(message);
+      this.toast.hien(message, 'danger');
     };
 
     if (action.loai === 'xoa') {

@@ -53,21 +53,36 @@ export type NutCo = 'sm' | 'md';
     .co-sm {
       font-size: 13px;
       padding: 6px 12px;
+      min-height: 34px;
     }
 
     .co-md {
       font-size: 14.5px;
-      padding: 10px 18px;
+      padding: 9px 16px;
+      min-height: 40px;
+    }
+
+    :host ::ng-deep .material-icons {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .co-sm ::ng-deep .material-icons {
+      font-size: 16px;
     }
 
     /* ---- Biến thể ---- */
     .bt-primary {
       background: var(--color-primary);
       color: var(--color-on-primary);
+      border-color: var(--color-primary);
+      box-shadow: 0 1px 2px rgb(15 76 129 / 18%);
     }
 
     .bt-primary:hover:not(:disabled) {
       background: var(--color-primary-hover);
+      border-color: var(--color-primary-hover);
+      box-shadow: 0 3px 8px rgb(15 76 129 / 24%);
     }
 
     .bt-secondary {
@@ -77,37 +92,46 @@ export type NutCo = 'sm' | 'md';
     }
 
     .bt-secondary:hover:not(:disabled) {
-      background: var(--color-surface-alt);
-      border-color: var(--color-ink-subtle);
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
     }
 
     .bt-ghost {
-      background: transparent;
+      background: var(--color-surface-alt);
       color: var(--color-primary);
-      border-color: transparent;
+      border-color: var(--color-border);
     }
 
     .bt-ghost:hover:not(:disabled) {
       background: var(--color-primary-soft);
+      border-color: var(--color-primary);
     }
 
     .bt-danger {
       background: var(--color-danger);
       color: var(--color-on-primary);
+      border-color: var(--color-danger);
+      box-shadow: 0 1px 2px rgb(190 18 60 / 18%);
     }
 
     .bt-danger:hover:not(:disabled) {
       background: var(--color-danger-hover);
+      border-color: var(--color-danger-hover);
+      box-shadow: 0 3px 8px rgb(190 18 60 / 24%);
     }
 
     .bt-text {
-      background: transparent;
-      color: var(--color-ink-muted);
-      padding-left: 6px;
-      padding-right: 6px;
+      background: var(--color-surface-alt);
+      color: var(--color-ink);
+      border-color: var(--color-border);
+      padding-left: 12px;
+      padding-right: 12px;
     }
 
     .bt-text:hover:not(:disabled) {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
       color: var(--color-primary);
     }
 

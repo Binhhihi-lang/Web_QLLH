@@ -37,7 +37,10 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
     } @else if (loiTai()) {
       <app-alert muc="danger" title="Không tải được cấu hình">
         {{ loiTai() }}
-        <button type="button" class="nut-thu-lai" (click)="tai()">Thử lại</button>
+        <button type="button" class="nut-thu-lai" (click)="tai()">
+          <span class="material-icons" aria-hidden="true">refresh</span>
+          Thử lại
+        </button>
       </app-alert>
     } @else {
       @if (!dangOTrangChiTiet()) {
@@ -102,6 +105,7 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
         </div>
         <div class="hanh-dong-bo-loc">
           <button type="button" class="nut-xoa-loc" [disabled]="!coBoLoc()" (click)="xoaLoc()">
+            <span class="material-icons" aria-hidden="true">filter_alt_off</span>
             Xóa bộ lọc
           </button>
         </div>
@@ -154,6 +158,7 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
                           type="button"
                           (click)="$event.stopPropagation(); suaHocKy(hocKy)"
                         >
+                          <span class="material-icons" aria-hidden="true">edit</span>
                           Sửa
                         </app-button>
                       }
@@ -174,13 +179,18 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
       @if (hocKyDangChon(); as hocKy) {
         @if (dangOTrangChiTiet()) {
           <div class="dieu-huong-chi-tiet">
-            <button type="button" class="nut-xem" (click)="veDanhSach()">
+            <button type="button" class="nut-quay-lai" (click)="veDanhSach()">
+              <span class="material-icons" aria-hidden="true">arrow_back</span>
               Quay lại danh sách cấu hình
             </button>
             @if (!dangSua() && hocKy.trang_thai === 'UPCOMING') {
-              <app-button type="button" (click)="suaHocKy(hocKy)">Sửa cấu hình</app-button>
+              <app-button type="button" (click)="suaHocKy(hocKy)">
+                <span class="material-icons" aria-hidden="true">edit</span>
+                Sửa cấu hình
+              </app-button>
             } @else if (dangSua()) {
               <button type="button" class="nut-xem" (click)="chonHocKy(hocKy)">
+                <span class="material-icons" aria-hidden="true">visibility</span>
                 Xem chi tiết
               </button>
             }
@@ -374,10 +384,11 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
                           <td>
                             <button
                               type="button"
-                              class="nut-hanh-dong"
+                              class="nut-hanh-dong nut-xoa"
                               [attr.aria-label]="'Xóa khoảng điểm ' + (i + 1)"
                               (click)="xoaKhoang(i)"
                             >
+                              <span class="material-icons" aria-hidden="true">delete</span>
                               Xóa
                             </button>
                           </td>
@@ -427,7 +438,10 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
       } @else if (dangOTrangChiTiet()) {
         <app-alert muc="warning" title="Không tìm thấy học kỳ">
           Học kỳ trong đường dẫn không tồn tại hoặc không còn khả dụng.
-          <button type="button" class="nut-thu-lai" (click)="veDanhSach()">Về danh sách</button>
+          <button type="button" class="nut-thu-lai" (click)="veDanhSach()">
+            <span class="material-icons" aria-hidden="true">arrow_back</span>
+            Về danh sách
+          </button>
         </app-alert>
       }
     }
@@ -484,17 +498,6 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
       display: flex;
       justify-content: flex-end;
       margin-top: -4px;
-    }
-    .nut-xoa-loc {
-      padding: 6px 10px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius);
-      background: var(--color-surface);
-      color: var(--color-primary);
-      cursor: pointer;
-      font: inherit;
-      font-size: var(--text-small);
-      font-weight: 600;
     }
     .nut-xoa-loc:disabled {
       color: var(--color-ink-muted);
@@ -597,16 +600,6 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
       background: var(--color-surface-muted, var(--color-border));
       color: var(--color-ink-muted);
     }
-    .nut-xem,
-    .nut-thu-lai {
-      border: 0;
-      background: none;
-      color: var(--color-primary);
-      cursor: pointer;
-      font: inherit;
-      font-weight: 600;
-      white-space: nowrap;
-    }
     .rong {
       padding: 24px;
       color: var(--color-ink-muted);
@@ -653,22 +646,6 @@ type KhoaKhoang = 'tu' | 'den' | 'chu' | 'he_4' | 'xep_loai' | 'dat';
     td input,
     td select {
       min-width: 86px;
-    }
-    .nut-hanh-dong {
-      min-height: 32px;
-      padding: 5px 9px;
-      border: 1px solid var(--color-danger);
-      border-radius: var(--radius);
-      background: var(--color-surface);
-      color: var(--color-danger);
-      cursor: pointer;
-      font: inherit;
-      font-size: var(--text-caption);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .nut-hanh-dong:hover {
-      background: var(--color-danger-soft);
     }
     .loi-truong {
       margin: 0;

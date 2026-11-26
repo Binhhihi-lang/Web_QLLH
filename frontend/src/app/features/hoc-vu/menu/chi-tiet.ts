@@ -5,6 +5,7 @@ import { MenuApi, MenuInput, MenuService } from '@core/services/menu.service';
 import { danhGiaDuongDanMenu } from '@core/utils/menu-url';
 import { routes } from '../../../app.routes';
 import { AppAlert } from '@shared/ui/app-alert';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 
 type VaiTroMenu = 'ADMIN' | 'GIANG_VIEN' | 'SINH_VIEN';
@@ -102,9 +103,13 @@ interface MenuForm {
             </label>
             <div class="hanh-dong">
               <button class="nut nut-chinh" type="submit" [disabled]="dangLuu()">
+                <span class="material-icons" aria-hidden="true">save</span>
                 {{ dangLuu() ? 'Đang lưu…' : 'Lưu thay đổi' }}
               </button>
-              <button class="nut nut-phu" type="button" [routerLink]="['/menu', item.id]">Hủy</button>
+              <button class="nut nut-phu" type="button" [routerLink]="['/menu', item.id]">
+                <span class="material-icons" aria-hidden="true">close</span>
+                Hủy
+              </button>
             </div>
           </form>
         </section>
@@ -125,15 +130,21 @@ interface MenuForm {
     } @else if (loi()) {
       <app-alert muc="danger" title="Không thể tải menu">
         {{ loi() }}
-        <button class="nut-thu-lai" type="button" (click)="taiMenu()">Thử tải lại</button>
+        <button class="nut-thu-lai" type="button" (click)="taiMenu()">
+          <span class="material-icons" aria-hidden="true">refresh</span>
+          Thử tải lại
+        </button>
       </app-alert>
-      <button class="nut nut-phu" type="button" routerLink="/menu">Quay lại danh sách</button>
+      <button class="nut nut-phu" type="button" routerLink="/menu">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        Quay lại danh sách
+      </button>
     } @else {
       <p class="trang-thai" role="status" aria-busy="true">Đang tải thông tin menu…</p>
     }
   `,
   styles: `
-    :host{display:block}.nut{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 13px;border:1px solid transparent;border-radius:var(--radius);font:600 var(--text-small) var(--font-body);text-decoration:none;cursor:pointer}.nut:disabled{opacity:.55;cursor:not-allowed}.nut-chinh{background:var(--color-primary);color:var(--color-on-primary)}.nut-phu{background:var(--color-surface);border-color:var(--color-border);color:var(--color-ink)}.the{margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}h2{margin:0 0 14px;color:var(--color-ink);font-size:var(--text-h3);font-weight:600}form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}label{display:grid;gap:6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}input:not([type=checkbox]),select{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}input:focus,select:focus{outline:2px solid var(--color-primary);outline-offset:1px}.trang-thai{display:flex;align-items:center;gap:8px;padding-top:24px}.trang-thai input{width:16px;height:16px;accent-color:var(--color-primary)}.hanh-dong{display:flex;align-items:center;gap:8px;grid-column:1/-1}.thong-tin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;padding:0;overflow:hidden;background:var(--color-border)}.thong-tin div{display:grid;gap:6px;padding:18px;background:var(--color-surface)}small{color:var(--color-ink-muted);font-size:var(--text-caption)}strong,code{font-size:var(--text-small);overflow-wrap:anywhere}.trang-thai[role=status]{padding:16px;color:var(--color-ink-muted);font-size:var(--text-small)}.nut-thu-lai{padding:5px 7px;border:0;background:transparent;color:var(--color-primary);font:600 var(--text-caption) var(--font-body);cursor:pointer}.canh-bao-url{color:var(--color-on-warning-soft);font-size:var(--text-caption);font-weight:500;line-height:1.5}.canh-bao-url.la-loi{color:var(--color-danger)}.vai-tro{grid-column:1/-1;margin:0;padding:10px 12px 12px;border:1px solid var(--color-border);border-radius:var(--radius)}.vai-tro legend{padding:0 6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.vai-tro .o-vai-tro{display:inline-flex;align-items:center;gap:7px;margin-right:16px;color:var(--color-ink);font-size:var(--text-small);font-weight:400;cursor:pointer}.vai-tro .o-vai-tro input{width:16px;height:16px;accent-color:var(--color-primary)}.goi-y-vai-tro{display:block;margin-top:6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:400}@media(max-width:800px){form,.thong-tin{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.the{padding:12px}form,.thong-tin{grid-template-columns:1fr}.trang-thai{padding-top:0}.hanh-dong{flex-wrap:wrap}}
+    :host{display:block}.nut{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 13px;border:1px solid transparent;border-radius:var(--radius);font:600 var(--text-small) var(--font-body);text-decoration:none;cursor:pointer}.nut:disabled{opacity:.55;cursor:not-allowed}.nut-chinh{background:var(--color-primary);color:var(--color-on-primary)}.nut-phu{background:var(--color-surface);border-color:var(--color-border);color:var(--color-ink)}.the{margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}h2{margin:0 0 14px;color:var(--color-ink);font-size:var(--text-h3);font-weight:600}form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}label{display:grid;gap:6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}input:not([type=checkbox]),select{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}input:focus,select:focus{outline:2px solid var(--color-primary);outline-offset:1px}.trang-thai{display:flex;align-items:center;gap:8px;padding-top:24px}.trang-thai input{width:16px;height:16px;accent-color:var(--color-primary)}.hanh-dong{display:flex;align-items:center;gap:8px;grid-column:1/-1}.thong-tin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;padding:0;overflow:hidden;background:var(--color-border)}.thong-tin div{display:grid;gap:6px;padding:18px;background:var(--color-surface)}small{color:var(--color-ink-muted);font-size:var(--text-caption)}strong,code{font-size:var(--text-small);overflow-wrap:anywhere}.trang-thai[role=status]{padding:16px;color:var(--color-ink-muted);font-size:var(--text-small)}.canh-bao-url{color:var(--color-on-warning-soft);font-size:var(--text-caption);font-weight:500;line-height:1.5}.canh-bao-url.la-loi{color:var(--color-danger)}.vai-tro{grid-column:1/-1;margin:0;padding:10px 12px 12px;border:1px solid var(--color-border);border-radius:var(--radius)}.vai-tro legend{padding:0 6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.vai-tro .o-vai-tro{display:inline-flex;align-items:center;gap:7px;margin-right:16px;color:var(--color-ink);font-size:var(--text-small);font-weight:400;cursor:pointer}.vai-tro .o-vai-tro input{width:16px;height:16px;accent-color:var(--color-primary)}.goi-y-vai-tro{display:block;margin-top:6px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:400}@media(max-width:800px){form,.thong-tin{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.the{padding:12px}form,.thong-tin{grid-template-columns:1fr}.trang-thai{padding-top:0}.hanh-dong{flex-wrap:wrap}}
   `,
 })
 export class MenuChiTiet {
@@ -141,6 +152,7 @@ export class MenuChiTiet {
   private readonly service = inject(MenuService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(AppToastService);
   private readonly id = Number(this.route.snapshot.paramMap.get('id'));
 
   readonly dangSua = this.route.snapshot.data['editMode'] === true;
@@ -248,11 +260,14 @@ export class MenuChiTiet {
     this.service.capNhat(this.id, payload).subscribe({
       next: () => {
         this.dangLuu.set(false);
+        this.toast.hien('Cập nhật mục menu thành công.', 'success');
         void this.router.navigate(['/menu', this.id]);
       },
       error: (error: unknown) => {
         this.dangLuu.set(false);
-        this.loi.set(this.thongBaoLoi(error));
+        const msg = this.thongBaoLoi(error);
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

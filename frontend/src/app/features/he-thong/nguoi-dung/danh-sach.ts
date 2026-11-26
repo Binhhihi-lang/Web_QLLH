@@ -19,6 +19,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { KetQuaDong, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -46,7 +47,10 @@ import { StatusBadge } from '@shared/ui/status-badge';
       title="Người dùng"
       description="Quản lý tài khoản quản trị, giảng viên và sinh viên. Chỉ xóa được tài khoản quản trị khác; tài khoản giảng viên/sinh viên được xóa ở màn hồ sơ tương ứng."
     >
-      <app-button variant="primary" routerLink="/nguoi-dung/them">Thêm người dùng</app-button>
+      <app-button variant="primary" routerLink="/nguoi-dung/them">
+        <span class="material-icons" aria-hidden="true">person_add</span>
+        Thêm người dùng
+      </app-button>
     </app-page-header>
 
     @if (thongBao()) {
@@ -89,7 +93,10 @@ import { StatusBadge } from '@shared/ui/status-badge';
           <option value="false">Đã khóa</option>
         </select>
       </label>
-      <app-button variant="secondary" size="sm" (click)="xoaLoc()">Xóa bộ lọc</app-button>
+      <app-button variant="secondary" size="sm" (click)="xoaLoc()">
+        <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+        Xóa bộ lọc
+      </app-button>
     </div>
 
     @if (soDongDaChon() > 0) {
@@ -102,6 +109,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
             [loading]="dangHangLoat()"
             (click)="capNhatTrangThaiHangLoat(true)"
           >
+            <span class="material-icons" aria-hidden="true">check_circle_outline</span>
             Kích hoạt
           </app-button>
           <app-button
@@ -110,6 +118,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
             [loading]="dangHangLoat()"
             (click)="capNhatTrangThaiHangLoat(false)"
           >
+            <span class="material-icons" aria-hidden="true">lock_outline</span>
             Khóa
           </app-button>
         </div>
@@ -154,12 +163,19 @@ import { StatusBadge } from '@shared/ui/status-badge';
       </ng-template>
       <ng-template appOTuyChinh="thao_tac" let-row>
         <div class="nhom-thao-tac">
-          <button type="button" class="nut-hanh-dong" (click)="moChinhSua(row)">Sửa</button>
+          <button type="button" class="nut-hanh-dong" (click)="moChinhSua(row)">
+            <span class="material-icons" aria-hidden="true">edit</span>
+            Sửa
+          </button>
           <button type="button" class="nut-hanh-dong" (click)="hoiDatLaiMatKhau(row)">
+            <span class="material-icons" aria-hidden="true">lock_reset</span>
             Đặt lại mật khẩu
           </button>
           @if (row.vai_tro === 'ADMIN' && row.id !== currentUserId()) {
-            <button type="button" class="nut-hanh-dong nut-xoa" (click)="hoiXoa(row)">Xóa</button>
+            <button type="button" class="nut-hanh-dong nut-xoa" (click)="hoiXoa(row)">
+              <span class="material-icons" aria-hidden="true">delete</span>
+              Xóa
+            </button>
           }
         </div>
       </ng-template>
@@ -292,11 +308,12 @@ import { StatusBadge } from '@shared/ui/status-badge';
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       min-height: 32px;
-      padding: 5px 9px;
-      border: 1px solid var(--color-border);
+      padding: 5px 10px;
+      border: 1.5px solid rgba(15, 76, 129, 0.28);
       border-radius: var(--radius);
-      background: var(--color-surface);
+      background: var(--color-primary-soft);
       color: var(--color-primary);
       cursor: pointer;
       font: inherit;
@@ -310,18 +327,25 @@ import { StatusBadge } from '@shared/ui/status-badge';
     }
     .nut-hanh-dong:hover {
       border-color: var(--color-primary);
-      background: var(--color-primary-soft);
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+    .nut-hanh-dong .material-icons {
+      font-size: 16px;
     }
     .nut-hanh-dong:focus-visible {
       outline: 2px solid var(--color-primary);
       outline-offset: 2px;
     }
     .nut-xoa {
+      background: var(--color-danger-bg);
       color: var(--color-danger);
-      border-color: var(--color-danger);
+      border-color: rgba(190, 18, 60, 0.35);
     }
     .nut-xoa:hover {
-      background: var(--color-danger-soft);
+      background: var(--color-danger);
+      border-color: var(--color-danger);
+      color: var(--color-on-primary);
     }
     .lop-phu {
       position: fixed;
@@ -378,6 +402,7 @@ export class NguoiDungDanhSach {
   private readonly service = inject(NguoiDungService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(AppToastService);
   private readonly hopMatKhau = viewChild<ElementRef<HTMLElement>>('hopMatKhau');
   private readonly tieuDeMatKhau = viewChild<ElementRef<HTMLHeadingElement>>('tieuDeMatKhau');
 
@@ -497,20 +522,24 @@ export class NguoiDungDanhSach {
     this.dangHangLoat.set(true);
     this.service.doiTrangThaiHangLoat(ids, trangThai).subscribe({
       next: (result) => {
+        const msg = `Đã cập nhật ${result.thanh_cong}/${result.chi_tiet.length} tài khoản${result.that_bai > 0 ? `; ${result.that_bai} tài khoản không thể cập nhật.` : '.'}`;
         this.thongBao.set({
           muc: result.that_bai > 0 ? 'warning' : 'success',
-          noiDung: `Đã cập nhật ${result.thanh_cong}/${result.chi_tiet.length} tài khoản${result.that_bai > 0 ? `; ${result.that_bai} tài khoản không thể cập nhật.` : '.'}`,
+          noiDung: msg,
         });
+        this.toast.hien(msg, result.that_bai > 0 ? 'warning' : 'success');
         this.loiHangLoat.set(result.chi_tiet.filter((dong) => dong.ket_qua === 'THAT_BAI'));
         this.daChon.set([]);
         this.dangHangLoat.set(false);
         this.taiDanhSach();
       },
       error: (error) => {
+        const msg = error?.error?.message ?? 'Không cập nhật được trạng thái.';
         this.thongBao.set({
           muc: 'danger',
-          noiDung: error?.error?.message ?? 'Không cập nhật được trạng thái.',
+          noiDung: msg,
         });
+        this.toast.hien(msg, 'danger');
         this.loiHangLoat.set([]);
         this.dangHangLoat.set(false);
       },
@@ -529,16 +558,20 @@ export class NguoiDungDanhSach {
       next: () => {
         this.taiKhoanCanXoa.set(null);
         this.dangXoa.set(false);
-        this.thongBao.set({ muc: 'success', noiDung: `Đã xóa tài khoản ${user.email}.` });
+        const msg = `Đã xóa tài khoản ${user.email}.`;
+        this.thongBao.set({ muc: 'success', noiDung: msg });
+        this.toast.hien(msg, 'success');
         this.taiDanhSach();
       },
       error: (error) => {
         this.taiKhoanCanXoa.set(null);
         this.dangXoa.set(false);
+        const msg = error?.error?.message ?? 'Không xóa được tài khoản.';
         this.thongBao.set({
           muc: 'danger',
-          noiDung: error?.error?.message ?? 'Không xóa được tài khoản.',
+          noiDung: msg,
         });
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -556,16 +589,19 @@ export class NguoiDungDanhSach {
         this.taiKhoanCanDatLai.set(null);
         this.dangDatLai.set(false);
         this.matKhauTam.set(response.mat_khau_moi);
+        this.toast.hien(`Đã đặt lại mật khẩu cho ${user.email}.`, 'success');
         this.daSaoChep.set(false);
         this.loiSaoChep.set(null);
       },
       error: (error) => {
         this.taiKhoanCanDatLai.set(null);
         this.dangDatLai.set(false);
+        const msg = error?.error?.message ?? 'Không đặt lại được mật khẩu.';
         this.thongBao.set({
           muc: 'danger',
-          noiDung: error?.error?.message ?? 'Không đặt lại được mật khẩu.',
+          noiDung: msg,
         });
+        this.toast.hien(msg, 'danger');
       },
     });
   }

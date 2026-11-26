@@ -9,24 +9,27 @@ use App\Models\Nganh;
 use Illuminate\Database\Seeder;
 
 /**
- * Chương trình đào tạo mẫu: mỗi ngành × mỗi khóa đang áp dụng có một chương trình,
- * mỗi chương trình có đủ 30 môn của khoa CNTT chia theo kỳ thứ 1–10.
+ * Chương trình đào tạo mẫu: mỗi ngành × mỗi khóa đang áp dụng có một chương trình
+ * chuẩn 4 năm (8 học kỳ), gồm đủ 30 môn của khoa CNTT chia theo kỳ thứ 1–8.
  *
  * Chạy SAU `DanhMucSeeder` (cần ngành + môn có sẵn).
  *
- * Chia kỳ: 30 môn rải đều 10 kỳ, mỗi kỳ 3 môn. Môn cuối (Thực tập tốt nghiệp,
- * Đồ án chuyên ngành) để kỳ 9–10 cho hợp lý.
+ * Chia kỳ: 28 môn đầu rải đều Kỳ 1–7 (4 môn/kỳ); Kỳ 8 (kỳ cuối) gồm 2 môn
+ * Thực tập tốt nghiệp (`MH029`) và Đồ án tốt nghiệp (`MH030`).
  */
 class ChuongTrinhDaoTaoSeeder extends Seeder
 {
     public function run(): void
     {
+        $monIds = MonHoc::query()->orderBy('id')->pluck('id')->all();
+
         if (ChuongTrinhDaoTao::query()->exists()) {
+            $this->dongBoChuongTrinhHienCo($monIds);
+
             return;
         }
 
         $nganh = Nganh::query()->orderBy('id')->get(['id', 'ma_nganh', 'ten_nganh']);
-        $monIds = MonHoc::query()->orderBy('id')->pluck('id')->all();
 
         if ($nganh->isEmpty() || $monIds === []) {
             return;
@@ -58,22 +61,18 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
 
         ChuongTrinhDaoTao::query()->insert($rowsCt);
 
-        // Sinh môn cho từng chương trình vừa tạo.
+        // Sinh môn cho từng chương trình vừa tạo theo chuẩn 8 kỳ.
         $chuongTrinhs = ChuongTrinhDaoTao::query()->orderBy('id')->get(['id']);
-        $soMon = count($monIds);
-        $soKy = 10;
 
         foreach ($chuongTrinhs as $ct) {
             foreach ($monIds as $viTri => $monId) {
-                // Môn thứ i rơi vào kỳ (i / 3) + 1, chặn trên ở 10.
-                $kyThu = min($soKy, intdiv($viTri, 3) + 1);
+                [$kyThu, $batBuoc] = $this->phanBoMonTheoKy($viTri);
 
                 $rowsMon[] = [
                     'chuong_trinh_id' => $ct->id,
                     'mon_hoc_id' => $monId,
                     'ky_thu' => $kyThu,
-                    // Ba môn cuối (đồ án, thực tập, pháp luật) là tự chọn.
-                    'bat_buoc' => $viTri < $soMon - 3,
+                    'bat_buoc' => $batBuoc,
                     'created_at' => $bayGio,
                     'updated_at' => $bayGio,
                 ];
@@ -83,5 +82,49 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
         foreach (array_chunk($rowsMon, 500) as $chunk) {
             ChuongTrinhMon::query()->insert($chunk);
         }
+    }
+
+    /**
+     * Đồng bộ cấu hình 4 năm / 8 kỳ và phân bổ lại kỳ 1–8 cho dữ liệu hiện có.
+     *
+     * @param  array<int, int>  $monIds
+     */
+    private function dongBoChuongTrinhHienCo(array $monIds): void
+    {
+        if ($monIds === []) {
+            return;
+        }
+
+        ChuongTrinhDaoTao::query()->update([
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'updated_at' => now(),
+        ]);
+
+        foreach ($monIds as $viTri => $monId) {
+            [$kyThu, $batBuoc] = $this->phanBoMonTheoKy($viTri);
+
+            ChuongTrinhMon::query()
+                ->where('mon_hoc_id', $monId)
+                ->update([
+                    'ky_thu' => $kyThu,
+                    'bat_buoc' => $batBuoc,
+                    'updated_at' => now(),
+                ]);
+        }
+    }
+
+    /**
+     * @return array{0: int, 1: bool}
+     */
+    private function phanBoMonTheoKy(int $viTri): array
+    {
+        // Kỳ 8 (kỳ cuối): 2 môn Thực tập tốt nghiệp và Đồ án tốt nghiệp (bắt buộc).
+        if ($viTri >= 28) {
+            return [8, true];
+        }
+
+        // Kỳ 1–7: mỗi kỳ 4 môn; 4 môn kỳ 7 đánh dấu tự chọn định hướng.
+        return [intdiv($viTri, 4) + 1, $viTri < 24];
     }
 }

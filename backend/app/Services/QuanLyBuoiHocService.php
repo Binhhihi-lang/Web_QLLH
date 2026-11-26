@@ -254,6 +254,10 @@ class QuanLyBuoiHocService
      */
     public function huy(BuoiHoc $buoi, ?string $lyDo, bool $xacNhan, User $nguoiThucHien): BuoiHoc
     {
+        $buoi->loadMissing('lopHocPhan.hocKy');
+        $lop = $buoi->lopHocPhan;
+        $this->kiemTraLopChoGhi($lop);
+
         $daDay = $buoi->trang_thai === BuoiHoc::DONE;
 
         if ($daDay && ! $nguoiThucHien->laAdmin()) {
@@ -265,8 +269,6 @@ class QuanLyBuoiHocService
         if ($soDiemDanh > 0 && ! $daDay) {
             $this->kiemTraChuaCoDiemDanh($buoi, $xacNhan);
         }
-
-        $lop = $buoi->lopHocPhan;
 
         return DB::transaction(function () use ($buoi, $lop, $lyDo, $daDay, $soDiemDanh, $nguoiThucHien) {
             if ($daDay) {
@@ -314,11 +316,14 @@ class QuanLyBuoiHocService
 
     public function moLai(BuoiHoc $buoi, int $nguoiThucHienId): BuoiHoc
     {
+        $buoi->loadMissing('lopHocPhan.hocKy');
+        $lop = $buoi->lopHocPhan;
+        $this->kiemTraLopChoGhi($lop);
+
         if ($buoi->trang_thai !== BuoiHoc::CANCELLED) {
             throw new LoiNghiepVu('DELETE_BLOCKED', 'Chỉ mở lại buổi đang bị hủy.');
         }
 
-        $lop = $buoi->lopHocPhan;
         $duLieu = [
             'ngay_hoc' => $buoi->ngay_hoc->toDateString(),
             'gio_bat_dau' => substr($buoi->gio_bat_dau, 0, 5),
@@ -356,6 +361,9 @@ class QuanLyBuoiHocService
 
     public function xoa(BuoiHoc $buoi, bool $xacNhan, int $nguoiThucHienId): void
     {
+        $buoi->loadMissing('lopHocPhan.hocKy');
+        $this->kiemTraLopChoGhi($buoi->lopHocPhan);
+
         $this->kiemTraChuaCoDiemDanh($buoi, $xacNhan);
 
         DB::transaction(function () use ($buoi, $nguoiThucHienId) {
@@ -434,12 +442,18 @@ class QuanLyBuoiHocService
 
     private function kiemTraLopChoGhi(LopHocPhan $lop): void
     {
-        if ($lop->trang_thai === LopHocPhan::CANCELLED) {
-            throw new LoiNghiepVu('SECTION_NOT_OPEN', 'Lớp học phần đã hủy, không xếp lịch được.');
-        }
+        $lop->loadMissing('hocKy');
 
         if ($lop->hocKy?->trang_thai === HocKy::CLOSED) {
-            throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã kết thúc, không xếp lịch được.');
+            throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể thay đổi lịch học.');
+        }
+
+        if ($lop->daChotDiem()) {
+            throw new LoiNghiepVu('GRADE_LOCKED', 'Lớp học phần đã chốt điểm, không thể thay đổi lịch học.');
+        }
+
+        if ($lop->trang_thai === LopHocPhan::CANCELLED) {
+            throw new LoiNghiepVu('SECTION_NOT_OPEN', 'Lớp học phần đã hủy, không thể thay đổi lịch học.');
         }
     }
 

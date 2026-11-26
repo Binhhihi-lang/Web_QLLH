@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SinhVien } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
@@ -119,6 +120,7 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
           </label>
           @if (coLocRoster()) {
             <button type="button" class="xoa-loc-sinh-vien" (click)="xoaLocDanhSach()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
               Xóa bộ lọc
             </button>
           }
@@ -143,6 +145,7 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
               <strong>Lớp chưa có sinh viên</strong>
               <p>Gán sinh viên hiện có vào lớp để cập nhật danh sách.</p>
               <app-button type="button" variant="secondary" (click)="moHopGanSinhVien()">
+                <span class="material-icons" aria-hidden="true">person_add</span>
                 Gán sinh viên
               </app-button>
             }
@@ -178,6 +181,7 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
                         [disabled]="dangCapNhat()"
                         (click)="xacNhanGo(sv)"
                       >
+                        <span class="material-icons" aria-hidden="true">person_remove</span>
                         Gỡ khỏi lớp
                       </app-button>
                     </td>
@@ -447,12 +451,28 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
     .xoa-loc-sinh-vien {
       grid-column: 1 / -1;
       justify-self: start;
-      padding: 6px 0;
-      border: 0;
-      background: transparent;
-      color: var(--color-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      color: var(--color-ink);
       font: 600 var(--text-small) var(--font-body);
       cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .xoa-loc-sinh-vien:hover {
+      background: var(--color-danger-bg);
+      border-color: rgba(190, 18, 60, 0.45);
+      color: var(--color-danger);
+    }
+
+    .xoa-loc-sinh-vien .material-icons {
+      font-size: 16px;
     }
 
     .bang-bao {
@@ -596,37 +616,6 @@ import { Subject, catchError, debounceTime, of, switchMap } from 'rxjs';
       min-height: 120px;
     }
 
-    .nut-quay-lai,
-    .nut-sua {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 38px;
-      padding: 8px 10px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius);
-      color: var(--color-ink-muted);
-      font-size: var(--text-small);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .nut-sua {
-      border-color: var(--color-primary-soft);
-      background: var(--color-primary-soft);
-      color: var(--color-on-primary-soft);
-    }
-
-    .nut-quay-lai:hover,
-    .nut-sua:hover {
-      filter: brightness(0.97);
-    }
-
-    .nut-quay-lai .material-icons,
-    .nut-sua .material-icons {
-      font-size: 18px;
-    }
-
     @media (max-width: 680px) {
       .tom-tat {
         grid-template-columns: minmax(0, 1fr);
@@ -676,6 +665,7 @@ export class LopHanhChinhChiTiet {
   private readonly service = inject(LopHanhChinhService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(AppToastService);
   private readonly tuKhoaThayDoi = new Subject<string>();
   private readonly id = this.layId(this.route.snapshot.paramMap.get('id'));
 
@@ -844,14 +834,18 @@ export class LopHanhChinhChiTiet {
         this.hopGanMo.set(false);
         this.hopXacNhanChuyen.set(false);
         this.daChon.set([]);
-        this.thongBao.set(`Đã gán ${count} sinh viên vào lớp.`);
+        const msg = `Đã gán ${count} sinh viên vào lớp.`;
+        this.thongBao.set(msg);
         this.mucThongBao.set('success');
+        this.toast.hien(msg, 'success');
         this.trangHienTai.set(1);
         this.tai();
       },
       error: (error: unknown) => {
         this.dangCapNhat.set(false);
-        this.loiGan.set(this.thongBaoLoi(error, 'Không thể gán sinh viên. Vui lòng thử lại.'));
+        const msg = this.thongBaoLoi(error, 'Không thể gán sinh viên. Vui lòng thử lại.');
+        this.loiGan.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -869,14 +863,18 @@ export class LopHanhChinhChiTiet {
       next: () => {
         this.dangCapNhat.set(false);
         this.svChoGo.set(null);
-        this.thongBao.set(`Đã gỡ ${sv.ho_ten} khỏi lớp; hồ sơ sinh viên vẫn được giữ nguyên.`);
+        const msg = `Đã gỡ ${sv.ho_ten} khỏi lớp; hồ sơ sinh viên vẫn được giữ nguyên.`;
+        this.thongBao.set(msg);
         this.mucThongBao.set('success');
+        this.toast.hien(msg, 'success');
         this.trangHienTai.set(1);
         this.tai();
       },
       error: (error: unknown) => {
         this.dangCapNhat.set(false);
-        this.loiGan.set(this.thongBaoLoi(error, 'Không thể gỡ sinh viên khỏi lớp. Vui lòng thử lại.'));
+        const msg = this.thongBaoLoi(error, 'Không thể gỡ sinh viên khỏi lớp. Vui lòng thử lại.');
+        this.loiGan.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

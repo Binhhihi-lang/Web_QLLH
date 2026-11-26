@@ -106,7 +106,7 @@ describe('ChuongTrinhChiTiet', () => {
     fixture.detectChanges();
 
     const muc = [...el.querySelectorAll<HTMLButtonElement>('.menu-noi button')].map((b) =>
-      b.textContent?.trim(),
+      b.textContent?.replace(/^(event_note|swap_horiz|delete)\s+/, '').trim(),
     );
     expect(muc).toEqual(['Gán kỳ thứ', 'Đổi loại', 'Xóa khỏi chương trình']);
 

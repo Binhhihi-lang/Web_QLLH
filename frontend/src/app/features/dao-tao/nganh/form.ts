@@ -5,6 +5,7 @@ import { KhoaNganhService, NganhInput } from '@core/services/khoa-nganh.service'
 import { TuyChonKhoa } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
@@ -37,7 +38,7 @@ import { PageHeader } from '@shared/ui/page-header';
         @if (loiTaiKhoa()) {
           <app-alert muc="danger" title="Không tải được danh sách khoa">
             {{ loiTaiKhoa() }}
-            <button type="button" class="thu-lai" (click)="taiKhoa()">Thử lại</button>
+            <button type="button" class="thu-lai" (click)="taiKhoa()"><span class="material-icons" aria-hidden="true">refresh</span>Thử lại</button>
           </app-alert>
         }
         <section class="nhom-truong" aria-labelledby="thong-tin-nganh">
@@ -113,8 +114,12 @@ import { PageHeader } from '@shared/ui/page-header';
           </div>
         </section>
         <div class="hanh-dong">
-          <a class="nut-huy" routerLink="/nganh">Hủy</a>
+          <a class="nut-huy" routerLink="/nganh">
+            <span class="material-icons" aria-hidden="true">close</span>
+            Hủy
+          </a>
           <app-button type="submit" [loading]="dangGui()">
+            <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
             {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo ngành' }}
           </app-button>
         </div>
@@ -138,12 +143,7 @@ import { PageHeader } from '@shared/ui/page-header';
     .truong small:not(.loi-truong) { color: var(--color-ink-muted); font-size: var(--text-caption); font-weight: 400; }
     app-form-field:last-child { grid-column: 1 / -1; }
     .hanh-dong { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
-    .nut-huy, .nut-quay-lai { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border-radius: var(--radius); color: var(--color-ink-muted); font-size: var(--text-small); font-weight: 600; text-decoration: none; }
-    .nut-huy:hover, .nut-quay-lai:hover { background: var(--color-surface-alt); color: var(--color-ink); }
-    .nut-huy:focus-visible, .nut-quay-lai:focus-visible, .thu-lai:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-    .nut-quay-lai .material-icons { font-size: 18px; }
     .dang-tai { padding: 24px; color: var(--color-ink-muted); text-align: center; }
-    .thu-lai { border: 0; background: transparent; color: var(--color-primary); font: inherit; text-decoration: underline; cursor: pointer; }
     @media (max-width: 640px) {
       .nhom-truong { padding: 16px; }
       .luoi { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -155,6 +155,7 @@ export class NganhForm {
   private readonly service = inject(KhoaNganhService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly thamSoId = this.route.snapshot.paramMap.get('id');
 
   readonly id = this.layId(this.thamSoId);
@@ -254,6 +255,7 @@ export class NganhForm {
     request.subscribe({
       next: () => {
         this.dangGui.set(false);
+        this.toast.hien(this.laChinhSua ? 'Cập nhật ngành thành công.' : 'Tạo ngành thành công.', 'success');
         void this.router.navigate(['/nganh']);
       },
       error: (error: unknown) => this.xuLyLoi(error),
@@ -315,7 +317,9 @@ export class NganhForm {
         ),
       );
     }
-    this.loiChung.set(this.thongBaoLoi(error));
+    const msg = this.thongBaoLoi(error);
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 
   private thongBaoLoi(error: unknown): string {

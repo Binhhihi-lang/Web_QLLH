@@ -12,6 +12,7 @@ import {
 } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 
 export interface HocKyOption extends TuyChon {
@@ -37,7 +38,10 @@ interface CauHinhMonForm {
       title="Mở lớp theo chương trình"
       description="Chọn học kỳ và chương trình — hệ thống tự động suy ra kỳ thứ, cho phép cấu hình chi tiết từng môn và mở hàng loạt lớp học phần."
     >
-      <app-button variant="secondary" routerLink="/lop-hoc-phan">Về danh sách lớp</app-button>
+      <app-button variant="secondary" routerLink="/lop-hoc-phan">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        Về danh sách lớp
+      </app-button>
     </app-page-header>
 
     @if (loi()) {
@@ -247,6 +251,7 @@ interface CauHinhMonForm {
           type="submit"
           [disabled]="dangGui() || !hopLe() || !coTheMo()"
         >
+          <span class="material-icons" aria-hidden="true">playlist_add_check</span>
           {{ dangGui() ? 'Đang mở lớp…' : 'Xác nhận mở lớp theo chương trình' }}
         </app-button>
       </div>
@@ -589,6 +594,7 @@ export class MoLopTheoChuongTrinh {
   private readonly chuongTrinh = inject(ChuongTrinhService);
   private readonly lopHocPhan = inject(LopHocPhanService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
 
   readonly dsChuongTrinh = signal<ChuongTrinhDaoTao[]>([]);
   readonly dsHocKy = signal<HocKyOption[]>([]);
@@ -942,12 +948,17 @@ export class MoLopTheoChuongTrinh {
         this.dangGui.set(false);
         this.ketQua.set(kq);
         if (kq.tao > 0) {
+          this.toast.hien(`Đã mở ${kq.tao} lớp học phần theo chương trình.`, 'success');
           void this.router.navigate(['/lop-hoc-phan']);
+        } else {
+          this.toast.hien(`Đã kiểm tra xong: bỏ qua ${kq.bo_qua} môn đã có lớp.`, 'info');
         }
       },
       error: (error: { error?: { message?: string } }) => {
         this.dangGui.set(false);
-        this.loi.set(error.error?.message ?? 'Không mở được lớp. Kiểm tra lại thông tin.');
+        const msg = error.error?.message ?? 'Không mở được lớp. Kiểm tra lại thông tin.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

@@ -180,6 +180,14 @@ class DangKyHocPhanService
                 throw new LoiNghiepVu('DUPLICATE_ENROLLMENT', 'Đăng ký này đã được hủy.');
             }
 
+            if ($dangKy->lopHocPhan?->hocKy?->trang_thai === HocKy::CLOSED) {
+                throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể hủy đăng ký.');
+            }
+
+            if ($dangKy->lopHocPhan?->daChotDiem()) {
+                throw new LoiNghiepVu('GRADE_LOCKED', 'Lớp học phần đã chốt điểm, không thể hủy đăng ký.');
+            }
+
             if (! $nguoiThucHien->laAdmin() && ! $dangKy->lopHocPhan->hocKy->dangMoDangKy()) {
                 throw new LoiNghiepVu('OUTSIDE_REGISTRATION', 'Đã ngoài đợt đăng ký, không thể hủy.');
             }
@@ -286,10 +294,23 @@ class DangKyHocPhanService
             );
         }
 
-        // Kỳ hè là đợt học bổ sung; chỉ cần môn nằm trong CTĐT của sinh viên.
-        $kyThuChuongTrinh = (int) $hocKy->ky_thu === 3
+        $soKyToiDa = (int) ($chuongTrinh->so_ky ?: 8);
+        $kyThuTinh = (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu;
+
+        // Cho phép đăng ký linh hoạt mọi môn thuộc CTĐT (không khóa vào ky_thu hiện tại)
+        // nếu: học kỳ hè (kỳ 3), sinh viên đã vượt qua số kỳ chính khóa (khóa cuối
+        // trả nợ môn), môn học lại từ kết quả KHÔNG_DAT, hoặc lớp mở theo nguyện vọng.
+        $laHocLai = DangKyHocPhan::query()
+            ->where('sinh_vien_id', $sinhVien->id)
+            ->where('trang_thai', DangKyHocPhan::ACTIVE)
+            ->whereHas('lopHocPhan', fn ($query) => $query->where('mon_hoc_id', $lop->mon_hoc_id))
+            ->whereHas('diem', fn ($query) => $query->where('ket_qua', Diem::KHONG_DAT))
+            ->exists();
+        $laLopNguyenVong = str_starts_with(strtoupper((string) $lop->ma_lop_hp), 'LOPNV');
+
+        $kyThuChuongTrinh = ((int) $hocKy->ky_thu === 3 || $kyThuTinh > $soKyToiDa || $laHocLai || $laLopNguyenVong)
             ? null
-            : (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu;
+            : $kyThuTinh;
 
         $duocHoc = ChuongTrinhMon::query()
             ->where('chuong_trinh_id', $chuongTrinh->id)

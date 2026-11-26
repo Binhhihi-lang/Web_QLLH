@@ -6,6 +6,7 @@ import { GiangVienService } from '@core/services/giang-vien.service';
 import { KetQuaHangLoat, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -38,7 +39,10 @@ import { StatusBadge } from '@shared/ui/status-badge';
       "
     >
       @if (laAdmin()) {
-        <app-button variant="primary" routerLink="/giang-vien/them">Thêm giảng viên</app-button>
+        <app-button variant="primary" routerLink="/giang-vien/them">
+          <span class="material-icons" aria-hidden="true">add</span>
+          Thêm giảng viên
+        </app-button>
       }
     </app-page-header>
 
@@ -69,11 +73,12 @@ import { StatusBadge } from '@shared/ui/status-badge';
       </label>
 
       <div class="cum-nut">
-        <app-button variant="primary" size="sm" (click)="apDungLoc()">Áp dụng</app-button>
         @if (coLoc()) {
-          <button type="button" class="xoa-loc" (click)="xoaLoc()">Xóa bộ lọc</button>
+          <button type="button" class="xoa-loc" (click)="xoaLoc()">
+            <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+            Xóa bộ lọc
+          </button>
         }
-
       </div>
     </div>
 
@@ -279,54 +284,6 @@ import { StatusBadge } from '@shared/ui/status-badge';
       white-space: nowrap;
     }
 
-    .nut-sua:hover {
-      background: var(--color-primary-soft);
-    }
-
-    .nut-sua {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 9px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-      color: var(--color-ink-muted);
-      font-size: var(--text-caption);
-      font-weight: 600;
-      text-decoration: none;
-      font-family: var(--font-body);
-      cursor: pointer;
-    }
-
-    .nut-sua .material-icons {
-      font-size: 15px;
-    }
-
-    .nut-xoa {
-      background: var(--color-surface);
-      color: var(--color-danger);
-    }
-
-    .nut-xoa:hover {
-      border-color: var(--color-danger);
-      background: var(--color-danger-soft);
-    }
-
-    .xoa-loc {
-      border: 0;
-      border-radius: var(--radius);
-      padding: 9px 10px;
-      background: transparent;
-      color: var(--color-ink-muted);
-      font: 600 var(--text-small) var(--font-body);
-      cursor: pointer;
-    }
-
-    .xoa-loc:hover {
-      color: var(--color-danger);
-      background: var(--color-danger-soft);
-    }
-
     .ket-qua-hang-loat {
       display: grid;
       gap: 8px;
@@ -390,6 +347,7 @@ export class GiangVienDanhSach {
   private readonly service = inject(GiangVienService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
 
@@ -504,10 +462,12 @@ export class GiangVienDanhSach {
 
   doiLocNganh(event: Event): void {
     this.locNganhId.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   doiTrangThai(event: Event): void {
     this.locTrangThai.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -569,14 +529,16 @@ export class GiangVienDanhSach {
         this.dangXoa.set(false);
         this.canXoa.set(null);
         this.daChon.set(this.daChon().filter((id) => Number(id) !== gv.id));
+        this.toast.hien(`Đã xóa giảng viên ${gv.ho_ten}.`, 'success');
         this.tai();
       },
       error: (e) => {
         this.dangXoa.set(false);
-        this.lyDoChanXoa.set(
+        const msg =
           e?.error?.message ??
-            'Không xóa được giảng viên. Kiểm tra kết nối rồi thử lại.',
-        );
+          'Không xóa được giảng viên. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChanXoa.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -591,8 +553,11 @@ export class GiangVienDanhSach {
       next: (result) => {
         this.xongHangLoat(result);
       },
-      error: () => {
-        this.loi.set('Không thể cập nhật trạng thái giảng viên. Vui lòng thử lại.');
+      error: (e) => {
+        const msg =
+          e?.error?.message ?? 'Không thể cập nhật trạng thái giảng viên. Vui lòng thử lại.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },
     });
@@ -613,8 +578,10 @@ export class GiangVienDanhSach {
         this.canXoaHangLoat.set(false);
         this.xongHangLoat(result);
       },
-      error: () => {
-        this.loi.set('Không thể xóa giảng viên đã chọn. Vui lòng thử lại.');
+      error: (e) => {
+        const msg = e?.error?.message ?? 'Không thể xóa giảng viên đã chọn. Vui lòng thử lại.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },
     });
@@ -627,6 +594,10 @@ export class GiangVienDanhSach {
   private xongHangLoat(result: KetQuaHangLoat): void {
     this.dangHangLoat.set(false);
     this.ketQuaHangLoat.set(result);
+    this.toast.hien(
+      `Đã xử lý ${result.thanh_cong}/${result.chi_tiet.length} giảng viên.`,
+      result.that_bai > 0 ? 'warning' : 'success',
+    );
     this.daChon.set(
       result.chi_tiet.filter((dong) => dong.ket_qua === 'THAT_BAI').map((dong) => dong.id),
     );

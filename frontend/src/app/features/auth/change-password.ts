@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 
 @Component({
   selector: 'app-change-password',
@@ -66,6 +67,7 @@ import { AppButton } from '@shared/ui/app-button';
         </label>
 
         <app-button type="submit" variant="primary" [loading]="dangGui()">
+          <span class="material-icons" aria-hidden="true">lock_reset</span>
           Cập nhật mật khẩu
         </app-button>
       </form>
@@ -146,6 +148,7 @@ import { AppButton } from '@shared/ui/app-button';
 export class ChangePasswordPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
 
   readonly matKhauCu = signal('');
   readonly matKhauMoi = signal('');
@@ -179,9 +182,14 @@ export class ChangePasswordPage {
       .subscribe({
         next: () => {
           this.thanhCong.set(true);
+          this.toast.hien('Đổi mật khẩu thành công.', 'success');
           void this.router.navigateByUrl('/dashboard');
         },
-        error: (loi: unknown) => this.loi.set(this.thongBaoLoi(loi)),
+        error: (loi: unknown) => {
+          const msg = this.thongBaoLoi(loi);
+          this.loi.set(msg);
+          this.toast.hien(msg, 'danger');
+        },
       });
   }
 

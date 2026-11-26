@@ -17,6 +17,7 @@ import {
 } from '@core/services/nguoi-dung.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
@@ -161,8 +162,12 @@ import { PageHeader } from '@shared/ui/page-header';
             </app-alert>
           }
           <div class="hanh-dong">
-            <a class="nut-huy" routerLink="/nguoi-dung">Hủy</a>
+            <a class="nut-huy" routerLink="/nguoi-dung">
+              <span class="material-icons" aria-hidden="true">close</span>
+              Hủy
+            </a>
             <app-button type="submit" [loading]="dangLuu()">
+              <span class="material-icons" aria-hidden="true">{{ dangSua() ? 'save' : 'add' }}</span>
               {{ dangSua() ? 'Lưu thay đổi' : 'Tạo người dùng' }}
             </app-button>
           </div>
@@ -309,6 +314,7 @@ export class NguoiDungForm {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(NguoiDungService);
+  private readonly toast = inject(AppToastService);
 
   private readonly idParam = this.route.snapshot.paramMap.get('id');
   readonly id = this.layId(this.idParam);
@@ -388,6 +394,7 @@ export class NguoiDungForm {
       this.service.capNhat(this.id, duLieu).subscribe({
         next: () => {
           this.dangLuu.set(false);
+          this.toast.hien('Cập nhật tài khoản thành công.', 'success');
           void this.router.navigate(['/nguoi-dung']);
         },
         error: (error: HttpErrorResponse) => this.xuLyLoiLuu(error),
@@ -396,6 +403,7 @@ export class NguoiDungForm {
       this.service.taoMoi(duLieu).subscribe({
         next: (user) => {
           this.dangLuu.set(false);
+          this.toast.hien('Tạo tài khoản thành công.', 'success');
           this.matKhauBanDau.set(user.mat_khau_ban_dau);
         },
         error: (error: HttpErrorResponse) => this.xuLyLoiLuu(error),
@@ -468,6 +476,8 @@ export class NguoiDungForm {
   private xuLyLoiLuu(error: HttpErrorResponse): void {
     this.dangLuu.set(false);
     this.loiApi.set(error.error?.errors ?? {});
-    this.loiChung.set(error.error?.message ?? 'Không lưu được tài khoản.');
+    const msg = error.error?.message ?? 'Không lưu được tài khoản.';
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 }

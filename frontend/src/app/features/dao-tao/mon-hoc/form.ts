@@ -5,6 +5,7 @@ import { KhoaRutGon, TuyChonKhoa } from '@core/models/dao-tao.model';
 import { MonHocService, MonHocInput } from './mon-hoc.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
@@ -122,8 +123,12 @@ import { PageHeader } from '@shared/ui/page-header';
         </section>
 
         <div class="hanh-dong">
-          <a class="nut-huy" routerLink="/mon-hoc">Huỷ</a>
+          <a class="nut-huy" routerLink="/mon-hoc">
+            <span class="material-icons" aria-hidden="true">close</span>
+            Huỷ
+          </a>
           <app-button type="submit" [loading]="dangGui()">
+            <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
             {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo môn học' }}
           </app-button>
         </div>
@@ -288,6 +293,7 @@ export class MonHocForm {
   private readonly service = inject(MonHocService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly thamSoId = this.route.snapshot.paramMap.get('id');
 
   readonly id = this.layId(this.thamSoId);
@@ -393,6 +399,7 @@ export class MonHocForm {
     request.subscribe({
       next: () => {
         this.dangGui.set(false);
+        this.toast.hien(this.laChinhSua ? 'Cập nhật môn học thành công.' : 'Tạo môn học thành công.', 'success');
         void this.router.navigate(['/mon-hoc']);
       },
       error: (error: unknown) => this.xuLyLoi(error),
@@ -456,7 +463,9 @@ export class MonHocForm {
         );
       }
     }
-    this.loiChung.set(this.thongBaoLoi(error));
+    const msg = this.thongBaoLoi(error);
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 
   private thongBaoLoi(error: unknown): string {

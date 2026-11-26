@@ -363,4 +363,42 @@ class BuoiHocTest extends TestCase
             'phong_hoc_id' => $this->phong->id,
         ])->assertOk();
     }
+
+    public function test_hoc_ky_da_dong_chan_huy_mo_lai_va_xoa_buoi_hoc(): void
+    {
+        $buoiScheduled = BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $this->lop->id,
+            'ngay_hoc' => '2026-11-04',
+            'gio_bat_dau' => '07:00',
+            'gio_ket_thuc' => '09:00',
+            'phong_hoc_id' => $this->phong->id,
+            'trang_thai' => BuoiHoc::SCHEDULED,
+        ]);
+        $buoiCancelled = BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $this->lop->id,
+            'ngay_hoc' => '2026-11-06',
+            'gio_bat_dau' => '07:00',
+            'gio_ket_thuc' => '09:00',
+            'phong_hoc_id' => $this->phong->id,
+            'trang_thai' => BuoiHoc::CANCELLED,
+        ]);
+
+        $this->ky->update(['trang_thai' => HocKy::CLOSED]);
+
+        $this->patchJson("/api/sessions/{$buoiScheduled->id}/status", [
+            'trang_thai' => BuoiHoc::CANCELLED,
+            'ly_do_huy' => 'Thử hủy khi kỳ đã đóng',
+        ])->assertStatus(409)->assertJsonPath('ma_loi', 'SEMESTER_CLOSED');
+
+        $this->patchJson("/api/sessions/{$buoiCancelled->id}/status", [
+            'trang_thai' => BuoiHoc::SCHEDULED,
+        ])->assertStatus(409)->assertJsonPath('ma_loi', 'SEMESTER_CLOSED');
+
+        $this->deleteJson("/api/sessions/{$buoiScheduled->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'SEMESTER_CLOSED');
+
+        $this->assertSame(BuoiHoc::SCHEDULED, $buoiScheduled->fresh()->trang_thai);
+        $this->assertSame(BuoiHoc::CANCELLED, $buoiCancelled->fresh()->trang_thai);
+    }
 }

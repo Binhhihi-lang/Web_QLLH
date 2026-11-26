@@ -39,7 +39,7 @@ NGỮ CẢNH & SPEC BẮT BUỘC ĐỌC:
 PHẠM VI FILE ĐƯỢC SỬA:
 - [Liệt kê chính xác các thư mục/file được phép tạo hoặc sửa]
 RANH GIỚI CẤM ĐỤNG:
-- Không sửa file ngoài phạm vi trên; không sửa .vscode/settings.json; không tự git commit/push khi chưa được yêu cầu (nếu được yêu cầu, commit dưới tên ChuBinh05, không gắn AI).
+- Không sửa file ngoài phạm vi trên; không sửa .vscode/settings.json; không tự git commit/push khi chưa được yêu cầu (nếu được yêu cầu, dùng cấu hình Git của máy thành viên, không gắn AI).
 TIÊU CHÍ NGHIỆM THU:
 - [Lệnh test/build cụ thể hoặc tools/qllh-gate.ps1 -Target <be|fe> -Filter <...>]
 ĐỊNH DẠNG BÁO CÁO TRẢ VỀ:

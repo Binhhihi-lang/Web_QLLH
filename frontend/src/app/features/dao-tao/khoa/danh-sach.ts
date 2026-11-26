@@ -10,6 +10,7 @@ import {
 } from '@core/services/khoa-nganh.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -71,12 +72,11 @@ import { StatusBadge } from '@shared/ui/status-badge';
           </select>
         </label>
         <div class="cum-nut">
-          <app-button variant="primary" size="sm" (click)="apDungLoc()">
-            <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-            Áp dụng
-          </app-button>
           @if (coLoc()) {
-            <button type="button" class="xoa-loc" (click)="xoaLoc()">Xóa bộ lọc</button>
+            <button type="button" class="xoa-loc" (click)="xoaLoc()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+              Xóa bộ lọc
+            </button>
           }
         </div>
       </div>
@@ -183,26 +183,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
     }
     .loc select:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-primary-soft); }
     .cum-nut { gap: 8px; flex-wrap: wrap; margin-left: auto; }
-    .xoa-loc {
-      min-height: 36px; padding: 7px 9px; border: 0; border-radius: var(--radius);
-      background: transparent; color: var(--color-ink-muted); font: 600 var(--text-small) var(--font-body);
-      cursor: pointer;
-    }
-    .xoa-loc:hover { background: var(--color-danger-soft); color: var(--color-danger); }
-    .nhom-thao-tac { gap: 5px; flex-wrap: wrap; min-width: 150px; }
-    .nut-sua {
-      display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 7px;
-      border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-primary);
-      font: 600 var(--text-caption) var(--font-body); text-decoration: none; cursor: pointer;
-    }
-    .nut-sua:hover:not(:disabled) { background: var(--color-primary-soft); }
-    .nut-sua:focus-visible, .nut-rong:focus-visible, .xoa-loc:focus-visible {
-      outline: 2px solid var(--color-primary); outline-offset: 2px;
-    }
-    .nut-sua .material-icons { font-size: 17px; }
-    .nut-sua:disabled { cursor: wait; opacity: .6; }
-    .nut-xoa { color: var(--color-danger); }
-    .nut-xoa:hover:not(:disabled) { background: var(--color-danger-soft); }
+    .nhom-thao-tac { gap: 6px; flex-wrap: wrap; min-width: 150px; }
     .nut-rong {
       display: inline-flex; margin-top: 12px; padding: 8px 12px; border-radius: var(--radius);
       background: var(--color-primary); color: var(--color-on-primary);
@@ -220,6 +201,7 @@ export class KhoaDanhSach {
   private readonly service = inject(KhoaNganhService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly dangTai = signal(true);
@@ -292,6 +274,7 @@ export class KhoaDanhSach {
 
   doiLocTrangThai(event: Event): void {
     this.locTrangThai.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -341,11 +324,14 @@ export class KhoaDanhSach {
         this.dangXoa.set(false);
         this.khoaChoXoa.set(null);
         if (this.rows().length === 1 && this.trang > 1) this.trang -= 1;
+        this.toast.hien(`Đã xóa khoa ${khoa.ten_khoa}.`, 'success');
         this.tai();
       },
       error: (error: HttpErrorResponse) => {
         this.dangXoa.set(false);
-        this.lyDoChanXoa.set(error.error?.message ?? 'Không thể xóa khoa. Hãy thử lại.');
+        const msg = error.error?.message ?? 'Không thể xóa khoa. Hãy thử lại.';
+        this.lyDoChanXoa.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

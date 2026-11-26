@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { LopHocPhan } from '@core/models/dao-tao.model';
 import { LopHocPhanService, SinhVienLop } from '@core/services/lop-hoc-phan.service';
 import { chuanHoaTimKiem } from '@core/utils/chuan-hoa-tim-kiem';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { CotBang, DataTable, OTuyChinh } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
@@ -22,8 +24,20 @@ import { SearchInput } from '@shared/ui/search-input';
           : 'Danh sách sinh viên có đăng ký đang hiệu lực.'
       "
     >
-      <a class="back" [routerLink]="['/lop-hoc-phan', id]">Quay lại lớp học phần</a>
+      <a class="back" [routerLink]="['/lop-hoc-phan', id]">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        Quay lại lớp học phần
+      </a>
     </app-page-header>
+    @if (hocKyDaDong()) {
+      <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
+        Học kỳ đã đóng, không thể hủy đăng ký của sinh viên.
+      </app-alert>
+    } @else if (lop()?.da_chot_diem) {
+      <app-alert class="canh-bao-khoa" muc="info" title="Lớp đã chốt điểm">
+        Lớp học phần đã chốt điểm, không thể hủy đăng ký của sinh viên.
+      </app-alert>
+    }
     @if (loi()) {
       <app-alert muc="danger">{{ loi() }}</app-alert>
     }
@@ -50,13 +64,14 @@ import { SearchInput } from '@shared/ui/search-input';
       [moTaRong]="moTaRong()"
     >
       <ng-template appOTuyChinh="thao_tac" let-row>
-        @if (laAdmin()) {
+        @if (laAdmin() && !khoaHuyDangKy()) {
           <app-button
             variant="danger"
             size="sm"
             (click)="huy(row)"
             [disabled]="dangHuy().has(row.dang_ky_hoc_phan_id)"
           >
+            <span class="material-icons" aria-hidden="true">person_remove</span>
             Hủy đăng ký
           </app-button>
         }
@@ -65,12 +80,30 @@ import { SearchInput } from '@shared/ui/search-input';
   `,
   styles: `
     .back {
-      color: var(--color-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      font-size: var(--text-small);
       font-weight: 600;
       text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .back:hover {
-      text-decoration: underline;
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+    .back .material-icons {
+      font-size: 18px;
+    }
+    .canh-bao-khoa {
+      display: block;
+      margin-bottom: 12px;
     }
     .loc {
       display: flex;
@@ -92,7 +125,9 @@ import { SearchInput } from '@shared/ui/search-input';
 export class LopHocPhanSinhVien {
   private readonly service = inject(LopHocPhanService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(AppToastService);
   readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+  readonly lop = signal<LopHocPhan | null>(null);
   readonly rows = signal<SinhVienLop[]>([]);
   readonly tuKhoa = signal('');
   readonly dangTai = signal(true);
@@ -100,6 +135,10 @@ export class LopHocPhanSinhVien {
   readonly dangHuy = signal<Set<number>>(new Set());
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
+  readonly khoaHuyDangKy = computed(
+    () => this.hocKyDaDong() || !!this.lop()?.da_chot_diem,
+  );
   /** Chỉ ảnh hưởng phần hiển thị; `rows()` vẫn là dữ liệu đầy đủ để hủy đăng ký. */
   readonly rowsHienThi = computed(() => {
     const tuKhoa = chuanHoaTimKiem(this.tuKhoa());
@@ -139,11 +178,17 @@ export class LopHocPhanSinhVien {
       { khoa: 'ho_ten', nhan: 'Họ và tên' },
       { khoa: 'email', nhan: 'Email' },
       { khoa: 'lop', nhan: 'Lớp hành chính', rong: '160px' },
-      ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '130px' }] : []),
+      ...(this.laAdmin() && !this.khoaHuyDangKy()
+        ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '150px' }]
+        : []),
     ];
   });
 
   constructor() {
+    (this.service as Partial<LopHocPhanService>).layMot?.(this.id)?.subscribe({
+      next: (lop) => this.lop.set(lop),
+      error: () => {},
+    });
     this.tai();
   }
 
@@ -178,10 +223,13 @@ export class LopHocPhanSinhVien {
           next.delete(id);
           return next;
         });
+        this.toast.hien(`Đã hủy đăng ký của ${row.ho_ten}.`, 'success');
         this.tai();
       },
       error: (error: { error?: { message?: string } }) => {
-        this.loi.set(error.error?.message ?? 'Không thể hủy đăng ký học phần.');
+        const msg = error.error?.message ?? 'Không thể hủy đăng ký học phần.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangHuy.update((ids) => {
           const next = new Set(ids);
           next.delete(id);

@@ -71,7 +71,7 @@ describe('ChuongTrinhDanhSach', () => {
     expect(text).toContain('Đang áp dụng');
   });
 
-  it('sends the chosen filters only after pressing Áp dụng', () => {
+  it('applies chosen filters immediately in realtime when changed', () => {
     const { fixture, service } = taoComponent();
     const el: HTMLElement = fixture.nativeElement;
 
@@ -80,14 +80,7 @@ describe('ChuongTrinhDanhSach', () => {
     nganh.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    // Chưa bấm Áp dụng thì chưa có request mới.
-    expect(service.layDanhSach).toHaveBeenCalledTimes(2);
-
-    const apDung = [...el.querySelectorAll<HTMLButtonElement>('app-button button')].find((b) =>
-      b.textContent?.includes('Áp dụng'),
-    )!;
-    apDung.click();
-
+    expect(service.layDanhSach).toHaveBeenCalledTimes(3);
     expect(service.layDanhSach).toHaveBeenLastCalledWith(
       expect.objectContaining({ nganh_id: 4, page: 1 }),
     );

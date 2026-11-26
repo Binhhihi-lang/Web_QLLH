@@ -12,6 +12,7 @@ import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { TuyChonMonHoc } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
@@ -23,8 +24,6 @@ interface NhomKy {
   nhan: string;
   mon: ChuongTrinhMon[];
 }
-
-const KY_THU_TOI_DA = 10;
 
 /**
  * Chi tiết chương trình đào tạo — SCR mới (mockup `docs/design/ctdt-va-quyen-buoi-hoc.html` §05).
@@ -151,10 +150,21 @@ const KY_THU_TOI_DA = 10;
           [style.left.px]="m.left"
           aria-label="Thao tác môn trong chương trình"
         >
-          <li><button type="button" role="menuitem" (click)="moSuaKy(m.mon)">Gán kỳ thứ</button></li>
-          <li><button type="button" role="menuitem" (click)="doiLoai(m.mon)">Đổi loại</button></li>
+          <li>
+            <button type="button" role="menuitem" (click)="moSuaKy(m.mon)">
+              <span class="material-icons" aria-hidden="true">event_note</span>
+              Gán kỳ thứ
+            </button>
+          </li>
+          <li>
+            <button type="button" role="menuitem" (click)="doiLoai(m.mon)">
+              <span class="material-icons" aria-hidden="true">swap_horiz</span>
+              Đổi loại
+            </button>
+          </li>
           <li>
             <button type="button" role="menuitem" class="nguy-hiem" (click)="hoiXoaMon(m.mon)">
+              <span class="material-icons" aria-hidden="true">delete</span>
               Xóa khỏi chương trình
             </button>
           </li>
@@ -175,7 +185,7 @@ const KY_THU_TOI_DA = 10;
                 <span>Kỳ thứ</span>
                 <select [value]="kyThuLo() ?? ''" (change)="doiKyThuLo($event)">
                   <option value="">Chưa gán kỳ</option>
-                  @for (k of cacKyThu; track k) {
+                  @for (k of cacKyThu(); track k) {
                     <option [value]="k" [selected]="kyThuLo() === k">Kỳ {{ k }}</option>
                   }
                 </select>
@@ -324,7 +334,7 @@ const KY_THU_TOI_DA = 10;
                 <span>Kỳ thứ</span>
                 <select autofocus [value]="kyMoi() ?? ''" (change)="doiKyMoi($event)">
                   <option value="">Chưa gán kỳ</option>
-                  @for (k of cacKyThu; track k) {
+                  @for (k of cacKyThu(); track k) {
                     <option [value]="k" [selected]="kyMoi() === k">Kỳ {{ k }}</option>
                   }
                 </select>
@@ -461,31 +471,6 @@ const KY_THU_TOI_DA = 10;
       white-space: nowrap;
     }
 
-    .nut-thao-tac {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: inherit;
-      font-size: var(--text-caption);
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-border);
-      background: var(--color-surface);
-      color: var(--color-primary);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .nut-thao-tac:hover {
-      background: var(--color-primary-soft);
-      border-color: var(--color-primary);
-    }
-
-    .nut-thao-tac .material-icons {
-      font-size: 16px;
-    }
-
     .menu-noi {
       position: fixed;
       z-index: 60;
@@ -500,7 +485,9 @@ const KY_THU_TOI_DA = 10;
     }
 
     .menu-noi button {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       width: 100%;
       text-align: left;
       border: none;
@@ -511,6 +498,10 @@ const KY_THU_TOI_DA = 10;
       padding: 8px 10px;
       border-radius: var(--radius-sm);
       cursor: pointer;
+    }
+
+    .menu-noi button .material-icons {
+      font-size: 16px;
     }
 
     .menu-noi button:hover {
@@ -778,6 +769,7 @@ export class ChuongTrinhChiTiet {
 
   private readonly service = inject(ChuongTrinhService);
   private readonly lopHocPhan = inject(LopHocPhanService);
+  private readonly toast = inject(AppToastService);
 
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
@@ -818,7 +810,12 @@ export class ChuongTrinhChiTiet {
   readonly dangXoa = signal(false);
   readonly lyDoChan = signal('');
 
-  readonly cacKyThu = Array.from({ length: KY_THU_TOI_DA }, (_, i) => i + 1);
+  readonly cacKyThu = computed(() => {
+    const soKy = this.ctdt()?.so_ky ?? 8;
+    const maxTrongMon = Math.max(0, ...(this.ctdt()?.mon ?? []).map((m) => m.ky_thu ?? 0));
+    const tong = Math.max(1, soKy, maxTrongMon);
+    return Array.from({ length: tong }, (_, i) => i + 1);
+  });
 
   readonly nhomMon = computed<NhomKy[]>(() => {
     const mon = [...(this.ctdt()?.mon ?? [])];
@@ -1008,7 +1005,9 @@ export class ChuongTrinhChiTiet {
         },
         error: (e: { error?: { message?: string } }) => {
           this.dangLuuMon.set(false);
-          this.loiThemMon.set(e?.error?.message ?? 'Không thêm được môn. Kiểm tra kết nối rồi thử lại.');
+          const msg = e?.error?.message ?? 'Không thêm được môn. Kiểm tra kết nối rồi thử lại.';
+          this.loiThemMon.set(msg);
+          this.toast.hien(msg, 'danger');
         },
       });
   }
@@ -1056,11 +1055,16 @@ export class ChuongTrinhChiTiet {
       next: (kq) => {
         this.dangGuiImport.set(false);
         this.ketQuaImport.set(kq);
-        if (kq.thanh_cong > 0) this.tai(id);
+        if (kq.thanh_cong > 0) {
+          this.toast.hien(`Đã import ${kq.thanh_cong} môn vào chương trình.`, 'success');
+          this.tai(id);
+        }
       },
       error: (e: { error?: { message?: string } }) => {
         this.dangGuiImport.set(false);
-        this.loiImport.set(e?.error?.message ?? 'Không import được tệp. Kiểm tra lại nội dung.');
+        const msg = e?.error?.message ?? 'Không import được tệp. Kiểm tra lại nội dung.';
+        this.loiImport.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1131,7 +1135,9 @@ export class ChuongTrinhChiTiet {
       },
       error: (e: { error?: { message?: string } }) => {
         this.dangLuuKy.set(false);
-        this.loiSuaKy.set(e?.error?.message ?? 'Không cập nhật được môn. Kiểm tra kết nối rồi thử lại.');
+        const msg = e?.error?.message ?? 'Không cập nhật được môn. Kiểm tra kết nối rồi thử lại.';
+        this.loiSuaKy.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1150,8 +1156,10 @@ export class ChuongTrinhChiTiet {
         this.tai(id);
       },
       error: (e: { error?: { message?: string } }) => {
+        const msg = e?.error?.message ?? 'Không đổi được loại môn.';
         this.thongBaoMuc.set('danger');
-        this.thongBao.set(e?.error?.message ?? 'Không đổi được loại môn.');
+        this.thongBao.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1179,9 +1187,9 @@ export class ChuongTrinhChiTiet {
       },
       error: (e: { error?: { message?: string } }) => {
         this.dangXoa.set(false);
-        this.lyDoChan.set(
-          e?.error?.message ?? 'Không xóa được môn. Kiểm tra kết nối rồi thử lại.',
-        );
+        const msg = e?.error?.message ?? 'Không xóa được môn. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChan.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1189,6 +1197,7 @@ export class ChuongTrinhChiTiet {
   private baoThanhCong(message: string): void {
     this.thongBaoMuc.set('success');
     this.thongBao.set(message);
+    this.toast.hien(message, 'success');
     setTimeout(() => this.thongBao.set(null), 6000);
   }
 }

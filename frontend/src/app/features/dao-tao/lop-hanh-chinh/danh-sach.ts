@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHanhChinh, ThamSoDanhSach, TuyChonNganh } from '@core/models/dao-tao.model';
 import { PageMeta } from '@core/mock/mock-response';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { PageHeader } from '@shared/ui/page-header';
@@ -94,12 +95,9 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
         </label>
 
         <div class="cum-nut">
-          <app-button variant="primary" size="sm" (click)="apDungLoc()">
-            <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-            Áp dụng
-          </app-button>
           @if (coLoc()) {
             <button type="button" class="xoa-loc" (click)="xoaLoc()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
               Xóa bộ lọc
             </button>
           }
@@ -156,16 +154,26 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
         />
       </ng-template>
       <ng-template appOTuyChinh="thao_tac" let-row>
-        <button
-          type="button"
-          class="nut-xoa"
-          [disabled]="dangXoa()"
-          [attr.aria-label]="'Xóa lớp ' + row.ma_lop"
-          (click)="hoiXoa(row)"
-        >
-          <span class="material-icons" aria-hidden="true">delete</span>
-          Xóa
-        </button>
+        <div class="nhom-thao-tac">
+          <a
+            class="nut-sua"
+            [routerLink]="['/lop-hanh-chinh', row.id, 'sua']"
+            [attr.aria-label]="'Sửa lớp ' + row.ma_lop"
+          >
+            <span class="material-icons" aria-hidden="true">edit</span>
+            Sửa
+          </a>
+          <button
+            type="button"
+            class="nut-sua nut-xoa"
+            [disabled]="dangXoa()"
+            [attr.aria-label]="'Xóa lớp ' + row.ma_lop"
+            (click)="hoiXoa(row)"
+          >
+            <span class="material-icons" aria-hidden="true">delete</span>
+            Xóa
+          </button>
+        </div>
       </ng-template>
     </app-data-table>
 
@@ -299,22 +307,6 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
       vertical-align: middle;
     }
 
-    .xoa-loc {
-      min-height: 36px;
-      padding: 7px 9px;
-      border: 0;
-      border-radius: var(--radius);
-      background: transparent;
-      color: var(--color-ink-muted);
-      font: 600 var(--text-small) var(--font-body);
-      cursor: pointer;
-    }
-
-    .xoa-loc:hover {
-      background: var(--color-danger-soft);
-      color: var(--color-danger);
-    }
-
     .nhan-khoa,
     .ma-nganh {
       display: inline-flex;
@@ -363,36 +355,17 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
       outline-offset: 3px;
     }
 
-    .nut-xoa {
-      display: inline-flex;
+    .nhom-thao-tac {
+      display: flex;
       align-items: center;
-      gap: 5px;
-      min-height: 34px;
-      padding: 5px 9px;
-      border: 1px solid var(--color-danger);
-      border-radius: var(--radius);
-      background: var(--color-surface);
-      color: var(--color-danger);
-      font: 600 var(--text-small) var(--font-body);
-      cursor: pointer;
+      gap: 6px;
+      white-space: nowrap;
     }
 
-    .nut-xoa:hover:not(:disabled) {
-      background: var(--color-danger-soft);
-    }
-
-    .nut-xoa:focus-visible {
-      outline: 2px solid var(--color-danger);
-      outline-offset: 2px;
-    }
-
+    .nut-sua:disabled,
     .nut-xoa:disabled {
       cursor: wait;
       opacity: 0.6;
-    }
-
-    .nut-xoa .material-icons {
-      font-size: 17px;
     }
 
     @media (max-width: 700px) {
@@ -420,6 +393,9 @@ export class LopHanhChinhDanhSach {
   private readonly service = inject(LopHanhChinhService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private khoaTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
@@ -454,7 +430,7 @@ export class LopHanhChinhDanhSach {
       hienThi: (row) => row.si_so.toLocaleString('vi-VN'),
     },
     { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '155px' },
-    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '100px' }] : []),
+    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '170px' }] : []),
   ]);
 
   readonly coLoc = computed(() => {
@@ -464,6 +440,9 @@ export class LopHanhChinhDanhSach {
   readonly tongSiSo = computed(() => this.rows().reduce((total, row) => total + row.si_so, 0));
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.khoaTimer) clearTimeout(this.khoaTimer);
+    });
     this.service.layTuyChonNganh().subscribe({
       next: (ds) => this.dsNganh.set(ds),
       error: () => this.dsNganh.set([]),
@@ -518,14 +497,18 @@ export class LopHanhChinhDanhSach {
 
   doiLocKhoa(event: Event): void {
     this.locKhoa.set((event.target as HTMLInputElement).value);
+    if (this.khoaTimer) clearTimeout(this.khoaTimer);
+    this.khoaTimer = setTimeout(() => this.apDungLoc(), 300);
   }
 
   doiLocNganh(event: Event): void {
     this.locNganhId.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   doiTrangThai(event: Event): void {
     this.locTrangThai.set((event.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -564,13 +547,14 @@ export class LopHanhChinhDanhSach {
         this.dangXoa.set(false);
         this.lopChoXoa.set(null);
         if (this.rows().length === 1 && this.trang > 1) this.trang -= 1;
+        this.toast.hien(`Đã xóa lớp hành chính ${lop.ma_lop}.`, 'success');
         this.tai();
       },
       error: (error: HttpErrorResponse) => {
         this.dangXoa.set(false);
-        this.lyDoChanXoa.set(
-          error.error?.message ?? 'Không xóa được lớp. Kiểm tra kết nối rồi thử lại.',
-        );
+        const msg = error.error?.message ?? 'Không xóa được lớp. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChanXoa.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

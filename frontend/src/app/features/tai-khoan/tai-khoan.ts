@@ -10,6 +10,7 @@ import { SinhVienService } from '@core/services/sinh-vien.service';
 import { NgayVnPipe } from '@shared/pipes/ngay-vn.pipe';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 
 @Component({
   selector: 'app-tai-khoan',
@@ -278,6 +279,7 @@ import { AppButton } from '@shared/ui/app-button';
             <footer class="chan-form">
               <p>Thông tin định danh do nhà trường quản lý không thể chỉnh sửa tại đây.</p>
               <app-button type="submit" variant="primary" [loading]="dangLuu()">
+                <span class="material-icons" aria-hidden="true">save</span>
                 Lưu thay đổi
               </app-button>
             </footer>
@@ -780,6 +782,8 @@ export class TaiKhoanPage implements OnInit {
     this.dangXemCtdt.update((v) => !v);
   }
 
+  private readonly toast = inject(AppToastService);
+
   ngOnInit(): void {
     const user = this.nguoiDung();
     if (user) {
@@ -820,9 +824,15 @@ export class TaiKhoanPage implements OnInit {
       .subscribe({
         next: () => {
           this.capNhatHoSoHienThi(duLieu);
-          this.thanhCong.set('Thông tin tài khoản đã được cập nhật.');
+          const msg = 'Thông tin tài khoản đã được cập nhật.';
+          this.thanhCong.set(msg);
+          this.toast.hien(msg, 'success');
         },
-        error: (loi: unknown) => this.loi.set(this.thongBaoLoi(loi)),
+        error: (loi: unknown) => {
+          const msg = this.thongBaoLoi(loi);
+          this.loi.set(msg);
+          this.toast.hien(msg, 'danger');
+        },
       });
   }
 

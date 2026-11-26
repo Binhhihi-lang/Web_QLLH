@@ -5,6 +5,7 @@ import { LopHocPhan, TrangThaiLopHocPhan } from '@core/models/dao-tao.model';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 import { StatusBadge } from '@shared/ui/status-badge';
 
@@ -22,21 +23,40 @@ import { StatusBadge } from '@shared/ui/status-badge';
           <span class="material-icons" aria-hidden="true">arrow_back</span>
           Danh sách lớp học phần
         </app-button>
-        @if (laAdmin()) {
-          <app-button variant="secondary" [routerLink]="['/lop-hoc-phan', x.id, 'sua']"
-            >Sửa lớp</app-button
-          >
+        @if (laAdmin() && !hocKyDaDong()) {
+          <app-button variant="secondary" [routerLink]="['/lop-hoc-phan', x.id, 'sua']">
+            <span class="material-icons" aria-hidden="true">edit</span>
+            Sửa lớp
+          </app-button>
           @if (x.trang_thai !== 'CANCELLED') {
             @if (x.trang_thai === 'OPEN') {
-              <app-button variant="secondary" (click)="doiTrangThai('CLOSED')">Đóng lớp</app-button>
+              <app-button variant="secondary" (click)="doiTrangThai('CLOSED')">
+                <span class="material-icons" aria-hidden="true">lock</span>
+                Đóng lớp
+              </app-button>
             } @else {
-              <app-button variant="secondary" (click)="doiTrangThai('OPEN')">Mở lại</app-button>
+              <app-button variant="secondary" (click)="doiTrangThai('OPEN')">
+                <span class="material-icons" aria-hidden="true">lock_open</span>
+                Mở lại
+              </app-button>
             }
-            <app-button variant="danger" (click)="doiTrangThai('CANCELLED')">Hủy lớp</app-button>
+            <app-button variant="danger" (click)="doiTrangThai('CANCELLED')">
+              <span class="material-icons" aria-hidden="true">cancel</span>
+              Hủy lớp
+            </app-button>
           }
-          <app-button variant="danger" (click)="xoa()">Xóa lớp</app-button>
+          <app-button variant="danger" (click)="xoa()">
+            <span class="material-icons" aria-hidden="true">delete_outline</span>
+            Xóa lớp
+          </app-button>
         }
       </app-page-header>
+
+      @if (hocKyDaDong()) {
+        <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
+          Học kỳ đã kết thúc và đóng sổ. Lớp học phần chỉ ở chế độ xem, không thể chỉnh sửa, đổi trạng thái hay thay đổi lịch học.
+        </app-alert>
+      }
 
       <nav class="tabs" aria-label="Thông tin lớp học phần">
         <a class="active" [routerLink]="['/lop-hoc-phan', x.id]">Thông tin</a>
@@ -148,6 +168,7 @@ export class LopHocPhanChiTiet {
   private readonly service = inject(LopHocPhanService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
   readonly lop = signal<LopHocPhan | null>(null);
@@ -155,6 +176,7 @@ export class LopHocPhanChiTiet {
   readonly thongBao = signal('');
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
 
   constructor() {
     this.tai();
@@ -169,9 +191,15 @@ export class LopHocPhanChiTiet {
     }
     this.thongBao.set('');
     this.service.doiTrangThai(this.id, trangThai).subscribe({
-      next: (lop) => this.lop.set(lop),
+      next: (lop) => {
+        this.lop.set(lop);
+        const nhan = trangThai === 'OPEN' ? 'Mở lại' : trangThai === 'CLOSED' ? 'Đóng' : 'Hủy';
+        this.toast.hien(`${nhan} lớp học phần thành công.`, 'success');
+      },
       error: (error: { error?: { message?: string } }) => {
-        this.thongBao.set(error.error?.message ?? 'Không thể đổi trạng thái lớp học phần.');
+        const msg = error.error?.message ?? 'Không thể đổi trạng thái lớp học phần.';
+        this.thongBao.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -180,9 +208,14 @@ export class LopHocPhanChiTiet {
     if (!confirm('Xóa lớp học phần này?')) return;
     this.thongBao.set('');
     this.service.xoa(this.id).subscribe({
-      next: () => this.router.navigate(['/lop-hoc-phan']),
+      next: () => {
+        this.toast.hien('Đã xóa lớp học phần.', 'success');
+        void this.router.navigate(['/lop-hoc-phan']);
+      },
       error: (error: { error?: { message?: string } }) => {
-        this.thongBao.set(error.error?.message ?? 'Không thể xóa lớp học phần.');
+        const msg = error.error?.message ?? 'Không thể xóa lớp học phần.';
+        this.thongBao.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

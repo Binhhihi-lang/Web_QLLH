@@ -83,23 +83,33 @@ class DanhMucSeeder extends Seeder
 
     private function seedMonHoc(): void
     {
-        if (MonHoc::query()->exists()) {
-            return;
-        }
-
         $tenMon = [
-            'Lập trình cơ bản', 'Lập trình hướng đối tượng', 'Cấu trúc dữ liệu và giải thuật',
-            'Cơ sở dữ liệu', 'Hệ quản trị cơ sở dữ liệu', 'Mạng máy tính', 'Hệ điều hành',
-            'Phân tích thiết kế hệ thống', 'Lập trình web', 'Lập trình di động',
-            'Trí tuệ nhân tạo', 'Học máy', 'Khai phá dữ liệu', 'An toàn thông tin',
-            'Mật mã học', 'Kiến trúc máy tính', 'Toán rời rạc', 'Xác suất thống kê',
-            'Quản lý dự án phần mềm', 'Kiểm thử phần mềm', 'Thiết kế giao diện người dùng',
-            'Điện toán đám mây', 'Phát triển ứng dụng di động', 'Kỹ thuật lập trình',
-            'Nhập môn công nghệ phần mềm', 'Đồ án chuyên ngành', 'Thực tập tốt nghiệp',
-            'Tiếng Anh chuyên ngành', 'Kinh tế học đại cương', 'Pháp luật đại cương',
+            // Kỳ 1 (4 môn đại cương & nhập môn)
+            'Lập trình cơ bản', 'Toán rời rạc', 'Xác suất thống kê', 'Kỹ thuật lập trình',
+            // Kỳ 2 (4 môn cơ sở)
+            'Lập trình hướng đối tượng', 'Cấu trúc dữ liệu và giải thuật', 'Kiến trúc máy tính', 'Kinh tế học đại cương',
+            // Kỳ 3 (4 môn nền tảng)
+            'Cơ sở dữ liệu', 'Hệ điều hành', 'Mạng máy tính', 'Pháp luật đại cương',
+            // Kỳ 4 (4 môn cốt lõi)
+            'Hệ quản trị cơ sở dữ liệu', 'Phân tích thiết kế hệ thống', 'Nhập môn công nghệ phần mềm', 'Tiếng Anh chuyên ngành',
+            // Kỳ 5 (4 môn phát triển ứng dụng)
+            'Lập trình web', 'Lập trình di động', 'Thiết kế giao diện người dùng', 'An toàn thông tin',
+            // Kỳ 6 (4 môn chuyên sâu)
+            'Kiểm thử phần mềm', 'Quản lý dự án phần mềm', 'Trí tuệ nhân tạo', 'Mật mã học',
+            // Kỳ 7 (4 môn tự chọn định hướng)
+            'Học máy', 'Khai phá dữ liệu', 'Điện toán đám mây', 'Đồ án chuyên ngành',
+            // Kỳ 8 — kỳ cuối: Thực tập và Đồ án tốt nghiệp
+            'Thực tập tốt nghiệp', 'Đồ án tốt nghiệp',
         ];
 
         $khoaId = Khoa::query()->where('ma_khoa', 'CNTT')->value('id');
+
+        if (MonHoc::query()->exists()) {
+            $this->dongBoMonHoc($tenMon, $khoaId);
+
+            return;
+        }
+
         $rows = [];
         foreach ($tenMon as $i => $ten) {
             $rows[] = [
@@ -107,7 +117,7 @@ class DanhMucSeeder extends Seeder
                 // Toàn bộ môn trong dữ liệu mẫu thuộc khoa CNTT — đây là khoa duy nhất được seed.
                 'khoa_id' => $khoaId,
                 'ten_mon' => $ten,
-                'so_tin_chi' => $i % 5 === 0 ? 4 : ($i % 3 === 0 ? 2 : 3),
+                'so_tin_chi' => $this->soTinChiMacDinh($i),
                 'mo_ta' => null,
                 'trang_thai' => true,
                 'created_at' => now(),
@@ -116,6 +126,37 @@ class DanhMucSeeder extends Seeder
         }
 
         MonHoc::query()->insert($rows);
+    }
+
+    /**
+     * Đồng bộ tên môn và số tín chỉ cho 30 môn mẫu (`MH001`..`MH030`) trên DB sẵn có.
+     *
+     * @param  array<int, string>  $tenMon
+     */
+    private function dongBoMonHoc(array $tenMon, mixed $khoaId): void
+    {
+        foreach ($tenMon as $i => $ten) {
+            MonHoc::query()
+                ->where('ma_mon', sprintf('MH%03d', $i + 1))
+                ->update([
+                    'ten_mon' => $ten,
+                    'so_tin_chi' => $this->soTinChiMacDinh($i),
+                    'khoa_id' => $khoaId,
+                    'updated_at' => now(),
+                ]);
+        }
+    }
+
+    private function soTinChiMacDinh(int $viTri): int
+    {
+        if ($viTri === 28) {
+            return 4; // Thực tập tốt nghiệp
+        }
+        if ($viTri === 29) {
+            return 6; // Đồ án tốt nghiệp
+        }
+
+        return $viTri % 5 === 0 ? 4 : ($viTri % 3 === 0 ? 2 : 3);
     }
 
     private function seedHocKy(): void

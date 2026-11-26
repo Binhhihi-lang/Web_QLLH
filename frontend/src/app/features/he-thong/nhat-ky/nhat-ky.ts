@@ -1,5 +1,5 @@
 import { DatePipe, JsonPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiResponse, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
@@ -37,7 +37,7 @@ import {
           type="search"
           placeholder="Ghi chú, người thực hiện hoặc mã đối tượng"
           [ngModel]="q()"
-          (ngModelChange)="q.set($event)"
+          (ngModelChange)="doiTuKhoa($event)"
           (keydown.enter)="apDungLoc()"
         />
       </label>
@@ -68,8 +68,10 @@ import {
         <input type="date" [value]="denNgay()" (change)="doiDenNgay($event)" />
       </label>
       <div class="nut-loc">
-        <app-button type="button" (click)="apDungLoc()">Tìm nhật ký</app-button>
-        <app-button type="button" variant="secondary" (click)="xoaLoc()">Xóa lọc</app-button>
+        <app-button type="button" variant="secondary" (click)="xoaLoc()">
+          <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+          Xóa lọc
+        </app-button>
       </div>
     </section>
 
@@ -116,6 +118,7 @@ import {
                       [attr.aria-expanded]="idDangMo() === item.id"
                       (click)="moChiTiet(item)"
                     >
+                      <span class="material-icons" aria-hidden="true">{{ idDangMo() === item.id ? 'visibility_off' : 'visibility' }}</span>
                       {{ idDangMo() === item.id ? 'Ẩn' : 'Xem' }}
                     </button>
                   </td>
@@ -224,7 +227,9 @@ import {
     .thoi-diem { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .hanh-dong { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-on-primary-soft); font-size: var(--text-caption); font-weight: 650; }
     .ghi-chu { max-width: 300px; overflow-wrap: anywhere; }
-    .nut-chi-tiet { border: 0; background: transparent; color: var(--color-primary); cursor: pointer; font: inherit; font-weight: 650; }
+    .nut-chi-tiet { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid rgba(15, 76, 129, 0.3); border-radius: var(--radius-sm); background: var(--color-primary-soft); color: var(--color-primary); cursor: pointer; font: inherit; font-size: var(--text-caption); font-weight: 650; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+    .nut-chi-tiet:hover { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+    .nut-chi-tiet .material-icons { font-size: 16px; }
     .dang-mo > td { border-bottom: 0; }
     .dong-chi-tiet > td { padding-top: 0; background: var(--color-surface-alt); }
     .chi-tiet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 0 14px; }
@@ -249,6 +254,8 @@ import {
 })
 export class NhatKyPage {
   private readonly service = inject(NhatKyService);
+  private readonly destroyRef = inject(DestroyRef);
+  private qTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly nhatKy = signal<NhatKy[]>([]);
   readonly meta = signal<PageMeta | null>(null);
@@ -268,6 +275,9 @@ export class NhatKyPage {
   readonly loiChiTiet = signal('');
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.qTimer) clearTimeout(this.qTimer);
+    });
     this.service.layTuyChon().subscribe({
       next: (options) => this.tuyChon.set(options),
       error: () => this.loiTuyChon.set('Không tải được danh mục bộ lọc. Có thể tiếp tục tìm kiếm bằng từ khóa và thời gian.'),
@@ -306,7 +316,19 @@ export class NhatKyPage {
     });
   }
 
-  apDungLoc(): void { this.tai(1); }
+  doiTuKhoa(giaTri: string): void {
+    this.q.set(giaTri);
+    if (this.qTimer) clearTimeout(this.qTimer);
+    this.qTimer = setTimeout(() => this.tai(1), 300);
+  }
+
+  apDungLoc(): void {
+    if (this.qTimer) {
+      clearTimeout(this.qTimer);
+      this.qTimer = null;
+    }
+    this.tai(1);
+  }
 
   xoaLoc(): void {
     this.q.set('');

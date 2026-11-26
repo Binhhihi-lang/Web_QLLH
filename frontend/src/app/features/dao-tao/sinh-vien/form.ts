@@ -5,6 +5,7 @@ import { TuyChonLopHanhChinh } from '@core/models/dao-tao.model';
 import { SinhVienInput, SinhVienService } from '@core/services/sinh-vien.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
@@ -179,8 +180,12 @@ import { PageHeader } from '@shared/ui/page-header';
           }
 
           <div class="hanh-dong">
-            <a class="nut-huy" routerLink="/sinh-vien">Huỷ</a>
+            <a class="nut-huy" routerLink="/sinh-vien">
+              <span class="material-icons" aria-hidden="true">close</span>
+              Huỷ
+            </a>
             <app-button type="submit" [loading]="dangGui()">
+              <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
               {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo sinh viên' }}
             </app-button>
           </div>
@@ -381,6 +386,7 @@ export class SinhVienForm {
   private readonly service = inject(SinhVienService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly hopMatKhau = viewChild<ElementRef<HTMLElement>>('hopMatKhau');
   private readonly tieuDeMatKhau = viewChild<ElementRef<HTMLHeadingElement>>('tieuDeMatKhau');
 
@@ -501,6 +507,7 @@ export class SinhVienForm {
       this.service.capNhat(this.id, duLieu).subscribe({
         next: () => {
           this.dangGui.set(false);
+          this.toast.hien('Cập nhật sinh viên thành công.', 'success');
           void this.router.navigate(['/sinh-vien']);
         },
         error: (error: unknown) => this.xuLyLoi(error),
@@ -511,6 +518,7 @@ export class SinhVienForm {
     this.service.taoMoi(duLieu).subscribe({
       next: (sinhVien) => {
         this.dangGui.set(false);
+        this.toast.hien('Tạo tài khoản sinh viên thành công.', 'success');
         if (!sinhVien.mat_khau_ban_dau) {
           this.loiChung.set('Tạo tài khoản thành công nhưng API không trả mật khẩu ban đầu. Hãy liên hệ quản trị viên.');
           return;
@@ -600,7 +608,9 @@ export class SinhVienForm {
         );
       }
     }
-    this.loiChung.set(this.thongBaoLoi(error));
+    const msg = this.thongBaoLoi(error);
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 
   private thongBaoLoi(error: unknown): string {

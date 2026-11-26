@@ -5,6 +5,7 @@ import { SinhVienService } from '@core/services/sinh-vien.service';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 import {
   DangKyService,
@@ -59,6 +60,7 @@ import {
         </label>
         <div class="nut-form">
           <app-button type="submit" [loading]="dangGuiDon()" [disabled]="!coDuLieuDon() || dangTai()">
+            <span class="material-icons" aria-hidden="true">person_add</span>
             Đăng ký
           </app-button>
         </div>
@@ -192,6 +194,7 @@ export class DangKyHo {
   private readonly sinhVienService = inject(SinhVienService);
   private readonly lopHocPhanService = inject(LopHocPhanService);
   private readonly service = inject(DangKyService);
+  private readonly toast = inject(AppToastService);
   private readonly hopThoai = viewChild<ElementRef<HTMLElement>>('hopThoai');
 
   readonly sinhVien = signal<SinhVien[]>([]);
@@ -272,15 +275,19 @@ export class DangKyHo {
     this.thongBao.set(null);
     this.service.dangKyHo(Number(this.sinhVienId()), Number(this.lopHocPhanId())).subscribe({
       next: () => {
+        const msg = 'Đã đăng ký học phần cho sinh viên.';
         this.thongBaoMuc.set('success');
-        this.thongBao.set('Đã đăng ký học phần cho sinh viên.');
+        this.thongBao.set(msg);
+        this.toast.hien(msg, 'success');
         this.sinhVienId.set('');
         this.lopHocPhanId.set('');
         this.dangGuiDon.set(false);
       },
       error: (error: { error?: { message?: string } }) => {
+        const msg = error.error?.message ?? 'Không thể đăng ký học phần.';
         this.thongBaoMuc.set('danger');
-        this.thongBao.set(error.error?.message ?? 'Không thể đăng ký học phần.');
+        this.thongBao.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangGuiDon.set(false);
       },
     });
@@ -305,10 +312,16 @@ export class DangKyHo {
         next: (result) => {
           this.ketQuaHangLoat.set(result);
           this.dangGuiHangLoat.set(false);
+          this.toast.hien(
+            `Đăng ký hàng loạt: ${result.thanh_cong} thành công, ${result.that_bai} thất bại.`,
+            result.that_bai > 0 ? 'warning' : 'success',
+          );
         },
         error: (error: { error?: { message?: string } }) => {
+          const msg = error.error?.message ?? 'Không thể đăng ký hàng loạt.';
           this.thongBaoMuc.set('danger');
-          this.thongBao.set(error.error?.message ?? 'Không thể đăng ký hàng loạt.');
+          this.thongBao.set(msg);
+          this.toast.hien(msg, 'danger');
           this.dangGuiHangLoat.set(false);
           this.dongHopThoai();
         },

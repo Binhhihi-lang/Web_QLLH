@@ -15,10 +15,10 @@ class LopHocPhanSeeder extends Seeder
     /**
      * Lớp học phần sinh THEO CHƯƠNG TRÌNH ĐÀO TẠO, không phải theo số lượng cố định.
      *
-     * Số lớp phụ thuộc số môn mỗi kỳ trong chương trình:
-     * - 2025-2 (đã đóng): khóa K66, kỳ 1–6
-     * - 2026-1 (đang chạy): khóa K67, kỳ 7–10
-     * - 2026-2 (sắp tới, mở đợt): khóa K67, kỳ 7–10
+     * Số lớp phụ thuộc số môn mỗi kỳ trong chương trình (8 kỳ chuẩn):
+     * - 2025-2 (đã đóng): khóa K66, kỳ 1–4
+     * - 2026-1 (đang chạy): khóa K67, kỳ 5–8
+     * - 2026-2 (sắp tới, mở đợt): khóa K67, kỳ 5–8
      *
      * Giảng viên demo được gán cho mỗi lớp thứ 7 để có đủ dữ liệu test cho vai
      * giảng viên (không còn phụ thuộc danh sách chỉ số cố định).
@@ -96,12 +96,12 @@ class LopHocPhanSeeder extends Seeder
             }
         };
 
-        // 2025-2 (đã đóng): khóa K66, kỳ 1–6 của chương trình.
-        $moLopTheoKy($hocKyDaDong, 'K66', [1, 2, 3, 4, 5, 6], LopHocPhan::CLOSED);
-        // 2026-1 (đang chạy): khóa K67, kỳ 7–10.
-        $moLopTheoKy($hocKyDangDienRa, 'K67', [7, 8, 9, 10], LopHocPhan::CLOSED);
-        // 2026-2 (sắp tới, đang mở đợt): khóa K67, kỳ 7–10 — lớp OPEN để đăng ký.
-        $moLopTheoKy($hocKySapToi, 'K67', [7, 8, 9, 10], LopHocPhan::OPEN);
+        // 2025-2 (đã đóng): khóa K66, kỳ 1–4 của chương trình 8 kỳ.
+        $moLopTheoKy($hocKyDaDong, 'K66', [1, 2, 3, 4], LopHocPhan::CLOSED);
+        // 2026-1 (đang chạy): khóa K67, kỳ 5–8 của chương trình 8 kỳ.
+        $moLopTheoKy($hocKyDangDienRa, 'K67', [5, 6, 7, 8], LopHocPhan::CLOSED);
+        // 2026-2 (sắp tới, đang mở đợt): khóa K67, kỳ 5–8 — lớp OPEN để đăng ký.
+        $moLopTheoKy($hocKySapToi, 'K67', [5, 6, 7, 8], LopHocPhan::OPEN);
 
         foreach (array_chunk($rows, 50) as $chunk) {
             LopHocPhan::query()->insert($chunk);

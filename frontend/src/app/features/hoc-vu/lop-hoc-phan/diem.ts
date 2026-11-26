@@ -15,6 +15,7 @@ import { TrangThaiHocKy } from '@core/models/dao-tao.model';
 import { chuanHoaTimKiem } from '@core/utils/chuan-hoa-tim-kiem';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
 
@@ -27,7 +28,10 @@ import { SearchInput } from '@shared/ui/search-input';
       title="Bảng điểm lớp"
       [description]="moTaTrongSo()"
     >
-      <a class="back" [routerLink]="['/lop-hoc-phan', id]">Quay lại lớp học phần</a>
+      <a class="back" [routerLink]="['/lop-hoc-phan', id]">
+        <span class="material-icons" aria-hidden="true">arrow_back</span>
+        Quay lại lớp học phần
+      </a>
     </app-page-header>
     @if (loi()) {
       <app-alert muc="danger">{{ loi() }}</app-alert>
@@ -52,14 +56,17 @@ import { SearchInput } from '@shared/ui/search-input';
         <span>{{ daChot() ? 'Điểm đã chốt' : coTheNhapDiem() ? 'Có thể chỉnh sửa điểm' : 'Chưa đến ngày nhập điểm' }}</span>
         <div>
           @if (!daChot()) {
-            <app-button variant="secondary" size="sm" (click)="tai()">Khôi phục</app-button>
+            <app-button variant="secondary" size="sm" (click)="tai()">
+              <span class="material-icons" aria-hidden="true">refresh</span>
+              Khôi phục
+            </app-button>
             <app-button
               variant="secondary"
               size="sm"
               (click)="luu()"
               [disabled]="!hopLe() || !coTheNhapDiem()"
               [loading]="dangLuu()"
-              >Lưu điểm</app-button
+              ><span class="material-icons" aria-hidden="true">save</span> Lưu điểm</app-button
             >
             <app-button
               variant="primary"
@@ -67,7 +74,7 @@ import { SearchInput } from '@shared/ui/search-input';
               (click)="chot()"
               [disabled]="!duDiem() || !coTheNhapDiem()"
               [loading]="dangLuu()"
-              >Chốt điểm</app-button
+              ><span class="material-icons" aria-hidden="true">lock</span> Chốt điểm</app-button
             >
           }
         </div>
@@ -237,6 +244,7 @@ import { SearchInput } from '@shared/ui/search-input';
 export class LopHocPhanDiem {
   private readonly service = inject(LopHocPhanService);
   private readonly cauHinhService = inject(CauHinhService);
+  private readonly toast = inject(AppToastService);
   private readonly diemBanDau = new Map<number, [number | null, number | null, number | null]>();
   readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
   readonly diem = signal<DongDiem[]>([]);
@@ -407,7 +415,9 @@ export class LopHocPhanDiem {
         this.chotDiemDaLuu();
       },
       error: (error: { error?: { message?: string } }) => {
-        this.loi.set(error.error?.message ?? 'Không lưu được điểm trước khi chốt.');
+        const msg = error.error?.message ?? 'Không lưu được điểm trước khi chốt.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangLuu.set(false);
       },
     });
@@ -424,9 +434,12 @@ export class LopHocPhanDiem {
         this.luuAnhDiemGoc(rows);
         this.dongDaSua.set(new Set());
         this.dangLuu.set(false);
+        this.toast.hien('Đã lưu bảng điểm thành công.', 'success');
       },
       error: (error: { error?: { message?: string } }) => {
-        this.loi.set(error.error?.message ?? 'Không lưu được điểm.');
+        const msg = error.error?.message ?? 'Không lưu được điểm.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangLuu.set(false);
       },
     });
@@ -485,9 +498,12 @@ export class LopHocPhanDiem {
       next: (lop) => {
         this.daChot.set(lop.da_chot_diem);
         this.dangLuu.set(false);
+        this.toast.hien('Đã chốt điểm lớp học phần.', 'success');
       },
       error: (error: { error?: { message?: string } }) => {
-        this.loi.set(error.error?.message ?? 'Không chốt được điểm.');
+        const msg = error.error?.message ?? 'Không chốt được điểm.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
         this.dangLuu.set(false);
       },
     });

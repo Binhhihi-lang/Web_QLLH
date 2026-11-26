@@ -43,7 +43,7 @@ try {
     if ($cmd -match '(?i)(^|[;&|\s])git\s+(commit|push)(\s|$)') {
         $resp = @{
             decision = "force_ask"
-            reason   = "Xac nhan chay git commit/push theo yeu cau nguoi dung (duoi ten tac gia ChuBinh05, khong gan AI agent)."
+            reason   = "Xac nhan chay git commit/push theo yeu cau nguoi dung (dung git config cua thanh vien, khong gan AI agent)."
         } | ConvertTo-Json -Compress
         Write-Output $resp
         exit 0

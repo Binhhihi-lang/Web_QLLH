@@ -5,6 +5,7 @@ import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { TuyChonNganh } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -114,10 +115,6 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       </label>
 
       <div class="cum-nut">
-        <app-button variant="primary" size="sm" [class.co-thay-doi]="coThayDoi()" (click)="apDungLoc()">
-          <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-          Áp dụng
-        </app-button>
         @if (coLoc()) {
           <button type="button" class="xoa-loc" (click)="xoaLoc()">
             <span class="material-icons" aria-hidden="true">filter_alt_off</span>
@@ -203,10 +200,23 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
         [style.left.px]="m.left"
         aria-label="Thao tác chương trình đào tạo"
       >
-        <li><button type="button" role="menuitem" (click)="xem(m.ctdt)">Xem chi tiết</button></li>
-        <li><button type="button" role="menuitem" (click)="moSua(m.ctdt)">Sửa</button></li>
         <li>
-          <button type="button" role="menuitem" class="nguy-hiem" (click)="hoiXoa(m.ctdt)">Xóa</button>
+          <button type="button" role="menuitem" (click)="xem(m.ctdt)">
+            <span class="material-icons" aria-hidden="true">visibility</span>
+            Xem chi tiết
+          </button>
+        </li>
+        <li>
+          <button type="button" role="menuitem" (click)="moSua(m.ctdt)">
+            <span class="material-icons" aria-hidden="true">edit</span>
+            Sửa
+          </button>
+        </li>
+        <li>
+          <button type="button" role="menuitem" class="nguy-hiem" (click)="hoiXoa(m.ctdt)">
+            <span class="material-icons" aria-hidden="true">delete</span>
+            Xóa
+          </button>
         </li>
       </ul>
     }
@@ -389,30 +399,6 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       margin-left: auto;
     }
 
-    .xoa-loc {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: inherit;
-      font-size: var(--text-small);
-      font-weight: 600;
-      color: var(--color-ink-muted);
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--radius);
-      padding: 9px 10px;
-      cursor: pointer;
-    }
-
-    .xoa-loc:hover {
-      color: var(--color-danger);
-      background: var(--color-danger-soft);
-    }
-
-    .xoa-loc .material-icons {
-      font-size: 17px;
-    }
-
     .co-thay-doi {
       box-shadow: 0 0 0 3px var(--color-warning-soft);
     }
@@ -433,31 +419,6 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       white-space: nowrap;
     }
 
-    .nut-thao-tac {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: inherit;
-      font-size: var(--text-caption);
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-border);
-      background: var(--color-surface);
-      color: var(--color-primary);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .nut-thao-tac:hover {
-      background: var(--color-primary-soft);
-      border-color: var(--color-primary);
-    }
-
-    .nut-thao-tac .material-icons {
-      font-size: 16px;
-    }
-
     .menu-noi {
       position: fixed;
       z-index: 60;
@@ -472,7 +433,9 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
     }
 
     .menu-noi button {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       width: 100%;
       text-align: left;
       border: none;
@@ -483,6 +446,10 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       padding: 8px 10px;
       border-radius: var(--radius-sm);
       cursor: pointer;
+    }
+
+    .menu-noi button .material-icons {
+      font-size: 16px;
     }
 
     .menu-noi button:hover {
@@ -664,6 +631,7 @@ export class ChuongTrinhDanhSach {
   private readonly service = inject(ChuongTrinhService);
   private readonly khoaNganh = inject(KhoaNganhService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
 
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
@@ -743,6 +711,7 @@ export class ChuongTrinhDanhSach {
   doiLoc(khoa: keyof GiaTriLoc, su: Event): void {
     const value = (su.target as HTMLSelectElement).value;
     this.locTam.update((f) => ({ ...f, [khoa]: value }));
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
@@ -974,11 +943,12 @@ export class ChuongTrinhDanhSach {
       },
       error: (e: { error?: { message?: string; ma_loi?: string } }) => {
         this.dangLuu.set(false);
-        this.loiForm.set(
+        const msg =
           e?.error?.ma_loi === 'DUPLICATE_CODE'
             ? 'Mã chương trình đã tồn tại. Chọn mã khác.'
-            : (e?.error?.message ?? 'Không lưu được chương trình. Kiểm tra kết nối rồi thử lại.'),
-        );
+            : (e?.error?.message ?? 'Không lưu được chương trình. Kiểm tra kết nối rồi thử lại.');
+        this.loiForm.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1015,9 +985,10 @@ export class ChuongTrinhDanhSach {
       },
       error: (e: { error?: { message?: string } }) => {
         this.dangXoa.set(false);
-        this.lyDoChan.set(
-          e?.error?.message ?? 'Không xóa được chương trình. Kiểm tra kết nối rồi thử lại.',
-        );
+        const msg =
+          e?.error?.message ?? 'Không xóa được chương trình. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChan.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1033,6 +1004,7 @@ export class ChuongTrinhDanhSach {
   private baoThanhCong(message: string): void {
     this.thongBaoMuc.set('success');
     this.thongBao.set(message);
+    this.toast.hien(message, 'success');
     setTimeout(() => this.thongBao.set(null), 6000);
   }
 }

@@ -230,13 +230,17 @@ interface DongLichNhap {
         }
 
         <div class="nut">
-          <a routerLink="/lop-hoc-phan">Hủy</a>
+          <a class="nut-huy" routerLink="/lop-hoc-phan">
+            <span class="material-icons" aria-hidden="true">close</span>
+            Hủy
+          </a>
           <app-button
             variant="primary"
             type="submit"
             [disabled]="!!f.invalid || !hopLe() || dangLuu()"
             [loading]="dangLuu()"
           >
+            <span class="material-icons" aria-hidden="true">{{ laSua() ? 'save' : 'add' }}</span>
             {{ laSua() ? 'Lưu thay đổi' : 'Mở lớp' }}
           </app-button>
         </div>
@@ -607,7 +611,10 @@ export class LopHocPhanForm {
         den_ngay: this.denNgay(),
       })
       .subscribe({
-        next: () => this.router.navigate(['/lop-hoc-phan', lopId]),
+        next: () => {
+          this.toast.hien('Đã mở lớp học phần và sinh lịch học.', 'success');
+          void this.router.navigate(['/lop-hoc-phan', lopId]);
+        },
         error: (error: { error?: { message?: string } }) => {
           this.toast.hien(
             (error.error?.message ?? 'Lớp đã tạo nhưng chưa sinh được lịch.') +

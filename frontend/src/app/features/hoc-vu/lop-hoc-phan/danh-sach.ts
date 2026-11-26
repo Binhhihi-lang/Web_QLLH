@@ -10,6 +10,7 @@ import { SearchInput } from '@shared/ui/search-input';
 import { StatusBadge } from '@shared/ui/status-badge';
 import { AppButton } from '@shared/ui/app-button';
 import { AppAlert } from '@shared/ui/app-alert';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { DangKyHocPhan, DangKyService } from '@features/hoc-vu/dang-ky/dang-ky.service';
 
 type GiaTriLoc = { hocKy: string; mon: string; giangVien: string; trangThai: string; conCho: boolean };
@@ -28,7 +29,12 @@ type LuaChonLoc = { id: number; ten: string };
         </app-button>
         <app-button variant="primary" routerLink="/lop-hoc-phan/them"><span class="material-icons">add</span> Mở lớp lẻ</app-button>
       }
-      @if (laSinhVien()) { <a class="don-cua-toi" routerLink="/dang-ky-cua-toi">Đăng ký của tôi</a> }
+      @if (laSinhVien()) {
+        <a class="don-cua-toi" routerLink="/dang-ky-cua-toi">
+          <span class="material-icons" aria-hidden="true">assignment</span>
+          Đăng ký của tôi
+        </a>
+      }
     </app-page-header>
 
     @if (thongBao()) { <app-alert [muc]="thongBaoMuc()">{{ thongBao() }}</app-alert> }
@@ -48,7 +54,14 @@ type LuaChonLoc = { id: number; ten: string };
         <label><span>Giảng viên</span><select [value]="locTam().giangVien" (change)="doiLoc('giangVien', $event)"><option value="">Tất cả giảng viên</option>@for (item of giangVien(); track item.id) { <option [value]="item.id" [selected]="locTam().giangVien === idChuoi(item.id)">{{ item.ten }}</option> }</select></label>
         <label><span>Trạng thái</span><select [value]="locTam().trangThai" (change)="doiLoc('trangThai', $event)"><option value="">Tất cả trạng thái</option><option value="OPEN">Đang mở</option><option value="CLOSED">Đã đóng</option><option value="CANCELLED">Đã hủy</option></select></label>
         <label class="check"><input type="checkbox" [checked]="locTam().conCho" (change)="doiConCho($event)" /> Chỉ lớp còn chỗ</label>
-        <div class="nut-loc"><app-button variant="secondary" size="sm" (click)="apDungLoc()">Áp dụng</app-button>@if (coLoc()) { <button type="button" (click)="xoaLoc()">Xóa lọc</button> }</div>
+        <div class="nut-loc">
+          @if (coLoc()) {
+            <button type="button" class="xoa-loc" (click)="xoaLoc()">
+              <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+              Xóa lọc
+            </button>
+          }
+        </div>
       }
     </section>
 
@@ -74,7 +87,7 @@ type LuaChonLoc = { id: number; ten: string };
     @if (meta(); as m) { <app-pagination [currentPage]="m.current_page" [perPage]="m.per_page" [total]="m.total" [lastPage]="m.last_page" (pageChange)="doiTrang($event)" (perPageChange)="doiCoTrang($event)" /> }
   `,
   styles: `
-    :host{display:block}.don-cua-toi{align-self:center;color:var(--color-primary);font-size:var(--text-small);font-weight:600;text-decoration:none}.don-cua-toi:hover{text-decoration:underline}.goi-y-sinh-vien{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;border:1px solid var(--color-info-soft);border-radius:var(--radius);background:var(--color-info-soft);color:var(--color-on-info-soft);font-size:var(--text-small);line-height:1.5}.goi-y-sinh-vien .material-icons{font-size:18px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}app-search-input{flex:1 1 260px;max-width:380px}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:145px;max-width:190px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.bo-loc .check{display:flex;align-items:center;gap:8px;padding:9px 2px;color:var(--color-ink);font-size:var(--text-small)}.check input{width:16px;height:16px;accent-color:var(--color-primary)}.nut-loc{display:flex;align-items:center;gap:8px}.nut-loc>button{border:0;background:transparent;color:var(--color-ink-muted);font:600 var(--text-small) var(--font-body);cursor:pointer}.nut-loc>button:hover{color:var(--color-danger)}.mon,.phu{display:grid;gap:3px;min-width:150px}.mon strong,.phu strong{font-size:var(--text-small);font-weight:600}.mon small,.phu small{color:var(--color-ink-muted);font-size:var(--text-caption)}.si-so{display:grid;gap:6px;min-width:76px;font-variant-numeric:tabular-nums}.si-so span{height:5px;overflow:hidden;border-radius:99px;background:var(--color-border-soft)}.si-so i{display:block;height:100%;border-radius:inherit;background:var(--color-primary)}@media(max-width:720px){.bo-loc{padding:12px}.bo-loc label,.bo-loc select,app-search-input{width:100%;max-width:none}.bo-loc select{max-width:none}.nut-loc{width:100%;justify-content:flex-end}}
+    :host{display:block}.don-cua-toi{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font-size:var(--text-small);font-weight:600;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.don-cua-toi:hover{background:var(--color-primary-soft);border-color:var(--color-primary);color:var(--color-primary)}.don-cua-toi .material-icons{font-size:18px}.goi-y-sinh-vien{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;border:1px solid var(--color-info-soft);border-radius:var(--radius);background:var(--color-info-soft);color:var(--color-on-info-soft);font-size:var(--text-small);line-height:1.5}.goi-y-sinh-vien .material-icons{font-size:18px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}app-search-input{flex:1 1 260px;max-width:380px}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:145px;max-width:190px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.bo-loc .check{display:flex;align-items:center;gap:8px;padding:9px 2px;color:var(--color-ink);font-size:var(--text-small)}.check input{width:16px;height:16px;accent-color:var(--color-primary)}.nut-loc{display:flex;align-items:center;gap:8px}.mon,.phu{display:grid;gap:3px;min-width:150px}.mon strong,.phu strong{font-size:var(--text-small);font-weight:600}.mon small,.phu small{color:var(--color-ink-muted);font-size:var(--text-caption)}.si-so{display:grid;gap:6px;min-width:76px;font-variant-numeric:tabular-nums}.si-so span{height:5px;overflow:hidden;border-radius:99px;background:var(--color-border-soft)}.si-so i{display:block;height:100%;border-radius:inherit;background:var(--color-primary)}@media(max-width:720px){.bo-loc{padding:12px}.bo-loc label,.bo-loc select,app-search-input{width:100%;max-width:none}.bo-loc select{max-width:none}.nut-loc{width:100%;justify-content:flex-end}}
   `,
 })
 export class LopHocPhanDanhSach {
@@ -82,6 +95,7 @@ export class LopHocPhanDanhSach {
   private readonly dangKyService = inject(DangKyService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
   readonly dangKyHoatDong = signal<DangKyHocPhan[]>([]);
@@ -96,8 +110,8 @@ export class LopHocPhanDanhSach {
   readonly coLoc = computed(() => { const f=this.loc(); return !!(this.tuKhoa() || f.hocKy || f.mon || f.giangVien || f.trangThai || f.conCho); });
   constructor(){this.tai();this.taiTuyChon();if(this.laSinhVien())this.taiDangKy();}
   timKiem(value:string){this.tuKhoa.set(value);this.trang=1;this.tai();}
-  doiLoc(key:keyof GiaTriLoc,event:Event){this.locTam.update(f=>({...f,[key]:(event.target as HTMLSelectElement).value}));}
-  doiConCho(event:Event){this.locTam.update(f=>({...f,conCho:(event.target as HTMLInputElement).checked}));}
+  doiLoc(key:keyof GiaTriLoc,event:Event){this.locTam.update(f=>({...f,[key]:(event.target as HTMLSelectElement).value}));this.apDungLoc();}
+  doiConCho(event:Event){this.locTam.update(f=>({...f,conCho:(event.target as HTMLInputElement).checked}));this.apDungLoc();}
   apDungLoc(){this.loc.set(this.locTam());this.trang=1;this.tai();}
   xoaLoc(){const rong={hocKy:'',mon:'',giangVien:'',trangThai:'',conCho:false};this.tuKhoa.set('');this.locTam.set(rong);this.loc.set(rong);this.trang=1;this.tai();}
   doiSapXep(sort:SapXep){this.sapXep.set(sort);this.trang=1;this.tai();}
@@ -108,8 +122,8 @@ export class LopHocPhanDanhSach {
   nhanTrangThai(s:LopHocPhan['trang_thai']){return s==='OPEN'?'Đang mở':s==='CLOSED'?'Đã đóng':'Đã hủy';}
   daDangKy(sectionId:number){return this.dangKyHoatDong().some(row=>row.lop_hoc_phan.id===sectionId&&row.trang_thai==='ACTIVE');}
   idChuoi(id:number){return id.toString();}
-  dangKy(row:LopHocPhan,event:Event){event.stopPropagation();if(!this.laSinhVien()||this.daDangKy(row.id)||this.dangKyId()!==null)return;this.dangKyId.set(row.id);this.thongBao.set(null);this.dangKyService.dangKyCuaToi(row.id).subscribe({next:()=>{this.thongBaoMuc.set('success');this.thongBao.set(`Đã đăng ký lớp ${row.ma_lop_hp}.`);this.dangKyId.set(null);this.tai();this.taiDangKy();},error:(error:{error?:{message?:string}})=>{this.thongBaoMuc.set('danger');this.thongBao.set(error.error?.message??'Không thể đăng ký lớp học phần.');this.dangKyId.set(null);}});}
-  private taiDangKy(){this.dangKyService.layCuaToi({per_page:100}).subscribe({next:r=>this.dangKyHoatDong.set(r.data),error:()=>{this.thongBaoMuc.set('danger');this.thongBao.set('Không tải được đăng ký hiện tại của bạn.');}});}
+  dangKy(row:LopHocPhan,event:Event){event.stopPropagation();if(!this.laSinhVien()||this.daDangKy(row.id)||this.dangKyId()!==null)return;this.dangKyId.set(row.id);this.thongBao.set(null);this.dangKyService.dangKyCuaToi(row.id).subscribe({next:()=>{const msg=`Đã đăng ký lớp ${row.ma_lop_hp}.`;this.thongBaoMuc.set('success');this.thongBao.set(msg);this.toast.hien(msg,'success');this.dangKyId.set(null);this.tai();this.taiDangKy();},error:(error:{error?:{message?:string}})=>{const msg=error.error?.message??'Không thể đăng ký lớp học phần.';this.thongBaoMuc.set('danger');this.thongBao.set(msg);this.toast.hien(msg,'danger');this.dangKyId.set(null);}});}
+  private taiDangKy(){this.dangKyService.layCuaToi({per_page:100}).subscribe({next:r=>this.dangKyHoatDong.set(r.data),error:()=>{const msg='Không tải được đăng ký hiện tại của bạn.';this.thongBaoMuc.set('danger');this.thongBao.set(msg);this.toast.hien(msg,'danger');}});}
   private so(value:string){return value?Number(value):undefined;}
   private taiTuyChon(){this.service.layTuyChon('semesters').subscribe({next:rows=>this.hocKy.set(rows.map(r=>({id:r.id,ten:r.label})))});this.service.layTuyChon('subjects').subscribe({next:rows=>this.monHoc.set(rows.map(r=>({id:r.id,ten:r.label})))});this.service.layTuyChon('teachers').subscribe({next:rows=>this.giangVien.set(rows.map(r=>({id:r.id,ten:r.label})))});}
 }

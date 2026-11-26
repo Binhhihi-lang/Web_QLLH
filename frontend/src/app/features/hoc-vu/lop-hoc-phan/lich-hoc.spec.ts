@@ -191,4 +191,34 @@ describe('LopHocPhanLichHoc — hủy buổi, hình thức học, trùng lịch'
     expect(text).toContain('Trực tuyến');
     expect(text).toContain('Lý thuyết');
   });
+
+  it('học kỳ đã đóng thì khóa thêm, hủy và mở lại buổi học dù là ADMIN', async () => {
+    await taoTrang([buoi(1, 'SCHEDULED'), buoi(2, 'CANCELLED')], 'ADMIN');
+    component.lop.set({
+      id: 7,
+      ma_lop_hp: 'INT3306-01',
+      mon_hoc: { id: 1, ma_mon: 'INT3306', ten_mon: 'Web', so_tin_chi: 3 },
+      hoc_ky: {
+        id: 1,
+        ma_hoc_ky: '2025-1',
+        ten_hoc_ky: 'HK1',
+        nam_hoc: '2025-2026',
+        ky_thu: 1,
+        trang_thai: 'CLOSED',
+      },
+      giang_vien: null,
+      si_so_toi_da: 40,
+      si_so_hien_tai: 20,
+      trang_thai: 'OPEN',
+      da_chot_diem: false,
+      chot_diem_luc: null,
+      da_xoa: false,
+    });
+    fixture.detectChanges();
+
+    expect(component.hocKyDaDong()).toBe(true);
+    expect(component.coQuyenGhi()).toBe(false);
+    expect(than().querySelectorAll('.nut-thao-tac').length).toBe(0);
+    expect(than().textContent).toContain('Học kỳ đã đóng');
+  });
 });

@@ -9,6 +9,7 @@ import { SinhVienService } from '@core/services/sinh-vien.service';
 import { KetQuaHangLoat } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh, SapXep } from '@shared/ui/data-table';
 import { DateInput } from '@shared/ui/date-input';
@@ -54,7 +55,10 @@ import { SinhVienChiTiet } from './chi-tiet';
       title="Sinh viên"
       description="Danh sách sinh viên toàn trường. Chọn nhiều dòng để thao tác hàng loạt."
     >
-      <app-button variant="primary" routerLink="/sinh-vien/them">Thêm sinh viên</app-button>
+      <app-button variant="primary" routerLink="/sinh-vien/them">
+        <span class="material-icons" aria-hidden="true">add</span>
+        Thêm sinh viên
+      </app-button>
     </app-page-header>
 
     <div class="thanh-loc">
@@ -125,23 +129,19 @@ import { SinhVienChiTiet } from './chi-tiet';
             id="ngay-sinh-tu"
             nhan="Ngày sinh từ"
             [giaTri]="ngayTuNhap()"
-            (giaTriChange)="ngayTuNhap.set($event)"
+            (giaTriChange)="doiNgayTu($event)"
           />
           <span class="gach">–</span>
           <app-date-input
             id="ngay-sinh-den"
             nhan="Ngày sinh đến"
             [giaTri]="ngayDenNhap()"
-            (giaTriChange)="ngayDenNhap.set($event)"
+            (giaTriChange)="doiNgayDen($event)"
           />
         </div>
       </div>
 
       <div class="cum-nut">
-        <app-button variant="primary" size="sm" [class.co-thay-doi]="coThayDoi()" (click)="apDungLoc()">
-          <span class="material-icons nut-ic" aria-hidden="true">filter_alt</span>
-          Áp dụng
-        </app-button>
         @if (coLoc()) {
           <button type="button" class="xoa-loc" (click)="xoaLoc()">
             <span class="material-icons" aria-hidden="true">filter_alt_off</span>
@@ -399,30 +399,6 @@ import { SinhVienChiTiet } from './chi-tiet';
       font-size: 15px;
     }
 
-    .xoa-loc {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: inherit;
-      font-size: var(--text-small);
-      font-weight: 600;
-      color: var(--color-ink-muted);
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--radius);
-      padding: 9px 10px;
-      cursor: pointer;
-    }
-
-    .xoa-loc:hover {
-      color: var(--color-danger);
-      background: var(--color-danger-soft);
-    }
-
-    .xoa-loc .material-icons {
-      font-size: 17px;
-    }
-
     .thanh-hang-loat {
       display: flex;
       align-items: center;
@@ -560,43 +536,6 @@ import { SinhVienChiTiet } from './chi-tiet';
       align-items: center;
     }
 
-    .nut-nho {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: inherit;
-      font-size: var(--text-caption);
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-border);
-      background: var(--color-surface);
-      color: var(--color-primary);
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        background-color var(--dur) var(--ease),
-        border-color var(--dur) var(--ease);
-    }
-
-    .nut-nho:hover {
-      background: var(--color-primary-soft);
-      border-color: var(--color-primary);
-    }
-
-    .nut-nho .material-icons {
-      font-size: 13px;
-    }
-
-    .nut-nho.nguy-hiem {
-      color: var(--color-danger);
-    }
-
-    .nut-nho.nguy-hiem:hover {
-      background: var(--color-danger-soft);
-      border-color: var(--color-danger);
-    }
-
     /* Màn hẹp: bộ lọc chiếm trọn chiều ngang, hai ô ngày nằm cạnh nhau thay vì
        mỗi ô một dòng. */
     @media (max-width: 900px) {
@@ -655,6 +594,7 @@ export class SinhVienDanhSach {
   private readonly khoaNganh = inject(KhoaNganhService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(AppToastService);
 
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
@@ -898,6 +838,7 @@ export class SinhVienDanhSach {
     if (lopDangChon && this.locKhoa() && lopDangChon.khoa_hoc !== this.locKhoa()) {
       this.locLop.set('');
     }
+    this.apDungLoc();
   }
 
   doiLocNganh(suKien: Event): void {
@@ -912,18 +853,32 @@ export class SinhVienDanhSach {
     ) {
       this.locLop.set('');
     }
+    this.apDungLoc();
   }
 
   doiLocLop(suKien: Event): void {
     this.locLop.set((suKien.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   doiLocGioiTinh(suKien: Event): void {
     this.locGioiTinh.set((suKien.target as HTMLSelectElement).value);
+    this.apDungLoc();
   }
 
   doiTrangThai(suKien: Event): void {
     this.locTrangThai.set((suKien.target as HTMLSelectElement).value);
+    this.apDungLoc();
+  }
+
+  doiNgayTu(v: string): void {
+    this.ngayTuNhap.set(v);
+    this.apDungLoc();
+  }
+
+  doiNgayDen(v: string): void {
+    this.ngayDenNhap.set(v);
+    this.apDungLoc();
   }
 
   /** Chuyển các ô đang chọn thành bộ lọc thực sự đi vào truy vấn. */
@@ -995,15 +950,16 @@ export class SinhVienDanhSach {
         // Đóng chi tiết nếu đang mở đúng sinh viên vừa xoá.
         if (this.dangXem() === sv.id) this.dangXem.set(null);
         this.daChon.set(this.daChon().filter((k) => k !== sv.id));
+        this.toast.hien(`Đã xóa sinh viên ${sv.ho_ten}.`, 'success');
         this.tai();
       },
       error: (e) => {
         this.dangXoa.set(false);
         // Backend chặn xoá thì giải thích ngay trong hộp thoại, không đóng nó:
         // đóng đi thì người dùng không biết vì sao không xoá được.
-        this.lyDoChanXoa.set(
-          e?.error?.message ?? 'Không xoá được sinh viên. Kiểm tra kết nối rồi thử lại.',
-        );
+        const msg = e?.error?.message ?? 'Không xoá được sinh viên. Kiểm tra kết nối rồi thử lại.';
+        this.lyDoChanXoa.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1031,9 +987,11 @@ export class SinhVienDanhSach {
 
     this.service.doiTrangThaiHangLoat(ids, trangThai).subscribe({
       next: (kq) => this.xongHangLoat(kq),
-      error: () => {
+      error: (e) => {
         this.dangHangLoat.set(false);
-        this.loi.set('Không thực hiện được thao tác hàng loạt. Thử lại sau.');
+        const msg = e?.error?.message ?? 'Không thực hiện được thao tác hàng loạt. Thử lại sau.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1052,10 +1010,12 @@ export class SinhVienDanhSach {
         this.canXoaHangLoat.set(false);
         this.xongHangLoat(kq);
       },
-      error: () => {
+      error: (e) => {
         this.dangHangLoat.set(false);
         this.canXoaHangLoat.set(false);
-        this.loi.set('Không thực hiện được thao tác hàng loạt. Thử lại sau.');
+        const msg = e?.error?.message ?? 'Không thực hiện được thao tác hàng loạt. Thử lại sau.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }
@@ -1070,6 +1030,11 @@ export class SinhVienDanhSach {
   private xongHangLoat(kq: KetQuaHangLoat): void {
     this.dangHangLoat.set(false);
     this.ketQuaHangLoat.set(kq);
+
+    this.toast.hien(
+      `Đã xử lý ${kq.thanh_cong}/${kq.chi_tiet.length} sinh viên.`,
+      kq.that_bai > 0 ? 'warning' : 'success',
+    );
 
     const loiIds = kq.chi_tiet.filter((c) => c.ket_qua === 'THAT_BAI').map((c) => c.id);
     this.daChon.set(loiIds);

@@ -20,7 +20,10 @@ type HocKyLuaChon = { id: number; label: string };
       title="Đăng ký của tôi"
       description="Theo dõi lớp học phần đã đăng ký và hủy đăng ký trong thời gian cho phép."
     >
-      <a class="link" routerLink="/lop-hoc-phan">Tìm lớp học phần</a>
+      <a class="link" routerLink="/lop-hoc-phan">
+        <span class="material-icons" aria-hidden="true">search</span>
+        Tìm lớp học phần
+      </a>
     </app-page-header>
 
     <section class="bo-loc" aria-label="Lọc đăng ký của tôi">
@@ -44,7 +47,10 @@ type HocKyLuaChon = { id: number; label: string };
         </select>
       </label>
       @if (hocKyId() || trangThai()) {
-        <button type="button" class="xoa-loc" (click)="xoaLoc()">Xóa lọc</button>
+        <button type="button" class="xoa-loc" (click)="xoaLoc()">
+          <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+          Xóa lọc
+        </button>
       }
     </section>
 
@@ -77,6 +83,7 @@ type HocKyLuaChon = { id: number; label: string };
             [disabled]="dangHuyId() === row.id"
             (click)="moXacNhan(row, $event)"
           >
+            <span class="material-icons" aria-hidden="true">cancel</span>
             Hủy đăng ký
           </app-button>
         } @else {
@@ -97,7 +104,7 @@ type HocKyLuaChon = { id: number; label: string };
     }
   `,
   styles: `
-    :host{display:grid;gap:14px}.link{color:var(--color-primary);font-size:var(--text-small);font-weight:600;text-decoration:none}.link:hover{text-decoration:underline}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px 16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg)}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:190px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.xoa-loc{border:0;background:transparent;color:var(--color-ink-muted);font:600 var(--text-small) var(--font-body);cursor:pointer}.xoa-loc:hover{color:var(--color-danger)}.lop{display:grid;gap:3px;min-width:150px}.lop strong{font-size:var(--text-small);font-weight:600}.lop small,.da-huy{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:620px){.bo-loc{align-items:stretch}.bo-loc label,.bo-loc select{width:100%}}
+    :host{display:grid;gap:14px}.link{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-primary);font-size:var(--text-small);font-weight:600;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.link:hover{background:var(--color-primary-soft);border-color:var(--color-primary)}.link .material-icons{font-size:18px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px 16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg)}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:190px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.lop{display:grid;gap:3px;min-width:150px}.lop strong{font-size:var(--text-small);font-weight:600}.lop small,.da-huy{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:620px){.bo-loc{align-items:stretch}.bo-loc label,.bo-loc select{width:100%}}
   `,
 })
 export class DangKyCuaToi {
@@ -211,7 +218,9 @@ export class DangKyCuaToi {
       },
       error: (error: { error?: { message?: string } }) => {
         this.dangHuyId.set(null);
-        this.loiHuy.set(error.error?.message ?? 'Không thể hủy đăng ký học phần.');
+        const msg = error.error?.message ?? 'Không thể hủy đăng ký học phần.';
+        this.loiHuy.set(msg);
+        this.toast.hien(msg, 'danger');
       },
     });
   }

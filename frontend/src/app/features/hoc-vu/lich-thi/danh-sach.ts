@@ -453,43 +453,6 @@ interface FormCaThi {
       gap: 8px;
       white-space: nowrap;
     }
-    .nut-thao-tac {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      border: 1px solid var(--color-primary);
-      background: var(--color-surface);
-      color: var(--color-primary);
-      font: inherit;
-      font-size: var(--text-small);
-      font-weight: 500;
-      cursor: pointer;
-      padding: 4px 10px;
-      border-radius: var(--radius-sm);
-      transition: all 0.15s ease-in-out;
-    }
-    .nut-thao-tac .material-icons {
-      font-size: 16px;
-      line-height: 1;
-      color: inherit;
-    }
-    .nut-sua .material-icons {
-      color: var(--color-primary);
-    }
-    .nut-thao-tac:hover {
-      background: var(--color-primary-soft);
-    }
-    .nut-xoa {
-      border-color: var(--color-danger);
-      color: var(--color-danger);
-      background: var(--color-surface);
-    }
-    .nut-xoa .material-icons {
-      color: var(--color-danger);
-    }
-    .nut-xoa:hover {
-      background: var(--color-danger-soft);
-    }
 
     /* ---- Ngăn kéo chi tiết ---- */
     .nen-chi-tiet {

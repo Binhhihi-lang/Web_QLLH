@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { LopHocPhan } from '@core/models/dao-tao.model';
 import { BuoiHoc, BuoiHocService, HinhThucHoc } from '@core/services/buoi-hoc.service';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
@@ -39,6 +40,19 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
   template: `
     @if (loi()) {
       <app-alert muc="danger">{{ loi() }}</app-alert>
+    }
+    @if (hocKyDaDong()) {
+      <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
+        Học kỳ của lớp học phần này đã đóng. Mọi thao tác thêm, sửa, hủy hoặc mở lại buổi học đều đã bị khóa.
+      </app-alert>
+    } @else if (daChotDiem()) {
+      <app-alert class="canh-bao-khoa" muc="info" title="Lớp học phần đã chốt điểm">
+        Lớp học phần đã chốt điểm nên không thể thay đổi lịch học.
+      </app-alert>
+    } @else if (lopDaHuy()) {
+      <app-alert class="canh-bao-khoa" muc="warning" title="Lớp học phần đã hủy">
+        Lớp học phần đã bị hủy nên không thể thay đổi lịch học.
+      </app-alert>
     }
 
     <div class="thanh-cong-cu">
@@ -165,9 +179,15 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
                 @if (coQuyenGhi()) {
                   <td class="thao-tac">
                     @if (b.trang_thai === 'CANCELLED') {
-                      <button type="button" class="nut-thao-tac" (click)="moLai(b)">Mở lại</button>
+                      <button type="button" class="nut-thao-tac" (click)="moLai(b)">
+                        <span class="material-icons" aria-hidden="true">replay</span>
+                        Mở lại
+                      </button>
                     } @else if (coTheHuy(b)) {
-                      <button type="button" class="nut-thao-tac nut-huy" (click)="hoiHuy(b)">Hủy</button>
+                      <button type="button" class="nut-thao-tac nut-huy" (click)="hoiHuy(b)">
+                        <span class="material-icons" aria-hidden="true">cancel</span>
+                        Hủy
+                      </button>
                     }
                   </td>
                 }
@@ -318,30 +338,47 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
       color: var(--lich-truc-tuyen-fg);
       border: 1px solid var(--lich-truc-tuyen-vien);
     }
+    .canh-bao-khoa {
+      display: block;
+      margin-bottom: 14px;
+    }
     .thao-tac {
       text-align: right;
       white-space: nowrap;
     }
     .nut-thao-tac {
-      border: none;
-      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid rgba(15, 76, 129, 0.3);
+      background: var(--color-primary-soft);
       color: var(--color-primary);
       font: inherit;
-      font-size: var(--text-small);
+      font-size: var(--text-caption);
       font-weight: 600;
       cursor: pointer;
-      padding: 4px 6px;
+      padding: 5px 10px;
       border-radius: var(--radius-sm);
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .nut-thao-tac:hover {
-      background: var(--color-primary-soft);
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+    .nut-thao-tac .material-icons {
+      font-size: 15px;
     }
     /* Hủy là thao tác phá huỷ — tô đỏ để không bấm nhầm cạnh "Mở lại". */
     .nut-huy {
+      background: var(--color-danger-bg);
+      border-color: rgba(190, 18, 60, 0.35);
       color: var(--color-danger);
     }
     .nut-huy:hover {
-      background: var(--color-danger-soft);
+      background: var(--color-danger);
+      border-color: var(--color-danger);
+      color: var(--color-on-primary);
     }
     @media (max-width: 900px) {
       .luoi {
@@ -371,6 +408,7 @@ export class LopHocPhanLichHoc {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
 
+  readonly lop = signal<LopHocPhan | null>(null);
   readonly buoi = signal<BuoiHoc[]>([]);
   readonly phong = signal<{ id: number; label: string }[]>([]);
   readonly tiet = signal<{ id: number; so_tiet: number; label: string }[]>([]);
@@ -382,6 +420,13 @@ export class LopHocPhanLichHoc {
   readonly dangHoiHuy = signal<BuoiHoc | null>(null);
   /** Xung đột lịch backend trả khi thêm buổi — hiện thành danh sách, không chỉ một câu. */
   readonly xungDotThem = signal<XungDotLich | null>(null);
+
+  readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
+  readonly daChotDiem = computed(() => !!this.lop()?.da_chot_diem);
+  readonly lopDaHuy = computed(() => this.lop()?.trang_thai === 'CANCELLED');
+  readonly lopDaKhoa = computed(
+    () => this.hocKyDaDong() || this.daChotDiem() || this.lopDaHuy(),
+  );
 
   readonly hinhThucList: Array<{ value: HinhThucHoc; label: string }> = [
     { value: 'LY_THUYET', label: 'Lý thuyết' },
@@ -401,6 +446,7 @@ export class LopHocPhanLichHoc {
   } = { ngay_hoc: '', tiet_bat_dau: 1, tiet_ket_thuc: 3, phong_hoc_id: 0, hinh_thuc: 'LY_THUYET' };
 
   readonly coQuyenGhi = computed(() => {
+    if (this.lopDaKhoa()) return false;
     const vaiTro = this.auth.nguoiDung()?.vai_tro;
     return vaiTro === 'ADMIN' || vaiTro === 'GIANG_VIEN';
   });
@@ -413,6 +459,10 @@ export class LopHocPhanLichHoc {
   }
 
   ngOnInit(): void {
+    (this.lopHocPhan as Partial<LopHocPhanService>).layMot?.(this.lopId())?.subscribe({
+      next: (lop) => this.lop.set(lop),
+      error: () => {},
+    });
     this.tai();
   }
 

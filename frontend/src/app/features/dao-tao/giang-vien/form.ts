@@ -5,6 +5,7 @@ import { GiangVien, TuyChonNganh } from '@core/models/dao-tao.model';
 import { GiangVienInput, GiangVienService } from '@core/services/giang-vien.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
@@ -140,8 +141,12 @@ import { PageHeader } from '@shared/ui/page-header';
           }
 
           <div class="hanh-dong">
-            <a class="nut-huy" routerLink="/giang-vien">Huỷ</a>
+            <a class="nut-huy" routerLink="/giang-vien">
+              <span class="material-icons" aria-hidden="true">close</span>
+              Huỷ
+            </a>
             <app-button type="submit" [loading]="dangGui()">
+              <span class="material-icons" aria-hidden="true">{{ laChinhSua ? 'save' : 'add' }}</span>
               {{ laChinhSua ? 'Lưu thay đổi' : 'Tạo giảng viên' }}
             </app-button>
           </div>
@@ -340,6 +345,7 @@ export class GiangVienForm {
   private readonly service = inject(GiangVienService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toast = inject(AppToastService);
   private readonly hopMatKhau = viewChild<ElementRef<HTMLElement>>('hopMatKhau');
   private readonly tieuDeMatKhau = viewChild<ElementRef<HTMLHeadingElement>>('tieuDeMatKhau');
   private readonly thamSoId = this.route.snapshot.paramMap.get('id');
@@ -445,6 +451,7 @@ export class GiangVienForm {
       this.service.capNhat(this.id, duLieu).subscribe({
         next: () => {
           this.dangGui.set(false);
+          this.toast.hien('Cập nhật giảng viên thành công.', 'success');
           void this.router.navigate(['/giang-vien', this.id]);
         },
         error: (error: unknown) => this.xuLyLoi(error),
@@ -455,6 +462,7 @@ export class GiangVienForm {
     this.service.taoMoi(duLieu).subscribe({
       next: (giangVien) => {
         this.dangGui.set(false);
+        this.toast.hien('Tạo tài khoản giảng viên thành công.', 'success');
         if (!giangVien.mat_khau_ban_dau) {
           this.loiChung.set(
             'Tạo tài khoản thành công nhưng API không trả mật khẩu ban đầu. Hãy liên hệ quản trị viên.',
@@ -539,7 +547,9 @@ export class GiangVienForm {
         );
       }
     }
-    this.loiChung.set(this.thongBaoLoi(error));
+    const msg = this.thongBaoLoi(error);
+    this.loiChung.set(msg);
+    this.toast.hien(msg, 'danger');
   }
 
   private thongBaoLoi(error: unknown): string {

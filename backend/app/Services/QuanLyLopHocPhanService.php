@@ -596,7 +596,8 @@ class QuanLyLopHocPhanService
     public function moKhoaDiem(LopHocPhan $lop, string $lyDo, int $nguoiThucHienId): array
     {
         return DB::transaction(function () use ($lop, $lyDo, $nguoiThucHienId) {
-            $lop = LopHocPhan::query()->lockForUpdate()->findOrFail($lop->id);
+            $lop = LopHocPhan::query()->with('hocKy')->lockForUpdate()->findOrFail($lop->id);
+            $this->chanKhiHocKyDaDong($lop->hocKy);
 
             if (! $lop->daChotDiem()) {
                 return [$lop->load($this->quanHeCanThiet()), false];

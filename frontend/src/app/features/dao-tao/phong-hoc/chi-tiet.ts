@@ -80,48 +80,6 @@ import { PhongHocService } from './phong-hoc.service';
       margin: 0 auto;
     }
 
-    .nut-quay-lai,
-    .nut-sua {
-      display: inline-flex;
-      min-height: 40px;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 12px;
-      border-radius: var(--radius);
-      font-size: var(--text-small);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .nut-quay-lai {
-      color: var(--color-ink-muted);
-    }
-
-    .nut-quay-lai:hover {
-      background: var(--color-surface-alt);
-      color: var(--color-ink);
-    }
-
-    .nut-sua {
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-    }
-
-    .nut-sua:hover {
-      filter: brightness(0.95);
-    }
-
-    .nut-quay-lai:focus-visible,
-    .nut-sua:focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: 2px;
-    }
-
-    .nut-quay-lai .material-icons,
-    .nut-sua .material-icons {
-      font-size: 18px;
-    }
-
     .khung {
       max-width: 880px;
       overflow: hidden;

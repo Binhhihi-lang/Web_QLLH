@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@core/services/thung-rac.service';
 import { AlertMuc, AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { CotBang, DataTable, OTuyChinh } from '@shared/ui/data-table';
 import { PageHeader } from '@shared/ui/page-header';
@@ -85,20 +86,26 @@ import { SearchInput } from '@shared/ui/search-input';
         </label>
         <label class="flex flex-col gap-1 text-xs text-on-surface-variant">
           <span>ID người xóa</span>
-          <input type="number" min="1" [value]="boLoc().deleted_by ?? ''" (change)="doiNguoiXoa($event)"
+          <input
+            type="number"
+            min="1"
+            [value]="boLoc().deleted_by ?? ''"
+            (input)="doiNguoiXoaRealtime($event)"
+            (change)="doiNguoiXoa($event)"
             class="w-28 px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm" />
         </label>
       </div>
 
       <div class="flex items-center gap-2 text-xs text-on-surface-variant">
         <span>Tổng số: <strong class="text-on-surface font-semibold">{{ tongSo() }}</strong> bản ghi</span>
-        <button
-          type="button"
+        <app-button
+          variant="secondary"
+          size="sm"
           (click)="taiLai()"
-          class="p-2 hover:bg-surface-variant rounded-lg transition"
           title="Tải lại">
-          <span class="material-icons text-base">refresh</span>
-        </button>
+          <span class="material-icons text-base" aria-hidden="true">refresh</span>
+          Làm mới
+        </app-button>
       </div>
       @if (loiBoLoc()) {
         <div class="mb-4"><app-alert muc="warning">{{ loiBoLoc() }}</app-alert></div>
@@ -145,6 +152,7 @@ import { SearchInput } from '@shared/ui/search-input';
           variant="secondary"
           size="sm"
           (click)="moDialogKhoiPhuc(row)">
+          <span class="material-icons" aria-hidden="true">restore</span>
           Khôi phục
         </app-button>
       </ng-template>
@@ -180,6 +188,9 @@ import { SearchInput } from '@shared/ui/search-input';
 })
 export class ThungRacPage {
   private readonly service = inject(ThungRacService);
+  private readonly toast = inject(AppToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private nguoiXoaTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly danhSachLoai = CAC_LOAI_THUC_THE;
   readonly loaiHienTai = signal<LoaiThucThe>('subjects');
@@ -210,6 +221,9 @@ export class ThungRacPage {
   ];
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.nguoiXoaTimer) clearTimeout(this.nguoiXoaTimer);
+    });
     this.taiDuLieu();
   }
 
@@ -229,7 +243,16 @@ export class ThungRacPage {
     this.capNhatBoLoc({ [khoa]: value || undefined });
   }
 
+  doiNguoiXoaRealtime(event: Event): void {
+    if (this.nguoiXoaTimer) clearTimeout(this.nguoiXoaTimer);
+    this.nguoiXoaTimer = setTimeout(() => this.doiNguoiXoa(event), 300);
+  }
+
   doiNguoiXoa(event: Event): void {
+    if (this.nguoiXoaTimer) {
+      clearTimeout(this.nguoiXoaTimer);
+      this.nguoiXoaTimer = null;
+    }
     const value = (event.target as HTMLInputElement).value;
     const id = Number(value);
     if (value && (!Number.isInteger(id) || id < 1)) {
@@ -326,16 +349,20 @@ export class ThungRacPage {
     this.dangKhoiPhuc.set(true);
     this.service.khoiPhuc(this.loaiHienTai(), item.id).subscribe({
       next: (res) => {
-        this.thongBao.set({ muc: 'success', noiDung: res.message || 'Khôi phục thành công!' });
+        const msg = res.message || 'Khôi phục thành công!';
+        this.thongBao.set({ muc: 'success', noiDung: msg });
+        this.toast.hien(msg, 'success');
         this.banGhiKhoiPhuc.set(null);
         this.dangKhoiPhuc.set(false);
         this.taiDuLieu();
       },
       error: (err) => {
+        const msg = err?.error?.message ?? 'Khôi phục thất bại.';
         this.thongBao.set({
           muc: 'danger',
-          noiDung: err?.error?.message ?? 'Khôi phục thất bại.',
+          noiDung: msg,
         });
+        this.toast.hien(msg, 'danger');
         this.banGhiKhoiPhuc.set(null);
         this.dangKhoiPhuc.set(false);
       },

@@ -86,9 +86,11 @@ type LuaChon = { id: number; label: string };
         </select>
       </label>
       <div class="nut-loc">
-        <app-button variant="secondary" size="sm" (click)="apDungLoc()">Áp dụng</app-button>
         @if (coLoc()) {
-          <button type="button" (click)="xoaLoc()">Xóa lọc</button>
+          <button type="button" class="xoa-loc" (click)="xoaLoc()">
+            <span class="material-icons" aria-hidden="true">filter_alt_off</span>
+            Xóa lọc
+          </button>
         }
       </div>
     </section>
@@ -133,7 +135,7 @@ type LuaChon = { id: number; label: string };
     }
   `,
   styles: `
-    :host{display:grid;gap:14px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}app-search-input{flex:1 1 270px;max-width:380px}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:150px;max-width:230px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.nut-loc{display:flex;align-items:center;gap:8px}.nut-loc>button{border:0;background:transparent;color:var(--color-ink-muted);font:600 var(--text-small) var(--font-body);cursor:pointer}.nut-loc>button:hover{color:var(--color-danger)}.sinh-vien,.lop{display:grid;gap:3px;min-width:145px}.sinh-vien strong,.lop strong{font-size:var(--text-small);font-weight:600}.sinh-vien small,.lop small{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:720px){.bo-loc{padding:12px}.bo-loc label,.bo-loc select,app-search-input{width:100%;max-width:none}.nut-loc{width:100%;justify-content:flex-end}}
+    :host{display:grid;gap:14px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}app-search-input{flex:1 1 270px;max-width:380px}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:150px;max-width:230px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.nut-loc{display:flex;align-items:center;gap:8px}.sinh-vien,.lop{display:grid;gap:3px;min-width:145px}.sinh-vien strong,.lop strong{font-size:var(--text-small);font-weight:600}.sinh-vien small,.lop small{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:720px){.bo-loc{padding:12px}.bo-loc label,.bo-loc select,app-search-input{width:100%;max-width:none}.nut-loc{width:100%;justify-content:flex-end}}
   `,
 })
 export class DangKyDanhSach {
@@ -184,6 +186,7 @@ export class DangKyDanhSach {
 
   capNhatLoc(khoa: keyof BoLocTam, value: string): void {
     this.locTam.update((current) => ({ ...current, [khoa]: value }));
+    this.apDungLoc();
   }
 
   apDungLoc(): void {
