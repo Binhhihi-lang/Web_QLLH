@@ -76,6 +76,7 @@ src/app/
 /dang-nhap/sinh-vien  → SCR-01C (SINH_VIEN, dùng mã sinh viên)
 /doi-mat-khau         → SCR-02
 /tai-khoan            → SCR-02C (mọi vai trò đã đăng nhập)
+/thong-bao            → SCR-56 (mọi vai trò đã đăng nhập)
 /dashboard            → SCR-03/04/05 (theo vai trò)
 /gioi-thieu           → trang giới thiệu (đang xây dựng)
 /sinh-vien            → SCR-10 (ADMIN, TEACHER)
@@ -269,8 +270,8 @@ tab (Thông tin / Sinh viên / Lịch học / Điểm danh / Chuyên cần / Đi
 của tôi", kèm `?hoc_ky_id=` của lớp). Lý do: `GET /sections/{id}/grades` và
 `/attendance-summary` chỉ mở cho ADMIN/GIANG_VIEN; sinh viên đọc điểm qua `/api/me/grades`.
 
-**Không có trên màn này:** thông báo (chưa có bảng `notifications`), nút điểm danh nhanh,
-danh sách sinh viên. Giữ màn gọn — mọi thao tác ghi nằm ở màn chuyên trách.
+**Không có trên màn này:** bảng thông báo riêng, nút điểm danh nhanh, danh sách sinh viên.
+Thông báo tập trung ở chuông header và trang `/thong-bao`; mọi thao tác ghi nằm ở màn chuyên trách.
 
 #### SCR-05 — Dashboard STUDENT
 
@@ -485,6 +486,17 @@ hủy vẫn hiện để đối chiếu, không hiện lý do hủy trên lịch
 | Dashboard | Hiển thị dashboard của vai trò đang xem nhưng số liệu toàn hệ thống — **chưa làm**: `vaiTroCanMatch` đang đọc vai trò thật của tài khoản, xem ghi chú cuối §3.2 |
 | Đăng xuất | Về ADMIN, xóa khóa `localStorage` |
 | Chuyển route | Nếu đang ở route không thuộc vai trò xem (ví dụ `/menu` khi xem như STUDENT) → chuyển về `/dashboard` kèm thông báo |
+
+### 3.14. Thông báo
+
+| Mã | Màn hình | Route | Vai trò | Hành vi |
+|---|---|---|---|---|
+| SCR-56 | Hộp thư thông báo | `/thong-bao` | mọi vai trò đã đăng nhập | Danh sách mới nhất trước, phân trang 20 mục, đánh dấu một hoặc tất cả đã đọc, mở đường dẫn liên quan nếu có; có trạng thái tải, lỗi và rỗng |
+
+Chuông trên header hiển thị số chưa đọc (tối đa `99+`). FE lấy số ban đầu khi vào ứng dụng,
+polling mỗi 30 giây khi tab hiển thị, dừng khi tab bị ẩn. Khi số chưa đọc tăng, hiện toast
+ngắn; bấm toast mở thông báo liên quan. Dữ liệu và thao tác đánh dấu đọc được giới hạn theo
+tài khoản đăng nhập.
 
 ---
 

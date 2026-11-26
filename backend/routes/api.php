@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\NhatKyController;
 use App\Http\Controllers\Api\OptionController;
 use App\Http\Controllers\Api\PhongHocController;
 use App\Http\Controllers\Api\SinhVienController;
+use App\Http\Controllers\Api\ThongBaoController;
 use App\Http\Controllers\Api\ThungRacController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +55,11 @@ Route::prefix('auth')->group(function () {
 | Toàn bộ endpoint còn lại yêu cầu đăng nhập và đã đổi mật khẩu lần đầu.
 */
 Route::middleware(['auth:sanctum', 'doi.mat.khau'])->group(function () {
+    Route::get('/notifications', [ThongBaoController::class, 'index'])->name('api/notifications');
+    Route::get('/notifications/unread-count', [ThongBaoController::class, 'soChuaDoc'])->name('api/notifications/unread-count');
+    Route::patch('/notifications/{notification}/read', [ThongBaoController::class, 'danhDauDaDoc'])->name('api/notifications/read');
+    Route::post('/notifications/read-all', [ThongBaoController::class, 'danhDauTatCaDaDoc'])->name('api/notifications/read-all');
+
     // FR-01.06 — sửa hồ sơ cá nhân; FR-01.10 / FR-01.11 — ảnh đại diện, dùng chung cho cả 3 vai trò
     Route::put('/me', [HoSoController::class, 'capNhatHoSo'])->name('api/me/cap-nhat');
     Route::post('/me/avatar', [HoSoController::class, 'taiAnhDaiDien'])->name('api/me/avatar');

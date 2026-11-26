@@ -307,6 +307,15 @@ Chi tiết cột, kiểu dữ liệu, index và ràng buộc: [03-data-model.md]
 | FR-14.04 | Khôi phục | ADMIN khôi phục. Kiểm tra bản ghi cha chưa bị xóa (khôi phục lớp khi môn đã xóa → 409). Khôi phục sinh viên/giảng viên thì khôi phục kèm tài khoản. Ghi `restored_by`. | Should |
 | FR-14.05 | Kiểm tra điều kiện xóa | Trước khi xóa, kiểm tra phụ thuộc đang hoạt động (mục 6.1). Nếu bị chặn trả 409 kèm `ma_loi` và lý do cụ thể. | Must |
 
+### FR-15. Thông báo trong ứng dụng
+
+| ID | Chức năng | Mô tả | Ưu tiên |
+|---|---|---|---|
+| FR-15.01 | Hộp thư | Mọi vai trò đã đăng nhập xem danh sách thông báo của chính mình, phân trang, mở liên kết liên quan, đánh dấu từng thông báo hoặc tất cả đã đọc. | Must |
+| FR-15.02 | Badge và cập nhật | Chuông header hiển thị số chưa đọc; frontend polling 30 giây khi tab hiển thị và dừng khi tab bị ẩn. Toast xuất hiện khi có thông báo mới. | Should |
+| FR-15.03 | Sự kiện nghiệp vụ | Tạo thông báo cho sinh viên khi điểm lớp được chốt, buổi học đổi/hủy/mở lại, quản trị viên đăng ký/hủy học phần thay; thông báo giảng viên khi được gán/gỡ lớp hoặc lịch buổi học thay đổi. Chỉ lưu khi giao dịch nghiệp vụ thành công. | Must |
+| FR-15.04 | Kênh gửi | Lưu và hiển thị trong ứng dụng bằng Laravel database notification. Đợt này không gửi email, không broadcast/WebSocket, không có màn quản trị tự soạn thông báo. | Must |
+
 ---
 
 ## 5. Ma trận quyền chức năng

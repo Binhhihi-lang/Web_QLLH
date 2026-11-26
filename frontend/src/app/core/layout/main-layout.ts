@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
 import { AppFooter } from '@core/layout/footer';
 import { Header } from '@core/layout/header';
 import { MucMenu, Sidebar } from '@core/layout/sidebar';
@@ -39,6 +40,16 @@ import { AppAlert } from '@shared/ui/app-alert';
           (moMenu)="moDrawer.set(true)"
           (hanhDong)="khiChonHanhDong($event)"
         />
+
+        @if (thongBao.thongBaoMoi(); as moi) {
+          <aside class="toast-thong-bao" role="status" aria-live="polite">
+            <button class="noi-dung-toast" type="button" (click)="moThongBaoMoi(moi)">
+              <span class="material-icons" aria-hidden="true">notifications_active</span>
+              <span><strong>{{ moi.tieu_de }}</strong><small>{{ moi.noi_dung }}</small></span>
+            </button>
+            <button class="dong-toast" type="button" aria-label="Đóng thông báo mới" (click)="thongBao.dongToast()">×</button>
+          </aside>
+        }
 
         <main class="noi-dung">
           @if (loi()) {
@@ -85,6 +96,28 @@ import { AppAlert } from '@shared/ui/app-alert';
       height: 100%;
     }
 
+    .toast-thong-bao {
+      position: fixed;
+      z-index: 1200;
+      top: 72px;
+      right: 22px;
+      display: flex;
+      width: min(390px, calc(100vw - 28px));
+      align-items: flex-start;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      background: var(--color-surface);
+      box-shadow: var(--shadow-lg, 0 14px 38px rgb(15 23 42 / 18%));
+    }
+    .noi-dung-toast { display: flex; min-width: 0; flex: 1; align-items: flex-start; gap: 10px; padding: 3px; border: 0; background: transparent; color: var(--color-ink); text-align: left; cursor: pointer; }
+    .noi-dung-toast > .material-icons { color: var(--color-primary); }
+    .noi-dung-toast span:last-child { display: grid; gap: 4px; }
+    .noi-dung-toast strong { font-size: 13px; }
+    .noi-dung-toast small { display: -webkit-box; overflow: hidden; color: var(--color-ink-muted); font-size: 12px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .dong-toast { border: 0; background: transparent; color: var(--color-ink-muted); font-size: 22px; line-height: 1; cursor: pointer; }
+
     .noi-dung {
       flex: 1;
       overflow-y: auto;
@@ -128,6 +161,7 @@ import { AppAlert } from '@shared/ui/app-alert';
 export class MainLayout {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  readonly thongBao = inject(ThongBaoService);
 
   readonly moDrawer = signal(false);
   readonly loi = signal<string | null>(null);
@@ -141,6 +175,21 @@ export class MainLayout {
 
   dongDrawer(): void {
     this.moDrawer.set(false);
+  }
+
+  moThongBaoMoi(thongBao: ThongBao): void {
+    this.thongBao.dongToast();
+    if (!thongBao.da_doc) {
+      this.thongBao.danhDauDaDoc(thongBao.id).subscribe({
+        next: () => this.thongBao.soChuaDoc.update((count) => Math.max(0, count - 1)),
+        error: () => undefined,
+      });
+    }
+    if (thongBao.duong_dan?.startsWith('/') && !thongBao.duong_dan.startsWith('//')) {
+      void this.router.navigateByUrl(thongBao.duong_dan);
+    } else {
+      void this.router.navigate(['/thong-bao']);
+    }
   }
 
   khiChonHanhDong(hanhDong: 'ho-so' | 'doi-mat-khau' | 'dang-xuat'): void {

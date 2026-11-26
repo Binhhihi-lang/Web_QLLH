@@ -28,7 +28,10 @@ class QuanLyBuoiHocService
 {
     private const SO_BUOI_TOI_DA = 500;
 
-    public function __construct(private readonly ScheduleService $scheduleService) {}
+    public function __construct(
+        private readonly ScheduleService $scheduleService,
+        private readonly ThongBaoService $thongBaoService,
+    ) {}
 
     /**
      * @return Collection<int, BuoiHoc>
@@ -217,6 +220,27 @@ class QuanLyBuoiHocService
                 nguoiThucHienId: $nguoiThucHienId,
             );
 
+            if ($buoi->wasChanged(['ngay_hoc', 'gio_bat_dau', 'gio_ket_thuc', 'phong_hoc_id'])) {
+                $noiDung = 'Lịch buổi học ngày '.$buoi->ngay_hoc->format('d/m/Y').' của lớp '.$lop->ma_lop_hp.' đã thay đổi.';
+                $duLieuThongBao = ['lop_hoc_phan_id' => $lop->id, 'buoi_hoc_id' => $buoi->id];
+                $this->thongBaoService->guiChoSinhVienLop(
+                    $lop,
+                    'THAY_DOI_LICH_HOC',
+                    'Lịch học đã thay đổi',
+                    $noiDung,
+                    '/lich-hoc',
+                    $duLieuThongBao,
+                );
+                $this->thongBaoService->guiChoGiangVien(
+                    $lop->giang_vien_id,
+                    'THAY_DOI_LICH_HOC',
+                    'Lịch lớp học phần đã thay đổi',
+                    $noiDung,
+                    '/lop-hoc-phan/'.$lop->id.'/lich-hoc',
+                    $duLieuThongBao,
+                );
+            }
+
             return $buoi->fresh();
         });
     }
@@ -242,7 +266,9 @@ class QuanLyBuoiHocService
             $this->kiemTraChuaCoDiemDanh($buoi, $xacNhan);
         }
 
-        return DB::transaction(function () use ($buoi, $lyDo, $daDay, $soDiemDanh, $nguoiThucHien) {
+        $lop = $buoi->lopHocPhan;
+
+        return DB::transaction(function () use ($buoi, $lop, $lyDo, $daDay, $soDiemDanh, $nguoiThucHien) {
             if ($daDay) {
                 // Buổi đã dạy: xóa điểm danh trước khi đánh dấu hủy, để không
                 // còn dòng nào trỏ tới một buổi không diễn ra.
@@ -259,6 +285,28 @@ class QuanLyBuoiHocService
                 : 'Hủy buổi';
 
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::DOI_TRANG_THAI, nguoiThucHienId: $nguoiThucHien->id, ghiChu: $ghiChu);
+
+            $noiDung = 'Buổi học ngày '.$buoi->ngay_hoc->format('d/m/Y').' của lớp '.$lop->ma_lop_hp.' đã bị hủy.';
+            if ($lyDo !== null && trim($lyDo) !== '') {
+                $noiDung .= ' Lý do: '.$lyDo;
+            }
+            $duLieuThongBao = ['lop_hoc_phan_id' => $lop->id, 'buoi_hoc_id' => $buoi->id];
+            $this->thongBaoService->guiChoSinhVienLop(
+                $lop,
+                'HUY_BUOI_HOC',
+                'Buổi học đã bị hủy',
+                $noiDung,
+                '/lich-hoc',
+                $duLieuThongBao,
+            );
+            $this->thongBaoService->guiChoGiangVien(
+                $lop->giang_vien_id,
+                'HUY_BUOI_HOC',
+                'Buổi học phụ trách đã bị hủy',
+                $noiDung,
+                '/lop-hoc-phan/'.$lop->id.'/lich-hoc',
+                $duLieuThongBao,
+            );
 
             return $buoi->fresh();
         });
@@ -282,6 +330,25 @@ class QuanLyBuoiHocService
             $this->scheduleService->kiemTraTrungLich($lop, $duLieu, $buoi->id);
             $buoi->update(['trang_thai' => BuoiHoc::SCHEDULED, 'ly_do_huy' => null]);
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::DOI_TRANG_THAI, nguoiThucHienId: $nguoiThucHienId, ghiChu: 'Mở lại buổi');
+
+            $noiDung = 'Buổi học ngày '.$buoi->ngay_hoc->format('d/m/Y').' của lớp '.$lop->ma_lop_hp.' đã được mở lại.';
+            $duLieuThongBao = ['lop_hoc_phan_id' => $lop->id, 'buoi_hoc_id' => $buoi->id];
+            $this->thongBaoService->guiChoSinhVienLop(
+                $lop,
+                'MO_LAI_BUOI_HOC',
+                'Buổi học đã được mở lại',
+                $noiDung,
+                '/lich-hoc',
+                $duLieuThongBao,
+            );
+            $this->thongBaoService->guiChoGiangVien(
+                $lop->giang_vien_id,
+                'MO_LAI_BUOI_HOC',
+                'Buổi học phụ trách đã được mở lại',
+                $noiDung,
+                '/lop-hoc-phan/'.$lop->id.'/lich-hoc',
+                $duLieuThongBao,
+            );
 
             return $buoi->fresh();
         });

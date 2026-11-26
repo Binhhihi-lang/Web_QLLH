@@ -95,6 +95,11 @@ export const routes: Routes = [
         loadComponent: () => import('@features/tai-khoan/tai-khoan').then((m) => m.TaiKhoanPage),
       },
       {
+        path: 'thong-bao',
+        data: { title: 'Thông báo' },
+        loadComponent: () => import('@features/thong-bao/thong-bao').then((m) => m.ThongBaoPage),
+      },
+      {
         path: 'thung-rac',
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'], ma: 'SCR-45', title: 'Thùng rác' },

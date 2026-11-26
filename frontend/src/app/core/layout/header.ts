@@ -1,6 +1,7 @@
 import {
   Component,
   HostListener,
+  OnDestroy,
   computed,
   effect,
   inject,
@@ -10,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MenuApi, MenuService } from '@core/services/menu.service';
+import { ThongBaoService } from '@core/services/thong-bao.service';
 import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
 
 /**
@@ -77,12 +79,17 @@ import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
           <span class="material-icons">{{ toi() ? 'light_mode' : 'dark_mode' }}</span>
         </button>
 
-        <button type="button" class="nut-icon" aria-label="Thông báo">
+        <a
+          class="nut-icon nut-thong-bao"
+          routerLink="/thong-bao"
+          [attr.aria-label]="soChuaDoc() > 0 ? 'Thông báo, ' + soChuaDoc() + ' chưa đọc' : 'Thông báo'"
+          title="Thông báo"
+        >
           <span class="material-icons">notifications</span>
-          @if (soThongBao() > 0) {
-            <span class="cham">{{ soThongBao() }}</span>
+          @if (soChuaDoc() > 0) {
+            <span class="cham">{{ soChuaDoc() > 99 ? '99+' : soChuaDoc() }}</span>
           }
-        </button>
+        </a>
 
         <div class="nguoi-dung" #vungNguoiDung>
           <button
@@ -151,6 +158,8 @@ import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
       cursor: pointer;
       flex: none;
     }
+
+    .nut-thong-bao { position: relative; text-decoration: none; }
 
     .nut-menu:hover,
     .nut-icon:hover {
@@ -444,14 +453,14 @@ import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
     }
   `,
 })
-export class Header {
+export class Header implements OnDestroy {
   readonly hoTen = input('Chu Binh');
   readonly email = input('admin@university.edu.vn');
   readonly vaiTro = input('ADMIN');
   readonly hocKy = input('Học kỳ 1 · 2025-2026');
-  readonly soThongBao = input(3);
-
   private readonly menuService = inject(MenuService);
+  private readonly thongBaoService = inject(ThongBaoService);
+  readonly soChuaDoc = this.thongBaoService.soChuaDoc;
   private readonly taiLaiMenuHeaderKhiThayDoi = effect(() => {
     this.menuService.phienBan();
     this.taiMenuHeader();
@@ -535,6 +544,7 @@ export class Header {
   }
 
   constructor() {
+    this.thongBaoService.khoiDongPolling();
     // Khôi phục lựa chọn đã lưu. Đọc trong constructor vì chỉ chạy một lần.
     try {
       const daLuu = localStorage.getItem('giao_dien');
@@ -545,6 +555,10 @@ export class Header {
     } catch {
       // Không đọc được localStorage thì dùng mặc định sáng.
     }
+  }
+
+  ngOnDestroy(): void {
+    this.thongBaoService.ngungPolling();
   }
 
   chon(hanhDong: 'ho-so' | 'doi-mat-khau' | 'dang-xuat'): void {

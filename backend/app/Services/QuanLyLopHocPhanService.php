@@ -28,6 +28,7 @@ class QuanLyLopHocPhanService
 {
     public function __construct(
         private readonly QuanLyCauHinhService $cauHinhService,
+        private readonly ThongBaoService $thongBaoService,
         private readonly ?QuanLyBuoiHocService $buoiHocService = null,
     ) {}
 
@@ -41,6 +42,15 @@ class QuanLyLopHocPhanService
             $this->chanKhiHocKyDaDong($hocKy);
 
             $lop = LopHocPhan::query()->create($duLieu);
+
+            $this->thongBaoService->guiChoGiangVien(
+                $lop->giang_vien_id,
+                'DUOC_GAN_LOP_HOC_PHAN',
+                'Bạn được phân công lớp học phần',
+                'Bạn được phân công phụ trách lớp '.$lop->ma_lop_hp.'.',
+                '/lop-hoc-phan/'.$lop->id,
+                ['lop_hoc_phan_id' => $lop->id],
+            );
 
             NhatKy::ghi(
                 'lop_hoc_phan',
@@ -229,7 +239,16 @@ class QuanLyLopHocPhanService
                     'trang_thai' => LopHocPhan::OPEN,
                 ]);
 
-                if (!empty($ch['lich']) && $this->buoiHocService !== null && $hocKy->ngay_bat_dau && $hocKy->ngay_ket_thuc) {
+                $this->thongBaoService->guiChoGiangVien(
+                    $lop->giang_vien_id,
+                    'DUOC_GAN_LOP_HOC_PHAN',
+                    'Bạn được phân công lớp học phần',
+                    'Bạn được phân công phụ trách lớp '.$lop->ma_lop_hp.'.',
+                    '/lop-hoc-phan/'.$lop->id,
+                    ['lop_hoc_phan_id' => $lop->id],
+                );
+
+                if (! empty($ch['lich']) && $this->buoiHocService !== null && $hocKy->ngay_bat_dau && $hocKy->ngay_ket_thuc) {
                     foreach ($ch['lich'] as $dongLich) {
                         try {
                             $this->buoiHocService->sinhLich($lop, [
@@ -287,10 +306,30 @@ class QuanLyLopHocPhanService
             $this->chanKhiTrungLichGiangVien($lop, $duLieu);
 
             $truoc = $this->duLieuGhiNhatKy($lop);
+            $giangVienCuId = $lop->giang_vien_id;
             $trangThaiMoi = $duLieu['trang_thai'] ?? null;
             unset($duLieu['trang_thai']);
 
             $lop->update($duLieu);
+
+            if ($giangVienCuId !== $lop->giang_vien_id) {
+                $this->thongBaoService->guiChoGiangVien(
+                    $giangVienCuId,
+                    'GO_BO_LOP_HOC_PHAN',
+                    'Bạn được gỡ khỏi lớp học phần',
+                    'Bạn không còn phụ trách lớp '.$lop->ma_lop_hp.'.',
+                    '/thong-bao',
+                    ['lop_hoc_phan_id' => $lop->id],
+                );
+                $this->thongBaoService->guiChoGiangVien(
+                    $lop->giang_vien_id,
+                    'DUOC_GAN_LOP_HOC_PHAN',
+                    'Bạn được phân công lớp học phần',
+                    'Bạn được phân công phụ trách lớp '.$lop->ma_lop_hp.'.',
+                    '/lop-hoc-phan/'.$lop->id,
+                    ['lop_hoc_phan_id' => $lop->id],
+                );
+            }
 
             if ($trangThaiMoi !== null && $trangThaiMoi !== $lop->trang_thai) {
                 $this->apDungTrangThai($lop, $trangThaiMoi, $nguoiThucHienId);
@@ -362,6 +401,7 @@ class QuanLyLopHocPhanService
 
             $lop->deleted_by = $nguoiThucHienId;
             $lop->save();
+
             $lop->delete();
 
             NhatKy::ghi(
@@ -519,6 +559,15 @@ class QuanLyLopHocPhanService
             $lop->chot_diem_luc = now();
             $lop->chot_diem_boi = $nguoiThucHienId;
             $lop->save();
+
+            $this->thongBaoService->guiChoSinhVienLop(
+                $lop,
+                'DIEM_DA_CHOT',
+                'Điểm học phần đã được chốt',
+                'Điểm môn '.$lop->monHoc()->value('ten_mon').' đã được chốt. Bạn có thể xem kết quả học tập.',
+                '/diem-cua-toi',
+                ['lop_hoc_phan_id' => $lop->id],
+            );
 
             NhatKy::ghi(
                 'lop_hoc_phan',

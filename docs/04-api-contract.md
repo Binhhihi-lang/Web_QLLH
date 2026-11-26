@@ -1472,10 +1472,8 @@ sai. BR-28 (lấy điểm cao nhất) chỉ áp khi gộp theo môn để tính 
 | `chuyen_can.mau_so` | int | Mẫu số thật của công thức; `0` → `ty_le = null`, UI hiện "—" |
 | `chuyen_can.ty_le_thap_nhat` | object \| null | `ma_mon`, `ten_mon`, `ty_le` — dùng cho dòng cảnh báo "Môn cần chú ý" |
 
-**Phụ thuộc chưa có:** không có bảng `notifications` và không có endpoint thông báo trong
-repo tại thời điểm viết đặc tả này (đã kiểm `backend/database/migrations/`). Vì vậy
-dashboard TEACHER/STUDENT **không** trả khối thông báo. Khi làm tính năng thông báo, thêm
-`thong_bao_chua_doc: { so_luong }` hoặc một khối riêng — không sửa shape hiện tại.
+Dashboard TEACHER/STUDENT không nhúng khối thông báo vào payload. Số chưa đọc được lấy
+qua API thông báo riêng bên dưới, giữ nguyên shape dashboard.
 
 **Truy vấn bắt buộc tránh N+1 (UC-16 AC-3):** mỗi endpoint tối đa **9 truy vấn** cho dữ
 liệu demo (501 sinh viên / 150 lớp / 2.550 buổi / 7.028 đăng ký / 76.381 điểm danh). Cụ thể:
@@ -1607,7 +1605,7 @@ thật trong `backend/routes/api.php`. Cả hai đếm **theo prefix đường d
 nghiệp vụ — nhờ vậy đếm lại được bằng máy (`php artisan route:list` và grep bảng trong file
 này), không phải đoán.
 
-> Đo ngày **2026-11-08**: 134 route thật, 131 operation đặc tả (3 operation đặc tả nhưng
+> Đo ngày **2026-11-19**: 138 route thật, 135 operation đặc tả (3 operation đặc tả nhưng
 > chưa có route; 6 route có nhưng chưa đặc tả).
 
 | Prefix | Đặc tả | Đã code | Ghi chú |
@@ -1629,6 +1627,7 @@ này), không phải đoán.
 | `sessions` | 5 | 5 | |
 | `auth` | 4 | 4 | |
 | `exams` | 4 | 4 | |
+| `notifications` | 4 | 4 | Thông báo trong ứng dụng ở §20 |
 | `dashboard` | **3** | **1** | Đã code chỉ `dashboard/admin`. **`dashboard/teacher` và `dashboard/student` vừa được đặc tả đầy đủ ở §14, chưa code** |
 | `settings` | 2 | 3 | Đặc tả 2 ở §16; `GET /settings/semesters` đặc tả bằng văn xuôi ở §13 nên bộ đếm theo bảng không thấy — **thực tế đủ 3, không thiếu** |
 | `trash` | 2 | 2 | |
@@ -1636,7 +1635,7 @@ này), không phải đoán.
 | `logs` | 0 | 3 | **Chưa đặc tả** — `GET /logs`, `/logs/options`, `/logs/{id}` |
 | `audit-logs` | 0 | 1 | **Chưa đặc tả** — alias của `/logs`, cùng `NhatKyController@index` |
 | `user` | 0 | 1 | **Chưa đặc tả** — route debug Laravel mẫu (xem Sai lệch #2) |
-| **Tổng** | **131** | **134** | Đặc tả 131 + `settings/semesters` (đặc tả văn xuôi) = **132 operation thật**; code 134, chênh 2 = `logs` 3 + `audit-logs` 1 + `user` 1 (5 route chưa đặc tả) − `me/schedule` 1 + `dashboard/teacher` 1 + `dashboard/student` 1 (3 operation đặc tả chưa code) = 134 |
+| **Tổng** | **135** | **138** | Đặc tả 135 + `settings/semesters` (đặc tả văn xuôi) = **136 operation thật**; code 138, chênh 2 = `logs` 3 + `audit-logs` 1 + `user` 1 (5 route chưa đặc tả) − `me/schedule` 1 + `dashboard/teacher` 1 + `dashboard/student` 1 (3 operation đặc tả chưa code) = 138 |
 
 **Sai lệch đã biết — chưa sửa trong lượt này** (ngoài phạm vi dashboard, ghi lại để không
 mất dấu):
@@ -1688,3 +1687,23 @@ khi có dữ liệu lớn hơn seed (quy tắc "chỉ sửa khi có số đo" tr
 - Quy ước: mỗi endpoint có `summary`, `security`, `parameters`, `requestBody`, `responses` cho 200/201/401/403/404/409/422.
 - Khi thêm endpoint mới, cập nhật file này **trước**, rồi mới code.
 - FE sinh model TypeScript từ `openapi.yaml` để tránh lệch kiểu.
+
+---
+
+## 20. Thông báo trong ứng dụng
+
+Mọi endpoint yêu cầu đăng nhập và đã đổi mật khẩu lần đầu. Mỗi tài khoản chỉ đọc hoặc cập
+nhật thông báo của chính mình. Dữ liệu dùng Laravel Notification database channel; không
+gửi email hoặc broadcast.
+
+| Method | Endpoint | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/api/notifications` | mọi vai trò | Danh sách mới nhất trước; `page` mặc định 1, `per_page` mặc định 20, nhận 1–50. `data.items[]` gồm `id`, `ma_loai`, `tieu_de`, `noi_dung`, `duong_dan`, `du_lieu`, `da_doc`, `tao_luc`; `data.phan_trang` gồm `trang_hien_tai`, `trang_cuoi`, `moi_trang`, `tong_so` |
+| GET | `/api/notifications/unread-count` | mọi vai trò | `data.so_luong` là số thông báo chưa đọc |
+| PATCH | `/api/notifications/{notification}/read` | mọi vai trò | Đánh dấu thông báo của chính người gọi; ID không thuộc tài khoản trả 404 |
+| POST | `/api/notifications/read-all` | mọi vai trò | Đánh dấu toàn bộ thông báo của chính người gọi; trả `data.so_luong = 0` |
+
+Các sự kiện phát thông báo: chốt điểm lớp học phần; thay đổi, hủy hoặc mở lại buổi học;
+gán/gỡ giảng viên khỏi lớp; quản trị viên đăng ký/hủy học phần thay sinh viên. Sự kiện chỉ
+được lưu khi thao tác nghiệp vụ thành công. Thông báo điểm không chứa điểm cụ thể. FE cập
+nhật badge mỗi 30 giây khi tab hiển thị và dừng polling khi tab bị ẩn.
