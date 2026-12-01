@@ -18,13 +18,14 @@ import {
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
+import { AvatarInput } from '@shared/ui/avatar-input';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
 @Component({
   selector: 'app-nguoi-dung-form',
   standalone: true,
-  imports: [AppAlert, AppButton, FormField, PageHeader, RouterLink],
+  imports: [AppAlert, AppButton, AvatarInput, FormField, PageHeader, RouterLink],
   template: `
     @if (matKhauBanDau(); as matKhau) {
       <div class="lop-phu">
@@ -144,6 +145,14 @@ import { PageHeader } from '@shared/ui/page-header';
                   <option value="false">Đã khóa</option>
                 </select>
               </label>
+              <app-avatar-input
+                id="avatar-nguoi-dung"
+                nhan="Ảnh đại diện tài khoản"
+                [giaTri]="avatarUrl()"
+                [tenGoiY]="name()"
+                [loi]="loiTruong('avatar_url')"
+                (giaTriChange)="avatarUrl.set($event)"
+              />
             </div>
           </section>
 
@@ -323,6 +332,8 @@ export class NguoiDungForm {
   readonly email = signal('');
   readonly vaiTro = signal<VaiTroNguoiDung | ''>('');
   readonly trangThai = signal(true);
+  readonly avatarUrl = signal<string | null>(null);
+  private avatarBanDau: string | null = null;
   readonly hoSo = signal<{
     loai: 'sinh_vien' | 'giang_vien';
     ho_ten: string;
@@ -388,6 +399,7 @@ export class NguoiDungForm {
       email: this.email().trim(),
       vai_tro: this.vaiTro() as VaiTroNguoiDung,
       trang_thai: this.trangThai(),
+      ...(this.avatarUrl() !== this.avatarBanDau ? { avatar_url: this.avatarUrl() } : {}),
     };
     this.dangLuu.set(true);
     if (this.id) {
@@ -463,6 +475,8 @@ export class NguoiDungForm {
         this.email.set(user.email);
         this.vaiTro.set(user.vai_tro);
         this.trangThai.set(user.trang_thai);
+        this.avatarUrl.set(user.avatar_url ?? null);
+        this.avatarBanDau = user.avatar_url ?? null;
         this.hoSo.set(user.ho_so);
         this.dangTai.set(false);
       },

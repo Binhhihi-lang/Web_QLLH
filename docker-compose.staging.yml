@@ -6,7 +6,7 @@
 # - frontend: Nginx phục vụ Angular SPA và reverse-proxy /api sang backend
 #
 # Cách chạy:
-#   docker compose -f docker-compose.staging.yml up -d --build
+#   docker compose -f docker-compose.staging.yml up -d --build : Chọn file docker compose để khởi chạy các container chạy ngầm và chạy build Image trước 
 #
 # Dừng và xóa:
 #   docker compose -f docker-compose.staging.yml down
@@ -30,16 +30,7 @@ services:
     volumes:
       - mysql_staging_data:/var/lib/mysql
     healthcheck:
-      test:
-        [
-          "CMD",
-          "mysqladmin",
-          "ping",
-          "-h",
-          "127.0.0.1",
-          "-uroot",
-          "-p${DB_PASSWORD:-root}",
-        ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_PASSWORD:-root}" ]
       interval: 5s
       timeout: 5s
       retries: 10

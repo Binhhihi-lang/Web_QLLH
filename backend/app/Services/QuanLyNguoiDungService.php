@@ -31,6 +31,7 @@ class QuanLyNguoiDungService
                 'password' => $matKhau,
                 'vai_tro' => $duLieu['vai_tro'],
                 'trang_thai' => $duLieu['trang_thai'] ?? true,
+                'avatar_url' => $duLieu['avatar_url'] ?? null,
                 'must_change_password' => true,
             ]);
 

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
-import { NguoiDung } from '@core/models/dao-tao.model';
+import { NguoiDung, VaiTro } from '@core/models/dao-tao.model';
 import { environment } from '@env/environment';
 
 interface PhanHoiDangNhap {
@@ -31,6 +31,7 @@ export interface CapNhatHoSoInput {
   email?: string;
   so_dien_thoai?: string | null;
   dia_chi?: string | null;
+  avatar_url?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -53,17 +54,33 @@ export class AuthService {
     taiKhoan: string,
     password: string,
     ghiNho: boolean,
-    loaiTaiKhoan: 'email' | 'ma_sv' = 'email',
+    loaiTaiKhoan?: 'email' | 'ma_sv',
+    vaiTroCong?: VaiTro,
   ): Observable<NguoiDung> {
-    const thongTinDangNhap =
-      loaiTaiKhoan === 'ma_sv' ? { ma_sv: taiKhoan, password } : { email: taiKhoan, password };
+    const kieu = loaiTaiKhoan ?? (taiKhoan.includes('@') ? 'email' : 'ma_sv');
+    const thongTinDangNhap = {
+      ...(kieu === 'ma_sv' ? { ma_sv: taiKhoan, password } : { email: taiKhoan, password }),
+      ...(vaiTroCong ? { vai_tro: vaiTroCong } : {}),
+    };
 
     return this.http.post<PhanHoiDangNhap>(`${this.goc}/auth/login`, thongTinDangNhap).pipe(
-      tap(({ data }) => {
+      map(({ data }) => {
+        const vaiTroHopLe = data.nguoi_dung?.vai_tro;
+        if (!vaiTroHopLe || (vaiTroCong && vaiTroHopLe !== vaiTroCong)) {
+          this.xoaPhien();
+          throw new HttpErrorResponse({
+            status: 403,
+            error: {
+              ma_loi: 'ROLE_MISMATCH',
+              message:
+                'Tài khoản không thuộc vai trò của cổng đăng nhập này. Vui lòng chọn đúng cổng đăng nhập.',
+            },
+          });
+        }
         this.luuToken(data.token, ghiNho);
         this.nguoiDung.set(data.nguoi_dung);
+        return data.nguoi_dung;
       }),
-      map(({ data }) => data.nguoi_dung),
     );
   }
 

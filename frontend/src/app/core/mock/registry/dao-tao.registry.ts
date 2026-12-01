@@ -116,11 +116,14 @@ export class DaoTaoRegistry {
       if (loiDuLieu) return loiDuLieu;
 
       const lop = ketQua.lop;
+      const bodyObj = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      const avatarUrl =
+        typeof bodyObj['avatar_url'] === 'string' ? bodyObj['avatar_url'].trim() || null : null;
       const sinhVien: SinhVien = {
         id: Math.max(0, ...this.sinhVien.map((r) => r.id)) + 1,
         ...ketQua.duLieu,
         lop_hanh_chinh: lop ? { id: lop.id, ma_lop: lop.ma_lop, ten_lop: lop.ten_lop } : null,
-        avatar_url: null,
+        avatar_url: avatarUrl,
         da_xoa: false,
       };
       this.sinhVien.push(sinhVien);
@@ -145,10 +148,20 @@ export class DaoTaoRegistry {
       if (loiDuLieu) return loiDuLieu;
 
       const lop = ketQua.lop;
+      const bodyObj = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      const coAvatar = Object.prototype.hasOwnProperty.call(bodyObj, 'avatar_url');
       this.sinhVien[viTri] = {
         ...this.sinhVien[viTri],
         ...ketQua.duLieu,
         lop_hanh_chinh: lop ? { id: lop.id, ma_lop: lop.ma_lop, ten_lop: lop.ten_lop } : null,
+        ...(coAvatar
+          ? {
+              avatar_url:
+                typeof bodyObj['avatar_url'] === 'string'
+                  ? bodyObj['avatar_url'].trim() || null
+                  : null,
+            }
+          : {}),
       };
       return ok(this.sinhVien[viTri], 'Đã cập nhật sinh viên.');
     }
@@ -336,10 +349,13 @@ export class DaoTaoRegistry {
       const loiDuLieu = this.loiDuLieuGiangVien(ketQua);
       if (loiDuLieu) return loiDuLieu;
 
+      const bodyObj = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      const avatarUrl =
+        typeof bodyObj['avatar_url'] === 'string' ? bodyObj['avatar_url'].trim() || null : null;
       const giangVien: GiangVien = {
         id: Math.max(0, ...this.giangVien.map((r) => r.id)) + 1,
         ...ketQua.duLieu,
-        avatar_url: null,
+        avatar_url: avatarUrl,
         da_xoa: false,
       };
       this.giangVien.push(giangVien);
@@ -359,7 +375,20 @@ export class DaoTaoRegistry {
       const loiDuLieu = this.loiDuLieuGiangVien(ketQua);
       if (loiDuLieu) return loiDuLieu;
 
-      this.giangVien[viTri] = { ...this.giangVien[viTri], ...ketQua.duLieu };
+      const bodyObj = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      const coAvatar = Object.prototype.hasOwnProperty.call(bodyObj, 'avatar_url');
+      this.giangVien[viTri] = {
+        ...this.giangVien[viTri],
+        ...ketQua.duLieu,
+        ...(coAvatar
+          ? {
+              avatar_url:
+                typeof bodyObj['avatar_url'] === 'string'
+                  ? bodyObj['avatar_url'].trim() || null
+                  : null,
+            }
+          : {}),
+      };
       return ok(this.giangVien[viTri], 'Đã cập nhật giảng viên.');
     }
     if (chiTietGv && method === 'DELETE') {

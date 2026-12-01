@@ -37,6 +37,7 @@ class NguoiDungRequest extends FormRequest
                 $laCapNhat ? 'sometimes' : 'required',
                 Rule::in(array_keys(User::VAI_TRO)),
             ],
+            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];
     }

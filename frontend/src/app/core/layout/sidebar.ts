@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MucMenu } from '../../routes/dao-tao.menu';
 import { MenuApi, MenuService } from '@core/services/menu.service';
 import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
+import { BrandLogo } from '@shared/ui/brand-logo';
 
 export type { MucMenu, NhomMenu } from '../../routes/dao-tao.menu';
 
@@ -15,11 +16,11 @@ export type { MucMenu, NhomMenu } from '../../routes/dao-tao.menu';
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [BrandLogo, RouterLink, RouterLinkActive],
   template: `
     <aside class="sidebar" [class.thu-gon]="thuGon()">
       <div class="brand">
-        <div class="logo">Q</div>
+        <app-brand-logo [size]="34" />
         @if (!thuGon()) {
           <div class="ten">
             Quản lý lớp học
@@ -112,20 +113,6 @@ export type { MucMenu, NhomMenu } from '../../routes/dao-tao.menu';
       padding: 18px 18px 16px;
       border-bottom: 1px solid var(--color-sidebar-line);
       flex: none;
-    }
-
-    .logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      flex: none;
-      font-family: var(--font-heading);
-      font-weight: 700;
-      font-size: 15px;
-      background: var(--color-primary);
-      color: var(--color-on-primary);
     }
 
     .ten {

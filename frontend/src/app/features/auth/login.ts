@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { TAI_KHOAN_DANG_NHAP_MOCK } from '@core/mock/registry/auth.registry';
@@ -9,113 +9,143 @@ import { VaiTro } from '@core/models/dao-tao.model';
 import { environment } from '@env/environment';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
+import { BrandLogo } from '@shared/ui/brand-logo';
 
-interface CongDangNhap {
+interface CauHinhCongDangNhap {
   vaiTro: VaiTro;
-  tenVaiTro: string;
-  tieuDe: string;
-  moTa: string;
+  duongDan: string;
+  tenTab: string;
+  nhanCong: string;
+  tieuDePhai: string;
+  moTaPhai: string;
+  tieuDeTrai: string;
+  moTaTrai: string;
   nhanTaiKhoan: string;
-  placeholder: string;
-  loaiTaiKhoan: 'email' | 'ma_sv';
-  gioiThieu: string;
-  diemNoiBat: string;
+  placeholderTaiKhoan: string;
+  goiYInput: string;
+  anhNen: string;
+  lopPhuGradient: string;
+  mauChinh: string;
+  mauMem: string;
 }
 
-const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
-  ADMIN: {
-    vaiTro: 'ADMIN',
-    tenVaiTro: 'Quản trị viên',
-    tieuDe: 'Quản lý toàn hệ thống',
-    moTa: 'Truy cập khu vực quản trị, dữ liệu đào tạo và cấu hình vận hành.',
-    nhanTaiKhoan: 'Email quản trị viên',
-    placeholder: 'admin@university.edu.vn',
-    loaiTaiKhoan: 'email',
-    gioiThieu: 'Không gian quản trị',
-    diemNoiBat: 'Điều hành và quản lý dữ liệu nhà trường',
+const CAU_HINH_CONG: Record<VaiTro, CauHinhCongDangNhap> = {
+  SINH_VIEN: {
+    vaiTro: 'SINH_VIEN',
+    duongDan: '/dang-nhap/sinh-vien',
+    tenTab: 'Sinh viên',
+    nhanCong: 'Cổng Sinh viên',
+    tieuDePhai: 'Đăng nhập Sinh viên',
+    moTaPhai: 'Sử dụng mã sinh viên hoặc email trường cấp cùng mật khẩu để đăng nhập.',
+    tieuDeTrai: 'Học tập chủ động mỗi ngày',
+    moTaTrai: 'Lịch học, đăng ký học phần và bảng điểm tập trung.',
+    nhanTaiKhoan: 'Mã sinh viên hoặc Email',
+    placeholderTaiKhoan: 'SV2026001 hoặc sv@university.edu.vn',
+    goiYInput: 'Chỉ tài khoản có vai trò Sinh viên mới được phép truy cập cổng này.',
+    anhNen: '/images/login-student-bg.jpg',
+    lopPhuGradient:
+      'linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.04) 45%, rgba(15, 23, 42, 0.62) 100%)',
+    mauChinh: '#1d4ed8',
+    mauMem: 'rgba(29, 78, 216, 0.12)',
   },
   GIANG_VIEN: {
     vaiTro: 'GIANG_VIEN',
-    tenVaiTro: 'Giảng viên',
-    tieuDe: 'Dành cho giảng viên',
-    moTa: 'Theo dõi lớp giảng dạy, lịch học, điểm danh và kết quả học tập.',
+    duongDan: '/dang-nhap/giang-vien',
+    tenTab: 'Giảng viên',
+    nhanCong: 'Cổng Giảng viên',
+    tieuDePhai: 'Đăng nhập Giảng viên',
+    moTaPhai: 'Nhập email công vụ của giảng viên và mật khẩu để truy cập không gian giảng dạy.',
+    tieuDeTrai: 'Giảng dạy & quản lý lớp hiệu quả',
+    moTaTrai: 'Lịch dạy, điểm danh và bảng điểm lớp học phần.',
     nhanTaiKhoan: 'Email giảng viên',
-    placeholder: 'ten@university.edu.vn',
-    loaiTaiKhoan: 'email',
-    gioiThieu: 'Không gian giảng dạy',
-    diemNoiBat: 'Lịch dạy và lớp học của bạn trong một nơi',
+    placeholderTaiKhoan: 'giangvien@university.edu.vn',
+    goiYInput: 'Chỉ tài khoản có vai trò Giảng viên mới được phép truy cập cổng này.',
+    anhNen: '/images/login-teacher-bg.jpg',
+    lopPhuGradient:
+      'linear-gradient(180deg, rgba(6, 53, 46, 0.35) 0%, rgba(6, 53, 46, 0.04) 45%, rgba(6, 53, 46, 0.62) 100%)',
+    mauChinh: '#0f766e',
+    mauMem: 'rgba(15, 118, 110, 0.12)',
   },
-  SINH_VIEN: {
-    vaiTro: 'SINH_VIEN',
-    tenVaiTro: 'Sinh viên',
-    tieuDe: 'Cổng thông tin sinh viên',
-    moTa: 'Xem lịch học, đăng ký học phần và theo dõi kết quả của bạn.',
-    nhanTaiKhoan: 'Mã sinh viên',
-    placeholder: 'Ví dụ: SV2026001',
-    loaiTaiKhoan: 'ma_sv',
-    gioiThieu: 'Cổng thông tin sinh viên',
-    diemNoiBat: 'Lịch học, đăng ký và kết quả học tập',
+  ADMIN: {
+    vaiTro: 'ADMIN',
+    duongDan: '/dang-nhap/admin',
+    tenTab: 'Quản trị viên',
+    nhanCong: 'Cổng Quản trị',
+    tieuDePhai: 'Đăng nhập Quản trị viên',
+    moTaPhai: 'Sử dụng tài khoản email quản trị để điều hành danh mục đào tạo và học vụ.',
+    tieuDeTrai: 'Điều hành đào tạo tập trung',
+    moTaTrai: 'Quản lý chương trình, lớp học phần và học vụ toàn trường.',
+    nhanTaiKhoan: 'Email quản trị viên',
+    placeholderTaiKhoan: 'admin@university.edu.vn',
+    goiYInput: 'Chỉ tài khoản có vai trò Quản trị viên mới được phép truy cập cổng này.',
+    anhNen: '/images/login-admin-bg.jpg',
+    lopPhuGradient:
+      'linear-gradient(180deg, rgba(11, 30, 61, 0.35) 0%, rgba(11, 30, 61, 0.04) 45%, rgba(11, 30, 61, 0.62) 100%)',
+    mauChinh: '#0f4c81',
+    mauMem: 'rgba(15, 76, 129, 0.12)',
   },
 };
 
 /**
- * Cổng đăng nhập theo vai trò (SCR-01) — KHÔNG dùng layout chính.
+ * Trang đăng nhập tách 3 cổng riêng biệt theo đường dẫn (SCR-01):
+ * - `/dang-nhap/sinh-vien` (SINH_VIEN)
+ * - `/dang-nhap/giang-vien` (GIANG_VIEN)
+ * - `/dang-nhap/admin` (ADMIN)
  *
- * Trang auth đứng riêng toàn màn hình: chưa đăng nhập thì chưa được thấy
- * sidebar, menu, cấu trúc hệ thống. Đây là lý do route này khai ngoài
- * MainLayout trong app.routes.ts.
- *
+ * Mỗi cổng có ảnh nền bên trái riêng, không hiển thị chọn vai trò trên màn hình đăng nhập
+ * và bắt buộc tài khoản đăng nhập phải khớp đúng vai trò của đường dẫn đó.
  */
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [AppAlert, AppButton, RouterLink],
+  imports: [AppAlert, AppButton, BrandLogo],
   template: `
     <div
       class="trang"
-      [class.admin]="cong().vaiTro === 'ADMIN'"
-      [class.giang-vien]="cong().vaiTro === 'GIANG_VIEN'"
-      [class.sinh-vien]="cong().vaiTro === 'SINH_VIEN'"
+      [style.--portal-primary]="cauHinh().mauChinh"
+      [style.--portal-soft]="cauHinh().mauMem"
     >
-      <!-- Cột trái: nhận diện riêng theo vai trò. -->
-      <aside class="gioi-thieu">
+      <!-- Cột trái: ảnh nền & nhận diện riêng theo từng vai trò -->
+      <aside
+        class="gioi-thieu"
+        [style.background-image]="nenCotTrai()"
+      >
         <div class="thuong-hieu">
-          <div class="logo" aria-hidden="true">
-            {{ cong().vaiTro === 'SINH_VIEN' ? 'SV' : cong().vaiTro === 'GIANG_VIEN' ? 'GV' : 'Q' }}
+          <app-brand-logo [size]="42" />
+          <div class="thuong-hieu-chu">
+            <strong>QLLH Portal</strong>
+            <span>Hệ thống quản lý lớp học</span>
           </div>
-          <span>Hệ thống quản lý lớp học</span>
         </div>
 
         <div class="loi-ich">
-          <p class="nhan-khu-vuc">{{ cong().gioiThieu }}</p>
-          <h2>{{ cong().tieuDe }}</h2>
-          <p>{{ cong().moTa }}</p>
-          <ul>
-            <li>{{ cong().diemNoiBat }}</li>
-            <li>Đăng nhập an toàn theo vai trò</li>
-          </ul>
+          <p class="nhan-khu-vuc">{{ cauHinh().nhanCong }}</p>
+          <h2>{{ cauHinh().tieuDeTrai }}</h2>
+          <p>{{ cauHinh().moTaTrai }}</p>
         </div>
 
-        <p class="chan-trang">© 2026 Hệ thống quản lý lớp học</p>
+        <p class="chan-trang">© 2026 Hệ thống quản lý lớp học (QLLH)</p>
       </aside>
 
-      <!-- Cột phải: form -->
+      <!-- Cột phải: form đăng nhập cố định theo vai trò của đường dẫn -->
       <main class="form-vung">
         <div class="form-hop">
           <div class="dau">
-            <span class="nhan-vai-tro">{{ cong().tenVaiTro }}</span>
-            <h1>Đăng nhập</h1>
-            <p>{{ cong().moTa }}</p>
+            <span class="nhan-he-thong">{{ cauHinh().nhanCong }}</span>
+            <h1>{{ cauHinh().tieuDePhai }}</h1>
+            <p>{{ cauHinh().moTaPhai }}</p>
           </div>
 
-          @if (dangDungMock && taiKhoanMau(); as taiKhoan) {
-            <aside class="tai-khoan-mau" aria-label="Thông tin đăng nhập thử nghiệm">
-              <div>
-                <strong>Tài khoản thử nghiệm</strong>
-                <span>{{ cong().nhanTaiKhoan }}: {{ taiKhoan.taiKhoan }}</span>
-                <span>Mật khẩu: {{ taiKhoan.matKhau }}</span>
+          @if (dangDungMock && taiKhoanMauTheoCong().length > 0) {
+            <aside class="tai-khoan-mau" aria-label="Tài khoản thử nghiệm">
+              <strong>Điền nhanh tài khoản {{ cauHinh().tenTab.toLowerCase() }}</strong>
+              <div class="nut-mau-hang">
+                @for (tk of taiKhoanMauTheoCong(); track tk.taiKhoan) {
+                  <button type="button" (click)="dienTaiKhoanMau(tk)">
+                    {{ tk.taiKhoan }}
+                  </button>
+                }
               </div>
-              <button type="button" (click)="dienTaiKhoanMau()">Điền tài khoản mẫu</button>
             </aside>
           }
 
@@ -125,17 +155,18 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
 
           <form (submit)="dangNhap($event)">
             <div class="o-nhap">
-              <label for="tai-khoan">{{ cong().nhanTaiKhoan }}</label>
+              <label for="tai-khoan">{{ cauHinh().nhanTaiKhoan }}</label>
               <input
                 id="tai-khoan"
-                [type]="cong().loaiTaiKhoan === 'email' ? 'email' : 'text'"
+                [type]="vaiTroCong() === 'SINH_VIEN' ? 'text' : 'email'"
                 name="tai-khoan"
                 autocomplete="username"
-                [placeholder]="cong().placeholder"
+                [placeholder]="cauHinh().placeholderTaiKhoan"
                 [value]="taiKhoan()"
                 (input)="taiKhoan.set($any($event.target).value)"
                 required
               />
+              <small class="goi-y-cong">{{ cauHinh().goiYInput }}</small>
             </div>
 
             <div class="o-nhap">
@@ -183,32 +214,12 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
             </label>
 
             <app-button type="submit" variant="primary" [loading]="dangGui()">
-              Đăng nhập
+              <span class="material-icons" aria-hidden="true">login</span>
+              Đăng nhập vào cổng {{ cauHinh().tenTab }}
             </app-button>
           </form>
 
-          <p class="ho-tro">Chưa có tài khoản? Liên hệ quản trị viên để được cấp.</p>
-
-          <nav class="doi-cong" aria-label="Chọn cổng đăng nhập">
-            <span>Đăng nhập với tư cách</span>
-            <div>
-              <a
-                routerLink="/dang-nhap/admin"
-                [attr.aria-current]="cong().vaiTro === 'ADMIN' ? 'page' : null"
-                >Quản trị</a
-              >
-              <a
-                routerLink="/dang-nhap/giang-vien"
-                [attr.aria-current]="cong().vaiTro === 'GIANG_VIEN' ? 'page' : null"
-                >Giảng viên</a
-              >
-              <a
-                routerLink="/dang-nhap/sinh-vien"
-                [attr.aria-current]="cong().vaiTro === 'SINH_VIEN' ? 'page' : null"
-                >Sinh viên</a
-              >
-            </div>
-          </nav>
+          <p class="ho-tro">Chưa có tài khoản? Liên hệ phòng đào tạo hoặc quản trị viên để được cấp.</p>
         </div>
       </main>
     </div>
@@ -223,127 +234,91 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       --portal-primary: var(--color-primary);
       --portal-soft: var(--color-primary-soft);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
       height: 100%;
     }
 
-    .trang.giang-vien {
-      --portal-primary: var(--color-info);
-      --portal-soft: var(--color-info-soft);
-    }
-
-    .trang.sinh-vien {
-      --portal-primary: var(--color-warning);
-      --portal-soft: var(--color-warning-soft);
-    }
-
-    /* ---------- Cột trái ---------- */
+    /* ---------- Cột trái: Ảnh nền theo vai trò ---------- */
     .gioi-thieu {
+      position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       padding: 38px 44px;
-      background: linear-gradient(
-        160deg,
-        var(--color-sidebar-top) 0%,
-        var(--color-sidebar-bottom) 100%
-      );
+      background-color: var(--color-sidebar-bottom);
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
       color: #ffffff;
+      overflow: hidden;
     }
 
-    .giang-vien .gioi-thieu {
-      background: linear-gradient(155deg, #123d4f 0%, #102a3a 100%);
-    }
-
-    .sinh-vien .gioi-thieu {
-      background: linear-gradient(155deg, #594019 0%, #302717 100%);
+    .thuong-hieu,
+    .loi-ich,
+    .chan-trang {
+      position: relative;
+      z-index: 1;
     }
 
     .thuong-hieu {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       font-family: var(--font-heading);
-      font-weight: 600;
-      font-size: 14.5px;
     }
 
-    .logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      background: var(--color-primary);
-      color: var(--color-on-primary);
-      font-weight: 700;
+    .thuong-hieu-chu {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .thuong-hieu-chu strong {
       font-size: 16px;
-      flex: none;
+      font-weight: 700;
+      letter-spacing: -0.01em;
     }
 
-    .giang-vien .logo {
-      background: var(--color-info);
+    .thuong-hieu-chu span {
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.78);
     }
 
-    .sinh-vien .logo {
-      background: var(--color-warning);
+    .loi-ich {
+      margin-top: auto;
+      margin-bottom: 18px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
     }
 
     .nhan-khu-vuc {
-      color: rgba(255, 255, 255, 0.75);
+      color: #e0f2fe;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      margin: 0 0 12px;
+      margin: 0 0 6px;
     }
 
     .loi-ich h2 {
-      font-size: 32px;
+      font-size: 28px;
       font-weight: 700;
       line-height: 1.25;
-      letter-spacing: -0.5px;
-      margin-bottom: 14px;
+      letter-spacing: -0.4px;
+      margin: 0 0 6px;
     }
 
     .loi-ich p {
-      font-size: 14px;
-      line-height: 1.7;
-      color: rgba(255, 255, 255, 0.72);
-      max-width: 400px;
-      margin: 0 0 22px;
-    }
-
-    .loi-ich ul {
-      list-style: none;
-      padding: 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.92);
+      max-width: 420px;
       margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .loi-ich li {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      font-size: 13.5px;
-      color: rgba(255, 255, 255, 0.85);
-    }
-
-    .loi-ich li::before {
-      content: '';
-      width: 6px;
-      height: 10px;
-      border-right: 2px solid #86efac;
-      border-bottom: 2px solid #86efac;
-      transform: rotate(45deg);
-      flex: none;
     }
 
     .chan-trang {
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.45);
+      color: rgba(255, 255, 255, 0.78);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
       margin: 0;
     }
 
@@ -358,7 +333,7 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
 
     .form-hop {
       width: 100%;
-      max-width: 384px;
+      max-width: 420px;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -371,7 +346,7 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       margin: 8px 0 0;
     }
 
-    .nhan-vai-tro {
+    .nhan-he-thong {
       display: inline-flex;
       padding: 5px 10px;
       border-radius: 999px;
@@ -383,9 +358,8 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
 
     .tai-khoan-mau {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      flex-direction: column;
+      gap: 9px;
       padding: 12px;
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
@@ -394,27 +368,31 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       font-size: 12px;
     }
 
-    .tai-khoan-mau div {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      overflow-wrap: anywhere;
-    }
-
     .tai-khoan-mau strong {
       color: var(--color-ink);
     }
 
+    .nut-mau-hang {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .tai-khoan-mau button {
-      flex: none;
-      border: 0;
+      border: 1px solid rgba(15, 76, 129, 0.28);
       border-radius: var(--radius-sm);
-      padding: 7px 9px;
+      padding: 6px 10px;
       background: var(--portal-soft);
       color: var(--portal-primary);
       font: inherit;
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .tai-khoan-mau button:hover {
+      background: var(--portal-primary);
+      color: var(--color-on-primary);
     }
 
     .dau p {
@@ -435,6 +413,11 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       gap: 6px;
     }
 
+    .goi-y-cong {
+      font-size: 11.5px;
+      color: var(--color-ink-muted);
+    }
+
     .nhan-hang {
       display: flex;
       align-items: baseline;
@@ -448,19 +431,9 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       color: var(--color-ink);
     }
 
-    .nhan-hang a {
-      font-size: 12.5px;
-      color: var(--portal-primary);
-      text-decoration: none;
-    }
-
     .ho-tro-mat-khau {
       font-size: 12.5px;
       color: var(--color-ink-muted);
-    }
-
-    .nhan-hang a:hover {
-      text-decoration: underline;
     }
 
     input[type='email'],
@@ -550,57 +523,11 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
       width: 100%;
     }
 
-    .trang.giang-vien app-button ::ng-deep button.bt-primary {
-      background: var(--portal-primary);
-    }
-
-    .trang.giang-vien app-button ::ng-deep button.bt-primary:hover:not(:disabled) {
-      background: var(--color-info-hover);
-    }
-
-    .trang.sinh-vien app-button ::ng-deep button.bt-primary {
-      background: var(--portal-primary);
-    }
-
-    .trang.sinh-vien app-button ::ng-deep button.bt-primary:hover:not(:disabled) {
-      background: var(--color-warning-hover);
-    }
-
     .ho-tro {
       margin: 0;
       font-size: 12.5px;
       color: var(--color-ink-subtle);
       text-align: center;
-    }
-
-    .doi-cong {
-      border-top: 1px solid var(--color-border);
-      padding-top: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      text-align: center;
-      color: var(--color-ink-subtle);
-      font-size: 12px;
-    }
-
-    .doi-cong div {
-      display: flex;
-      justify-content: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .doi-cong a {
-      color: var(--portal-primary);
-      border-radius: var(--radius-sm);
-      padding: 5px 8px;
-      text-decoration: none;
-    }
-
-    .doi-cong a[aria-current='page'] {
-      background: var(--portal-soft);
-      font-weight: 700;
     }
 
     /* ---------- Responsive ---------- */
@@ -614,10 +541,7 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
         padding: 20px 24px;
       }
 
-      .loi-ich {
-        display: none;
-      }
-
+      .loi-ich,
       .chan-trang {
         display: none;
       }
@@ -628,16 +552,12 @@ const CONG_DANG_NHAP: Record<VaiTro, CongDangNhap> = {
     }
 
     @media (max-width: 480px) {
-      .thuong-hieu {
-        font-size: 13px;
-      }
-
       .gioi-thieu {
         padding: 16px;
       }
 
       .form-vung {
-        padding: 28px 20px;
+        padding: 24px 16px;
       }
     }
   `,
@@ -646,13 +566,20 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  readonly cong = toSignal(
-    this.route.data.pipe(map((data) => this.layCongDangNhap(data['vaiTroDangNhap']))),
-    { initialValue: CONG_DANG_NHAP.ADMIN },
-  );
+
   readonly dangDungMock = environment.useMock;
-  readonly taiKhoanMau = computed(() =>
-    TAI_KHOAN_DANG_NHAP_MOCK.find((taiKhoan) => taiKhoan.vaiTro === this.cong().vaiTro),
+
+  readonly vaiTroCong = toSignal(
+    this.route.data.pipe(map((data) => (data['vaiTroCong'] as VaiTro | undefined) ?? this.suyRaVaiTroTuUrl())),
+    { initialValue: (this.route.snapshot.data?.['vaiTroCong'] as VaiTro | undefined) ?? this.suyRaVaiTroTuUrl() },
+  );
+
+  readonly cauHinh = computed(() => CAU_HINH_CONG[this.vaiTroCong()]);
+  readonly nenCotTrai = computed(
+    () => `${this.cauHinh().lopPhuGradient}, url('${this.cauHinh().anhNen}')`,
+  );
+  readonly taiKhoanMauTheoCong = computed(() =>
+    TAI_KHOAN_DANG_NHAP_MOCK.filter((tk) => tk.vaiTro === this.vaiTroCong()),
   );
 
   readonly taiKhoan = signal('');
@@ -662,37 +589,27 @@ export class LoginPage {
   readonly dangGui = signal(false);
   readonly loi = signal<string | null>(null);
 
-  dienTaiKhoanMau(): void {
-    const taiKhoan = this.taiKhoanMau();
-    if (!taiKhoan) return;
-    this.taiKhoan.set(taiKhoan.taiKhoan);
-    this.matKhau.set(taiKhoan.matKhau);
-  }
-
-  private layCongDangNhap(vaiTro: unknown): CongDangNhap {
-    if (vaiTro === 'ADMIN' || vaiTro === 'GIANG_VIEN' || vaiTro === 'SINH_VIEN') {
-      return CONG_DANG_NHAP[vaiTro];
-    }
-    throw new Error('Cổng đăng nhập chưa được cấu hình vai trò hợp lệ.');
+  dienTaiKhoanMau(tk: (typeof TAI_KHOAN_DANG_NHAP_MOCK)[number]): void {
+    this.taiKhoan.set(tk.taiKhoan);
+    this.matKhau.set(tk.matKhau);
   }
 
   dangNhap(suKien: Event): void {
     suKien.preventDefault();
     if (this.dangGui()) return;
 
+    const tenDangNhap = this.taiKhoan().trim();
+    const cong = this.vaiTroCong();
+    const loaiTaiKhoan: 'email' | 'ma_sv' =
+      cong === 'SINH_VIEN' && !tenDangNhap.includes('@') ? 'ma_sv' : 'email';
+
     this.loi.set(null);
     this.dangGui.set(true);
     this.auth
-      .dangNhap(this.taiKhoan().trim(), this.matKhau(), this.ghiNho(), this.cong().loaiTaiKhoan)
+      .dangNhap(tenDangNhap, this.matKhau(), this.ghiNho(), loaiTaiKhoan, cong)
       .pipe(finalize(() => this.dangGui.set(false)))
       .subscribe({
         next: (nguoiDung) => {
-          if (nguoiDung.vai_tro !== this.cong().vaiTro) {
-            this.auth.xoaPhien();
-            this.loi.set(`Tài khoản này không thuộc cổng ${this.cong().tenVaiTro}.`);
-            return;
-          }
-
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
           const den = nguoiDung.must_change_password
             ? '/doi-mat-khau'
@@ -705,12 +622,19 @@ export class LoginPage {
       });
   }
 
+  private suyRaVaiTroTuUrl(): VaiTro {
+    const url = this.router.url;
+    if (url.includes('/dang-nhap/admin')) return 'ADMIN';
+    if (url.includes('/dang-nhap/giang-vien')) return 'GIANG_VIEN';
+    return 'SINH_VIEN';
+  }
+
   private laDuongDanNoiBo(duongDan: string | null): duongDan is string {
     return (
       !!duongDan &&
       duongDan.startsWith('/') &&
       !duongDan.startsWith('//') &&
-      duongDan !== '/dang-nhap'
+      !duongDan.startsWith('/dang-nhap')
     );
   }
 
@@ -718,7 +642,12 @@ export class LoginPage {
     if (!(loi instanceof HttpErrorResponse))
       return 'Không thể đăng nhập lúc này. Vui lòng thử lại.';
     if (loi.status === 401) return 'Thông tin đăng nhập hoặc mật khẩu không chính xác.';
-    if (loi.status === 403) return 'Tài khoản đang bị khóa hoặc không được phép đăng nhập.';
+    if (loi.status === 403) {
+      const msg = loi.error?.message;
+      return typeof msg === 'string' && msg.trim()
+        ? msg
+        : 'Tài khoản đang bị khóa hoặc không thuộc cổng đăng nhập này.';
+    }
     if (loi.status === 429) return 'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.';
 
     const message = loi.error?.message;

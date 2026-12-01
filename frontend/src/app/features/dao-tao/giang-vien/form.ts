@@ -6,13 +6,14 @@ import { GiangVienInput, GiangVienService } from '@core/services/giang-vien.serv
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
+import { AvatarInput } from '@shared/ui/avatar-input';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
 @Component({
   selector: 'app-giang-vien-form',
   standalone: true,
-  imports: [AppAlert, AppButton, FormField, PageHeader, RouterLink],
+  imports: [AppAlert, AppButton, AvatarInput, FormField, PageHeader, RouterLink],
   template: `
     @if (matKhauBanDau(); as matKhau) {
       <div class="lop-phu">
@@ -131,6 +132,14 @@ import { PageHeader } from '@shared/ui/page-header';
                   <option value="false">Đã khóa</option>
                 </select>
               </label>
+              <app-avatar-input
+                id="avatar-gv"
+                nhan="Ảnh đại diện giảng viên"
+                [giaTri]="avatarUrl()"
+                [tenGoiY]="hoTen()"
+                [loi]="loiTruong('avatar_url')"
+                (giaTriChange)="avatarUrl.set($event)"
+              />
             </div>
           </section>
 
@@ -369,6 +378,8 @@ export class GiangVienForm {
   readonly nganhId = signal<number | null>(null);
   readonly dsNganh = signal<TuyChonNganh[]>([]);
   readonly trangThai = signal(true);
+  readonly avatarUrl = signal<string | null>(null);
+  private avatarBanDau: string | null = null;
 
   readonly loiMaGv = computed(
     () =>
@@ -445,6 +456,7 @@ export class GiangVienForm {
       so_dien_thoai: this.soDienThoai().trim() || null,
       nganh_id: this.nganhId(),
       trang_thai: this.trangThai(),
+      ...(this.avatarUrl() !== this.avatarBanDau ? { avatar_url: this.avatarUrl() } : {}),
     };
 
     if (this.id !== null) {
@@ -523,6 +535,8 @@ export class GiangVienForm {
         this.soDienThoai.set(gv.so_dien_thoai ?? '');
         this.nganhId.set(gv.nganh_id);
         this.trangThai.set(gv.trang_thai);
+        this.avatarUrl.set(gv.avatar_url ?? null);
+        this.avatarBanDau = gv.avatar_url ?? null;
         this.dangTai.set(false);
       },
       error: (error: unknown) => {

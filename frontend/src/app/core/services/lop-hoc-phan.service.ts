@@ -146,6 +146,12 @@ export class LopHocPhanService {
       .post<{ data: LopHocPhan }>(`${this.goc}/sections/${id}/finalize`, {})
       .pipe(map((response) => response.data));
   }
+
+  moKhoaDiem(id: number, ly_do: string): Observable<LopHocPhan> {
+    return this.http
+      .post<{ data: LopHocPhan }>(`${this.goc}/sections/${id}/unlock`, { ly_do })
+      .pipe(map((response) => response.data));
+  }
 }
 
 export interface TuyChon {

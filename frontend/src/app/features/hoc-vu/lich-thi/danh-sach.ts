@@ -441,7 +441,7 @@ interface FormCaThi {
       color: var(--color-on-warning-soft);
       margin-right: 6px;
     }
-    td span {
+    td > span {
       color: var(--color-ink);
       font-size: var(--text-body);
       font-weight: 600;
@@ -455,11 +455,31 @@ interface FormCaThi {
     }
 
     /* ---- Ngăn kéo chi tiết ---- */
+    @keyframes lichThiNenVao {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+    @keyframes lichThiNganKeoVao {
+      from {
+        opacity: 0.9;
+        transform: translateX(100%);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
     .nen-chi-tiet {
       position: fixed;
       inset: 0;
       z-index: 90;
       background: rgb(15 23 42 / 40%);
+      backdrop-filter: blur(2px);
+      animation: lichThiNenVao 220ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .ngan-keo {
       position: fixed;
@@ -473,6 +493,14 @@ interface FormCaThi {
       background: var(--color-surface);
       color: var(--color-ink);
       box-shadow: -12px 0 40px rgb(15 23 42 / 18%);
+      will-change: transform, opacity;
+      animation: lichThiNganKeoVao 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nen-chi-tiet,
+      .ngan-keo {
+        animation: none;
+      }
     }
     .ngan-keo:focus {
       outline: none;

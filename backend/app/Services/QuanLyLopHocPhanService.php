@@ -162,17 +162,25 @@ class QuanLyLopHocPhanService
                 );
             }
 
-            $daCo = LopHocPhan::query()
-                ->where('hoc_ky_id', $hocKy->id)
-                ->whereIn('mon_hoc_id', $monTrongKy->pluck('mon_hoc_id'))
-                ->pluck('mon_hoc_id')
-                ->flip()
-                ->all();
-
             $tao = 0;
             $boQua = 0;
             $chiTiet = [];
-            $cauHinhMap = collect($duLieu['cau_hinh_mon'] ?? [])->keyBy('mon_hoc_id');
+            $cauHinhDanhSach = $duLieu['cau_hinh_mon'] ?? [];
+            $cauHinhMap = collect($cauHinhDanhSach)->keyBy('mon_hoc_id');
+            $siSoMacDinh = isset($duLieu['si_so_toi_da']) ? (int) $duLieu['si_so_toi_da'] : null;
+
+            // Khi gọi từ FE (chọn từng môn trong bảng, không gửi si_so_toi_da chung),
+            // chỉ mở những môn có mặt trong cau_hinh_mon.
+            $chiMoMonDuocChon = $siSoMacDinh === null && $cauHinhMap->isNotEmpty();
+
+            if ($siSoMacDinh === null && $cauHinhMap->isEmpty()) {
+                throw new LoiNghiepVu(
+                    'VALIDATION_ERROR',
+                    'Vui lòng chọn ít nhất một môn học hoặc cấu hình sĩ số mặc định.',
+                    422,
+                );
+            }
+
             $maDaDungTrongLenh = [];
 
             foreach ($monTrongKy as $dong) {
@@ -182,41 +190,41 @@ class QuanLyLopHocPhanService
                     continue;
                 }
 
-                if (isset($daCo[$mon->id])) {
+                if ($chiMoMonDuocChon && ! $cauHinhMap->has($mon->id)) {
+                    continue;
+                }
+
+                $ch = $cauHinhMap->get($mon->id);
+                $maGoiY = sprintf('%s-%s', $lopHanhChinh->ma_lop, $mon->ma_mon);
+                $maLopHp = trim((string) ($ch['ma_lop_hp'] ?? $maGoiY));
+                if ($maLopHp === '') {
+                    $maLopHp = $maGoiY;
+                }
+
+                // Kiểm tra idempotent: môn này đã có lớp mở cho chính lớp hành chính / mã lớp này trong học kỳ chưa.
+                $daCoLopChoMon = LopHocPhan::query()
+                    ->where('hoc_ky_id', $hocKy->id)
+                    ->where('mon_hoc_id', $mon->id)
+                    ->where(function ($query) use ($maLopHp, $maGoiY) {
+                        $query->where('ma_lop_hp', $maLopHp)
+                            ->orWhere('ma_lop_hp', $maGoiY);
+                    })
+                    ->exists();
+
+                if ($daCoLopChoMon) {
                     $boQua++;
                     $chiTiet[] = [
                         'ma_mon' => $mon->ma_mon,
                         'ten_mon' => $mon->ten_mon,
                         'bat_buoc' => (bool) $dong->bat_buoc,
                         'ket_qua' => 'BO_QUA',
-                        'ly_do' => 'Môn đã có lớp trong học kỳ này.',
+                        'ly_do' => 'Môn đã có lớp cho chương trình này trong học kỳ.',
                     ];
 
                     continue;
                 }
 
-                $ch = $cauHinhMap->get($mon->id);
-                if (! is_array($ch)) {
-                    throw new LoiNghiepVu(
-                        'VALIDATION_ERROR',
-                        'Cần nhập mã lớp và sĩ số riêng cho môn '.$mon->ma_mon.'.',
-                        422,
-                    );
-                }
-
-                $maGoiY = sprintf('%s-%s', $lopHanhChinh->ma_lop, $mon->ma_mon);
-                $maLopHp = trim((string) ($ch['ma_lop_hp'] ?? $maGoiY));
-
-                // Hậu tố nhóm nếu trùng (một môn đã mở 2 lớp cho cùng lớp HC).
-                if ($maLopHp === $maGoiY) {
-                    $goc = $maLopHp;
-                    $nhom = 1;
-                    while (LopHocPhan::withTrashed()->where('hoc_ky_id', $hocKy->id)->where('ma_lop_hp', $maLopHp)->exists()
-                        || isset($maDaDungTrongLenh[$maLopHp])) {
-                        $nhom++;
-                        $maLopHp = $goc.'-'.$nhom;
-                    }
-                } elseif (LopHocPhan::withTrashed()->where('hoc_ky_id', $hocKy->id)->where('ma_lop_hp', $maLopHp)->exists()
+                if (LopHocPhan::withTrashed()->where('hoc_ky_id', $hocKy->id)->where('ma_lop_hp', $maLopHp)->exists()
                     || isset($maDaDungTrongLenh[$maLopHp])) {
                     throw new LoiNghiepVu(
                         'VALIDATION_ERROR',
@@ -226,9 +234,17 @@ class QuanLyLopHocPhanService
                     );
                 }
 
+                $siSo = (int) ($ch['si_so_toi_da'] ?? $siSoMacDinh ?? 0);
+                if ($siSo < 1 || $siSo > 500) {
+                    throw new LoiNghiepVu(
+                        'VALIDATION_ERROR',
+                        'Cần nhập sĩ số hợp lệ (1–500) cho môn '.$mon->ma_mon.'.',
+                        422,
+                    );
+                }
+
                 $maDaDungTrongLenh[$maLopHp] = true;
                 $gvId = $ch['giang_vien_id'] ?? ($duLieu['giang_vien_id'] ?? null);
-                $siSo = (int) $ch['si_so_toi_da'];
 
                 $lop = LopHocPhan::query()->create([
                     'ma_lop_hp' => $maLopHp,

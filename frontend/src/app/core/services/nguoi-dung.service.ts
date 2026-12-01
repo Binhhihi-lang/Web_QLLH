@@ -13,6 +13,7 @@ export interface NguoiDungInput {
   email: string;
   vai_tro: VaiTroNguoiDung;
   trang_thai: boolean;
+  avatar_url?: string | null;
 }
 
 export interface NguoiDungTaoMoi extends NguoiDungQuanTri {

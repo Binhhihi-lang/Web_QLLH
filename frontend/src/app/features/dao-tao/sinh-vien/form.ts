@@ -6,13 +6,14 @@ import { SinhVienInput, SinhVienService } from '@core/services/sinh-vien.service
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
+import { AvatarInput } from '@shared/ui/avatar-input';
 import { FormField } from '@shared/ui/form-field';
 import { PageHeader } from '@shared/ui/page-header';
 
 @Component({
   selector: 'app-sinh-vien-form',
   standalone: true,
-  imports: [AppAlert, AppButton, FormField, PageHeader, RouterLink],
+  imports: [AppAlert, AppButton, AvatarInput, FormField, PageHeader, RouterLink],
   template: `
     @if (matKhauBanDau(); as matKhau) {
       <div class="lop-phu">
@@ -169,6 +170,14 @@ import { PageHeader } from '@shared/ui/page-header';
                 [loi]="loiTruong('dia_chi')"
                 [daCham]="daCham()"
                 (giaTriChange)="diaChi.set($event)"
+              />
+              <app-avatar-input
+                id="avatar-sv"
+                nhan="Ảnh đại diện sinh viên"
+                [giaTri]="avatarUrl()"
+                [tenGoiY]="hoTen()"
+                [loi]="loiTruong('avatar_url')"
+                (giaTriChange)="avatarUrl.set($event)"
               />
             </div>
           </section>
@@ -414,6 +423,8 @@ export class SinhVienForm {
   readonly diaChi = signal('');
   readonly lopId = signal<number | null>(null);
   readonly trangThai = signal(true);
+  readonly avatarUrl = signal<string | null>(null);
+  private avatarBanDau: string | null = null;
 
   readonly loiMaSv = computed(
     () =>
@@ -501,6 +512,7 @@ export class SinhVienForm {
       dia_chi: this.diaChi().trim() || null,
       lop_hanh_chinh_id: this.lopId(),
       trang_thai: this.trangThai(),
+      ...(this.avatarUrl() !== this.avatarBanDau ? { avatar_url: this.avatarUrl() } : {}),
     };
 
     if (this.id !== null) {
@@ -584,6 +596,8 @@ export class SinhVienForm {
         this.diaChi.set(sv.dia_chi ?? '');
         this.lopId.set(sv.lop_hanh_chinh?.id ?? null);
         this.trangThai.set(sv.trang_thai);
+        this.avatarUrl.set(sv.avatar_url ?? null);
+        this.avatarBanDau = sv.avatar_url ?? null;
         this.dangTai.set(false);
       },
       error: (error: unknown) => {

@@ -60,7 +60,7 @@ hình gọi dữ liệu giả. Các route quản trị được gom vào `routes
   vai trò, lọc/phân trang và `ScheduleService` kiểm tra trùng phòng/GV/SV.
 - Kiểm tra riêng một buổi, cả lô và adapter cho đăng ký; test `LichHocTest`.
 - Postman thêm folder **18 — Lịch học (luồng thành công)**, chỉ request hợp lệ.
-- CRUD/sinh buổi vẫn thuộc PM; interface tích hợp tại `docs/lich-hoc-backend.md`.
+- CRUD/sinh buổi thuộc PM; tích hợp qua interface `App\Services\ScheduleService`.
   Trạng thái: code trên nhánh feature, chờ Tiến test Postman và PM review/merge.
 
 ---

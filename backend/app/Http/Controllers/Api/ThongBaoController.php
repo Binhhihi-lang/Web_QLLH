@@ -15,7 +15,7 @@ class ThongBaoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $duLieu = $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 

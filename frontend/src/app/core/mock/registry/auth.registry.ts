@@ -129,6 +129,7 @@ export class AuthRegistry {
     const email = typeof data['email'] === 'string' ? data['email'].trim().toLowerCase() : '';
     const maSinhVien = typeof data['ma_sv'] === 'string' ? data['ma_sv'].trim().toUpperCase() : '';
     const matKhau = typeof data['password'] === 'string' ? data['password'] : '';
+    const vaiTroCong = typeof data['vai_tro'] === 'string' ? data['vai_tro'] : '';
     const taiKhoan = this.taiKhoan.find(
       (item) =>
         (email !== '' && item.nguoiDung.email.toLowerCase() === email) ||
@@ -140,6 +141,13 @@ export class AuthRegistry {
 
     if (!taiKhoan || taiKhoan.matKhau !== matKhau || !taiKhoan.nguoiDung.trang_thai) {
       return loi('UNAUTHENTICATED', 'Thông tin đăng nhập hoặc mật khẩu không chính xác.');
+    }
+
+    if (!taiKhoan.nguoiDung.vai_tro || (vaiTroCong && taiKhoan.nguoiDung.vai_tro !== vaiTroCong)) {
+      return loi(
+        'ROLE_MISMATCH',
+        'Tài khoản không thuộc vai trò của cổng đăng nhập này. Vui lòng chọn đúng cổng đăng nhập.',
+      );
     }
 
     const token = `mock-access-${taiKhoan.nguoiDung.id}`;
@@ -242,6 +250,15 @@ export class AuthRegistry {
         }
         duLieu.dia_chi = diaChi;
       }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(data, 'avatar_url')) {
+      const avatarUrl = data['avatar_url'];
+      if (avatarUrl !== null && typeof avatarUrl !== 'string') {
+        return loiValidation({ avatar_url: ['Đường dẫn ảnh đại diện không hợp lệ.'] });
+      }
+      duLieu.avatar_url = avatarUrl;
+      nguoiDung.avatar_url = avatarUrl;
     }
 
     this.khiCapNhatHoSo?.(nguoiDung, duLieu);

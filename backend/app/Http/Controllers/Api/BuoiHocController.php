@@ -23,7 +23,7 @@ class BuoiHocController extends Controller
         Gate::authorize('xemBuoiHoc', $lopHocPhan);
 
         $buoi = $lopHocPhan->buoiHoc()
-            ->with(['phongHoc', 'lopHocPhan.hocKy'])
+            ->with(['phongHoc', 'lopHocPhan.hocKy.quyDoiDiem'])
             ->withCount('diemDanh')
             ->orderBy('ngay_hoc')
             ->orderBy('gio_bat_dau')

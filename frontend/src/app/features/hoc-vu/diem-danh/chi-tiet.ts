@@ -42,7 +42,11 @@ const TRANG_THAI: Array<{ value: TrangThaiDiemDanh; label: string }> = [
       <app-alert muc="danger">{{ loi() }}</app-alert>
     }
     @if (!dangTai() && rows().length && !coTheDiemDanh()) {
-      <app-alert muc="warning">{{ hocKyDaDong() ? 'Học kỳ đã đóng. Không thể sửa điểm danh.' : 'Chỉ được điểm danh cho buổi đã diễn ra trong thời gian học kỳ, lớp và buổi học chưa bị hủy.' }}</app-alert>
+      <app-alert muc="warning">{{
+        hocKyDaDong()
+          ? 'Học kỳ đã đóng. Không thể sửa điểm danh.'
+          : 'Không thể điểm danh hoặc chỉnh sửa: buổi học chưa diễn ra, đã hủy, hoặc đã quá thời hạn 7 ngày điểm danh của giảng viên (chỉ Quản trị viên được sửa quá hạn).'
+      }}</app-alert>
     }
 
     @if (dangTai()) {

@@ -1,7 +1,7 @@
 # 00 — Mục lục tài liệu dự án QLLH
 
 **Hệ thống quản lý lớp học** — Laravel REST API + Angular + MySQL
-Phiên bản tài liệu: **v0.4** — cập nhật ngày 2026-10-26
+Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
 
 ---
 
@@ -23,12 +23,11 @@ Phiên bản tài liệu: **v0.4** — cập nhật ngày 2026-10-26
 | [09-kien-truc-he-thong.html](09-kien-truc-he-thong.html) | Bản trực quan của `09` (mở bằng trình duyệt, tự chứa, có dark mode) | ✅ Dùng được | Trình bày, đọc nhanh |
 | [10-quy-trinh-lam-viec.md](10-quy-trinh-lam-viec.md) | Quy trình vận hành, 6 luật và số đo kinh tế đa agent | ✅ Dùng được | Điều phối công việc, QA |
 | [11-dac-ta-phan-quyen-khoa-ky-dashboard.md](11-dac-ta-phan-quyen-khoa-ky-dashboard.md) | Đặc tả phân quyền, khóa kỳ và dashboard | ✅ Dùng được | Phân quyền & dashboard |
-| [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | 🚧 Đang triển khai | Hệ thống thông báo |
+| [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | ✅ Đã triển khai | Hệ thống thông báo |
 | [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
-| [tong-quan-kien-truc.html](tong-quan-kien-truc.html) | Sơ đồ kiến trúc trực quan (mở bằng trình duyệt) | ✅ Dùng được | Thuyết trình, giới thiệu dự án |
 
-**Lưu trữ:** `archive/Functional_Requirements_Class_Management_v0.2.docx` là bản cũ, **không còn hiệu lực**. Chỉ dùng để tham chiếu lịch sử.
+> **Lưu ý dọn tài liệu (2026-11-26):** Đã gỡ bỏ các bản nháp/trùng lặp cũ (`tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`, `design/duyet-mau*.html`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
 
 ---
 
@@ -106,3 +105,9 @@ Rà soát nghiệp vụ toàn bộ tài liệu, sửa mâu thuẫn nội bộ v�
 - Backend hiện có **136 route** (`php artisan route:list`, 2026-11-09) — đã có đủ `dashboard/teacher` + `dashboard/student`. Lệch còn lại: 5 route chưa đặc tả (`logs` 3, `audit-logs` 1, `user` 1) và 1 operation đặc tả chưa code (`me/schedule`, không tồn tại — dùng `/api/schedules`). Chi tiết từng nhóm: [04-api-contract.md](04-api-contract.md) §18; phân tích đầy đủ: [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
 - Postman có 74 request (đo 2026-10-26, chưa cập nhật lại sau đợt lịch học/lịch thi). OpenAPI có **68 path / 105 operation** — vẫn thiếu so với 132 operation đặc tả; không so sánh số path trực tiếp với tổng endpoint trong hợp đồng.
 - Nhánh `pm-menu-cau-hinh`: FE đã xong SCR-47 (quản lý menu) và SCR-48 (sửa menu; thêm menu bằng form tại chỗ ở `/menu`). Đường dẫn không khớp route nay tách hai kết cục — URL có trong menu ra trang "chưa làm" trong layout, URL không ai khai ra 404 đứng riêng ngoài layout (xem [05-screens.md](05-screens.md) §2).
+
+## Cập nhật v0.5 (2026-11-26)
+
+- **Đăng nhập một cổng chung (`/dang-nhap`):** Bỏ 3 trang chọn vai trò riêng (`/dang-nhap/admin`, `/dang-nhap/giang-vien`, `/dang-nhap/sinh-vien`); hợp nhất thành một form nhận Email hoặc Mã sinh viên, tự điều hướng vào dashboard theo `vai_tro` từ backend (giữ redirect tương thích ngược từ các URL cũ).
+- **Nhận diện thương hiệu & UI/UX:** Thiết kế logo SVG độc bản `app-brand-logo` + `favicon.svg`; đồng bộ nút thao tác (`Sửa`/`Ẩn`/`Xóa`), toast góc trên bên phải (`AppToastService`), bộ lọc realtime và hiệu ứng drawer ở Lịch thi.
+- **CTĐT 8 kỳ & khóa học kỳ đóng:** Chuẩn hóa CTĐT 4 năm thành 8 học kỳ (Kỳ 8 gồm `Thực tập tốt nghiệp` và `Đồ án tốt nghiệp`), xử lý riêng luồng đăng ký cho sinh viên khóa cuối vượt 8 kỳ (hoàn thành vs trả nợ môn), và khóa toàn bộ thao tác ghi khi học kỳ `CLOSED`.

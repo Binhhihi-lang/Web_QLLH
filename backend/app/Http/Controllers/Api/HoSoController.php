@@ -36,7 +36,7 @@ class HoSoController extends Controller
         $duLieu = $request->validated();
 
         DB::transaction(function () use ($nguoiDung, $duLieu) {
-            $thuocTaiKhoan = Arr::only($duLieu, ['name', 'email']);
+            $thuocTaiKhoan = Arr::only($duLieu, ['name', 'email', 'avatar_url']);
 
             if ($thuocTaiKhoan !== []) {
                 $nguoiDung->update($thuocTaiKhoan);

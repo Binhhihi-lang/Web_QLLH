@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
 import { AppFooter } from '@core/layout/footer';
 import { Header } from '@core/layout/header';
 import { MucMenu, Sidebar } from '@core/layout/sidebar';
 import { AppAlert } from '@shared/ui/app-alert';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
 /**
  * Khung ứng dụng cho mọi màn NGHIỆP VỤ.
@@ -20,7 +22,7 @@ import { AppAlert } from '@shared/ui/app-alert';
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [RouterOutlet, Sidebar, Header, AppFooter, AppAlert],
+  imports: [RouterOutlet, Sidebar, Header, AppFooter, AppAlert, ConfirmDialog],
   template: `
     <div class="khung">
       <!-- Lớp phủ chỉ tồn tại ở mobile khi drawer mở. -->
@@ -61,6 +63,18 @@ import { AppAlert } from '@shared/ui/app-alert';
         <app-footer />
       </div>
     </div>
+
+    @if (xacNhanDangXuat()) {
+      <app-confirm-dialog
+        tieuDe="Xác nhận đăng xuất"
+        moTa="Bạn có chắc chắn muốn kết thúc phiên làm việc và đăng xuất khỏi hệ thống không?"
+        nhanDongY="Đăng xuất"
+        [nguyHiem]="true"
+        [dangXuLy]="dangDangXuat()"
+        (huy)="huyDangXuat()"
+        (dongY)="thucHienDangXuat()"
+      />
+    }
   `,
   styles: `
     .khung {
@@ -164,6 +178,8 @@ export class MainLayout {
   readonly thongBao = inject(ThongBaoService);
 
   readonly moDrawer = signal(false);
+  readonly xacNhanDangXuat = signal(false);
+  readonly dangDangXuat = signal(false);
   readonly loi = signal<string | null>(null);
   readonly nguoiDung = this.auth.nguoiDung;
   readonly vaiTro = computed(() => this.nguoiDung()?.vai_tro ?? '');
@@ -199,15 +215,43 @@ export class MainLayout {
         break;
       case 'dang-xuat':
         this.loi.set(null);
-        this.auth.dangXuat().subscribe({
-          next: () => void this.router.navigate(['/dang-nhap']),
-          error: (loi: unknown) => this.loi.set(this.thongBaoLoi(loi)),
-        });
+        this.xacNhanDangXuat.set(true);
         break;
       case 'ho-so':
         void this.router.navigate(['/tai-khoan']);
         break;
     }
+  }
+
+  huyDangXuat(): void {
+    if (this.dangDangXuat()) return;
+    this.xacNhanDangXuat.set(false);
+  }
+
+  thucHienDangXuat(): void {
+    if (this.dangDangXuat()) return;
+    const vaiTroHienTai = this.vaiTro();
+    this.loi.set(null);
+    this.dangDangXuat.set(true);
+    this.auth
+      .dangXuat()
+      .pipe(finalize(() => this.dangDangXuat.set(false)))
+      .subscribe({
+        next: () => {
+          this.xacNhanDangXuat.set(false);
+          const cong =
+            vaiTroHienTai === 'ADMIN'
+              ? '/dang-nhap/admin'
+              : vaiTroHienTai === 'GIANG_VIEN'
+                ? '/dang-nhap/giang-vien'
+                : '/dang-nhap/sinh-vien';
+          void this.router.navigate([cong]);
+        },
+        error: (loi: unknown) => {
+          this.xacNhanDangXuat.set(false);
+          this.loi.set(this.thongBaoLoi(loi));
+        },
+      });
   }
 
   private thongBaoLoi(loi: unknown): string {

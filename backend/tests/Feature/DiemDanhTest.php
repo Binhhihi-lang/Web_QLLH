@@ -29,7 +29,11 @@ class DiemDanhTest extends TestCase
     public function test_giang_vien_xem_danh_sach_diem_danh_cua_lop_minh(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $hocKy = HocKy::factory()->create(['trang_thai' => HocKy::ONGOING]);
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
         $lop = LopHocPhan::factory()->create([
             'giang_vien_id' => $giangVien->id,
             'hoc_ky_id' => $hocKy->id,
@@ -98,7 +102,15 @@ class DiemDanhTest extends TestCase
     public function test_giang_vien_diem_danh_hang_loat_thanh_cong_va_buoi_hoc_chuyen_sang_done(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $lop = LopHocPhan::factory()->create(['giang_vien_id' => $giangVien->id]);
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
+        $lop = LopHocPhan::factory()->create([
+            'giang_vien_id' => $giangVien->id,
+            'hoc_ky_id' => $hocKy->id,
+        ]);
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop->id,
             'ngay_hoc' => now()->toDateString(),
@@ -166,7 +178,15 @@ class DiemDanhTest extends TestCase
     public function test_diem_danh_lan_2_cap_nhat_khong_tao_trung_ban_ghi(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $lop = LopHocPhan::factory()->create(['giang_vien_id' => $giangVien->id]);
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
+        $lop = LopHocPhan::factory()->create([
+            'giang_vien_id' => $giangVien->id,
+            'hoc_ky_id' => $hocKy->id,
+        ]);
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop->id,
             'ngay_hoc' => now()->toDateString(),
@@ -260,7 +280,11 @@ class DiemDanhTest extends TestCase
     public function test_chan_giang_vien_sua_diem_danh_qua_7_ngay(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $hocKy = HocKy::factory()->create(['trang_thai' => HocKy::ONGOING]);
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
         $lop = LopHocPhan::factory()->create([
             'giang_vien_id' => $giangVien->id,
             'hoc_ky_id' => $hocKy->id,
@@ -302,8 +326,16 @@ class DiemDanhTest extends TestCase
     public function test_chan_dang_ky_khong_thuoc_lop_hoc_phan(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $lop1 = LopHocPhan::factory()->create(['giang_vien_id' => $giangVien->id]);
-        $lop2 = LopHocPhan::factory()->create();
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
+        $lop1 = LopHocPhan::factory()->create([
+            'giang_vien_id' => $giangVien->id,
+            'hoc_ky_id' => $hocKy->id,
+        ]);
+        $lop2 = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
 
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop1->id,
@@ -331,7 +363,11 @@ class DiemDanhTest extends TestCase
     public function test_sinh_vien_xem_diem_danh_cua_toi_va_thong_ke_chuyen_can(): void
     {
         $giangVien = GiangVien::factory()->create();
-        $hocKy = HocKy::factory()->create(['trang_thai' => HocKy::ONGOING]);
+        $hocKy = HocKy::factory()->create([
+            'trang_thai' => HocKy::ONGOING,
+            'ngay_bat_dau' => now()->subMonth()->toDateString(),
+            'ngay_ket_thuc' => now()->addMonth()->toDateString(),
+        ]);
         $lop = LopHocPhan::factory()->create([
             'giang_vien_id' => $giangVien->id,
             'hoc_ky_id' => $hocKy->id,

@@ -34,18 +34,21 @@ class CapNhatHoSoRequest extends FormRequest
                     'max:255',
                     Rule::unique('users', 'email')->ignore($nguoiDung->id),
                 ],
+                'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             ];
         }
 
         if ($nguoiDung->laGiangVien()) {
             return [
                 'so_dien_thoai' => ['sometimes', 'nullable', 'string', 'max:20'],
+                'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             ];
         }
 
         return [
             'so_dien_thoai' => ['sometimes', 'nullable', 'string', 'max:20'],
             'dia_chi' => ['sometimes', 'nullable', 'string'],
+            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
         ];
     }
 }

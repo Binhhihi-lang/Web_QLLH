@@ -11,11 +11,12 @@ import { NgayVnPipe } from '@shared/pipes/ngay-vn.pipe';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
+import { AvatarInput } from '@shared/ui/avatar-input';
 
 @Component({
   selector: 'app-tai-khoan',
   standalone: true,
-  imports: [AppAlert, AppButton, NgayVnPipe, RouterLink],
+  imports: [AppAlert, AppButton, AvatarInput, NgayVnPipe, RouterLink],
   template: `
     <main class="trang">
       <header class="dau-trang">
@@ -69,6 +70,16 @@ import { AppToastService } from '@shared/ui/app-toast.service';
                 <p>Các thông tin có thể chỉnh sửa phụ thuộc vào vai trò của bạn.</p>
               </div>
               <span class="huy-hieu-vai-tro">{{ tenVaiTro() }}</span>
+            </div>
+
+            <div class="khung-avatar-ho-so">
+              <app-avatar-input
+                id="avatar-tai-khoan"
+                nhan="Ảnh đại diện cá nhân"
+                [giaTri]="avatarUrl()"
+                [tenGoiY]="tenHienThi()"
+                (giaTriChange)="avatarUrl.set($event)"
+              />
             </div>
 
             @if (user.vai_tro === 'ADMIN') {
@@ -452,7 +463,11 @@ import { AppToastService } from '@shared/ui/app-toast.service';
       align-items: flex-start;
       justify-content: space-between;
       gap: 14px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
+    }
+
+    .khung-avatar-ho-so {
+      margin-bottom: 20px;
     }
 
     .tieu-de-the h2 {
@@ -741,6 +756,8 @@ export class TaiKhoanPage implements OnInit {
   readonly email = signal('');
   readonly soDienThoai = signal('');
   readonly diaChi = signal('');
+  readonly avatarUrl = signal<string | null>(null);
+  private avatarBanDau: string | null = null;
   readonly dangTai = signal(true);
   readonly dangLuu = signal(false);
   readonly loi = signal<string | null>(null);
@@ -839,6 +856,8 @@ export class TaiKhoanPage implements OnInit {
   private chuanBiHoSo(user: NguoiDung): void {
     this.ten.set(user.name);
     this.email.set(user.email);
+    this.avatarUrl.set(user.avatar_url ?? null);
+    this.avatarBanDau = user.avatar_url ?? null;
 
     if (user.vai_tro === 'ADMIN') {
       this.dangTai.set(false);
@@ -887,12 +906,22 @@ export class TaiKhoanPage implements OnInit {
   }
 
   private duLieuCapNhat(user: NguoiDung): CapNhatHoSoInput {
-    if (user.vai_tro === 'ADMIN') return { name: this.ten(), email: this.email() };
-    if (user.vai_tro === 'GIANG_VIEN') return { so_dien_thoai: this.soDienThoai() || null };
-    return { so_dien_thoai: this.soDienThoai() || null, dia_chi: this.diaChi() || null };
+    const phanAvatar =
+      this.avatarUrl() !== this.avatarBanDau ? { avatar_url: this.avatarUrl() } : {};
+    if (user.vai_tro === 'ADMIN') return { name: this.ten(), email: this.email(), ...phanAvatar };
+    if (user.vai_tro === 'GIANG_VIEN')
+      return { so_dien_thoai: this.soDienThoai() || null, ...phanAvatar };
+    return {
+      so_dien_thoai: this.soDienThoai() || null,
+      dia_chi: this.diaChi() || null,
+      ...phanAvatar,
+    };
   }
 
   private capNhatHoSoHienThi(duLieu: CapNhatHoSoInput): void {
+    if (duLieu.avatar_url !== undefined) {
+      this.avatarBanDau = duLieu.avatar_url ?? null;
+    }
     if (duLieu.so_dien_thoai !== undefined) {
       this.giangVien.update((gv) =>
         gv ? { ...gv, so_dien_thoai: duLieu.so_dien_thoai ?? null } : gv,

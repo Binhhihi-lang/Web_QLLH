@@ -309,6 +309,25 @@ export class HocVuRegistry {
       return ok(row, 'Đã chốt điểm.');
     }
 
+    const unlock = path.match(/^\/sections\/(\d+)\/unlock$/);
+    if (unlock && method === 'POST') {
+      if (vaiTro && vaiTro !== 'ADMIN') {
+        return loi('FORBIDDEN', 'Chỉ Quản trị viên mới được mở khóa điểm.');
+      }
+      const row = this.tim(Number(unlock[1]));
+      if (!row) return loi('NOT_FOUND', 'Không tìm thấy lớp học phần.');
+      if (row.hoc_ky.trang_thai === 'CLOSED') {
+        return loi('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể mở khóa điểm.');
+      }
+      const lyDo = this.bodyRecord(body)['ly_do'];
+      if (typeof lyDo !== 'string' || !lyDo.trim() || lyDo.trim().length > 500) {
+        return loiValidation({ ly_do: ['Lý do mở khóa điểm là bắt buộc (tối đa 500 ký tự).'] });
+      }
+      row.da_chot_diem = false;
+      row.chot_diem_luc = null;
+      return ok(row, 'Mở khóa điểm thành công.');
+    }
+
     if (path === '/dashboard/admin' && method === 'GET') return ok(DASHBOARD_ADMIN_MOCK);
 
     if (path === '/options/sections' && method === 'GET') {
