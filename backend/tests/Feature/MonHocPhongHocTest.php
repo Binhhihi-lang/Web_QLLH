@@ -88,6 +88,22 @@ class MonHocPhongHocTest extends TestCase
             'so_tin_chi' => 11,
         ])->assertUnprocessable()
             ->assertJsonPath('ma_loi', 'VALIDATION_ERROR');
+
+        MonHoc::factory()->create(['ma_mon' => 'PHY1001', 'ten_mon' => 'Vật lý 1']);
+
+        $this->postJson('/api/subjects', [
+            'ma_mon' => 'PHY1002',
+            'ten_mon' => 'Vật lý 1',
+            'so_tin_chi' => 3,
+        ])->assertUnprocessable()
+            ->assertJsonPath('ma_loi', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors(['ten_mon']);
+
+        $this->postJson('/api/subjects', [
+            'ma_mon' => 'PHY1002',
+            'ten_mon' => 'Vật lý 2',
+            'so_tin_chi' => 3,
+        ])->assertCreated();
     }
 
     public function test_danh_sach_mon_hoc_tim_kiem_loc_trang_thai_va_phan_trang(): void

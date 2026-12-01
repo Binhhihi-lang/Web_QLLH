@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { Observable, map } from 'rxjs';
 import { ChuongTrinhDaoTao, ChuongTrinhMon, ChuongTrinhService } from '@core/services/chuong-trinh.service';
 import {
   CauHinhMonInput,
@@ -13,6 +14,7 @@ import {
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
+import { ChonTimKiem, LuaChonTimKiem } from '@shared/ui/chon-tim-kiem';
 import { PageHeader } from '@shared/ui/page-header';
 
 export interface HocKyOption extends TuyChon {
@@ -32,7 +34,7 @@ interface CauHinhMonForm {
 @Component({
   selector: 'app-mo-lop-theo-chuong-trinh',
   standalone: true,
-  imports: [AppAlert, AppButton, FormsModule, PageHeader, RouterLink],
+  imports: [AppAlert, AppButton, ChonTimKiem, FormsModule, PageHeader, RouterLink],
   template: `
     <app-page-header
       title="Mở lớp theo chương trình"
@@ -67,7 +69,7 @@ interface CauHinhMonForm {
               @for (dong of kq.chi_tiet; track dong.ma_mon) {
                 <tr>
                   <td class="mono font-bold">{{ dong.ma_mon }}</td>
-                  <td>{{ dong.ten_mon }}</td>
+                  <td class="cot-ten">{{ dong.ten_mon }}</td>
                   <td>
                     <span class="nhan-loai" [class.nhan-loai--bat-buoc]="dong.bat_buoc">
                       {{ dong.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}
@@ -78,7 +80,7 @@ interface CauHinhMonForm {
                       {{ dong.ket_qua === 'THANH_CONG' ? 'Đã mở' : 'Bỏ qua' }}
                     </span>
                   </td>
-                  <td class="mono phu">{{ dong.ma_lop_hp ?? dong.ly_do ?? '—' }}</td>
+                  <td class="mono phu cot-ten">{{ dong.ma_lop_hp ?? dong.ly_do ?? '—' }}</td>
                 </tr>
               }
             </tbody>
@@ -114,9 +116,13 @@ interface CauHinhMonForm {
         </label>
       </div>
 
-      <!-- Trạng thái tự động hóa kỳ thứ & kiểm tra trường hợp biên -->
       @if (thongTinKyThu(); as tt) {
-        <div class="hop-trang-thai" [class.hop-trang-thai--ok]="tt.loai === 'OK'" [class.hop-trang-thai--canh-bao]="tt.loai === 'GRADUATED' || tt.loai === 'SUMMER_SEMESTER'" [class.hop-trang-thai--loi]="tt.loai === 'NOT_YET_ADMITTED'">
+        <div
+          class="hop-trang-thai"
+          [class.hop-trang-thai--ok]="tt.loai === 'OK'"
+          [class.hop-trang-thai--canh-bao]="tt.loai === 'GRADUATED' || tt.loai === 'SUMMER_SEMESTER'"
+          [class.hop-trang-thai--loi]="tt.loai === 'NOT_YET_ADMITTED'"
+        >
           <span class="material-icons" aria-hidden="true">
             {{ tt.loai === 'OK' ? 'auto_awesome' : tt.loai === 'GRADUATED' ? 'school' : tt.loai === 'SUMMER_SEMESTER' ? 'wb_sunny' : 'error_outline' }}
           </span>
@@ -146,83 +152,19 @@ interface CauHinhMonForm {
         </div>
       }
 
-      <!-- Danh sách môn học của kỳ thứ tương ứng & Thiết lập chi tiết từng môn -->
-      @if (monXemTruoc().length > 0) {
-        <div class="khung-xem-truoc">
-          <div class="tieu-de-xem-truoc">
-            <div>
-              <h4>2. Danh sách môn học dự kiến mở (Kỳ thứ {{ mau.ky_thu }})</h4>
-              <p class="mo-ta-bang">Nhấp vào môn học hoặc nút "Thiết lập" để phân công Giảng viên, Sĩ số, Phòng học và Lịch học cho từng môn.</p>
-            </div>
-            <span class="phu">{{ monXemTruoc().length }} môn · {{ tongTinChiXemTruoc() }} tín chỉ</span>
-          </div>
+      <div class="tuy-chon-ky">
+        <label class="nhan-checkbox">
+          <input
+            type="checkbox"
+            [checked]="choPhepChinhKyThu()"
+            (change)="batTatChinhKyThu()"
+          />
+          <span>Tùy chỉnh kỳ thứ thủ công (khi muốn mở lớp cho kỳ khác ngoài tiến độ tự động)</span>
+        </label>
 
-          <div class="bang-cuon">
-            <table>
-              <thead>
-                <tr>
-                  <th>Mã lớp học phần</th>
-                  <th>Mã môn</th>
-                  <th>Tên môn</th>
-                  <th>Số TC</th>
-                  <th>Loại</th>
-                  <th>Giảng viên</th>
-                  <th>Lịch & Phòng</th>
-                  <th class="can-phai">Sĩ số</th>
-                  <th>Trạng thái</th>
-                  <th class="can-phai">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (m of monXemTruoc(); track m.id) {
-                  <tr class="dong-mon" (click)="moThietLapMon(m)">
-                    <td class="mono">{{ layMaLopMon(m.mon_hoc.id) }}</td>
-                    <td class="mono font-bold">{{ m.mon_hoc.ma_mon }}</td>
-                    <td><strong>{{ m.mon_hoc.ten_mon }}</strong></td>
-                    <td>{{ m.mon_hoc.so_tin_chi }}</td>
-                    <td>
-                      <span class="nhan-loai" [class.nhan-loai--bat-buoc]="m.bat_buoc">
-                        {{ m.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="ten-gv">{{ moTaGiangVien(m.mon_hoc.id) }}</span>
-                    </td>
-                    <td>
-                      <span class="mo-ta-lich">{{ moTaLich(m.mon_hoc.id) }}</span>
-                    </td>
-                    <td class="can-phai font-bold">
-                      {{ laySiSoMon(m.mon_hoc.id) }}
-                    </td>
-                    <td>
-                      @if (daThietLap(m.mon_hoc.id)) {
-                        <span class="pill pill--ok">Đã thiết lập</span>
-                      } @else {
-                        <span class="pill pill--off">Cần nhập mã và sĩ số</span>
-                      }
-                    </td>
-                    <td class="can-phai">
-                      <button
-                        type="button"
-                        class="nut-thiet-lap"
-                        (click)="$event.stopPropagation(); moThietLapMon(m)"
-                      >
-                        <span class="material-icons" aria-hidden="true">settings</span>
-                        Thiết lập
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      }
-
-      <div class="luoi">
         @if (choPhepChinhKyThu()) {
-          <label>
-            <span>Kỳ thứ CTĐT (chỉnh sửa thủ công)</span>
+          <label class="chon-ky-thu">
+            <span>Chọn kỳ thứ trong CTĐT</span>
             <select name="ky-thu" [(ngModel)]="mau.ky_thu" (ngModelChange)="doiKyThuThuCong($event)">
               @for (k of dsKyThu(); track k) {
                 <option [ngValue]="k">Kỳ {{ k }}</option>
@@ -232,20 +174,122 @@ interface CauHinhMonForm {
         }
       </div>
 
-      <div class="tuy-chon-phu">
-        <label class="nhan-checkbox">
-          <input type="checkbox" [checked]="choPhepChinhKyThu()" (change)="choPhepChinhKyThu.set(!choPhepChinhKyThu())" />
-          <span>Tùy chỉnh kỳ thứ thủ công (nếu muốn mở môn ngoài tiến độ tự động)</span>
-        </label>
-      </div>
+      @if (monXemTruoc().length > 0) {
+        <div class="khung-xem-truoc">
+          <div class="tieu-de-xem-truoc">
+            <div>
+              <h4>2. Danh sách môn học dự kiến mở (Kỳ thứ {{ mau.ky_thu }})</h4>
+              <p class="mo-ta-bang">
+                Tích chọn các môn cần mở. Bấm vào dòng môn hoặc nút "Thiết lập" để phân công giảng viên, sửa mã lớp, sĩ số và lịch học.
+              </p>
+            </div>
+            <div class="thong-ke-va-si-so">
+              <span class="phu">{{ monDaChon().length }}/{{ monXemTruoc().length }} môn chọn · {{ tongTinChiXemTruoc() }} tín chỉ</span>
+              <label class="o-si-so-nhanh">
+                <span>Sĩ số mặc định</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="500"
+                  name="si-so-mac-dinh"
+                  [ngModel]="siSoMacDinh()"
+                  (ngModelChange)="doiSiSoMacDinh($event)"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div class="bang-cuon">
+            <table class="bang-mon">
+              <thead>
+                <tr>
+                  <th class="cot-check">
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn tất cả môn"
+                      [checked]="daChonTatCa()"
+                      (change)="toggleTatCaMon($event)"
+                    />
+                  </th>
+                  <th>Mã lớp dự kiến</th>
+                  <th>Học phần</th>
+                  <th>Giảng viên &amp; Lịch học</th>
+                  <th class="can-phai">Sĩ số</th>
+                  <th class="can-phai">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of monXemTruoc(); track m.id) {
+                  <tr
+                    class="dong-mon"
+                    [class.dong-bo-chon]="!daChonMon(m.mon_hoc.id)"
+                    (click)="moThietLapMon(m)"
+                  >
+                    <td class="cot-check" (click)="$event.stopPropagation()">
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'Chọn môn ' + m.mon_hoc.ten_mon"
+                        [checked]="daChonMon(m.mon_hoc.id)"
+                        (change)="toggleChonMon(m.mon_hoc.id)"
+                      />
+                    </td>
+                    <td class="mono">
+                      <span class="ma-lop-chip">{{ layMaLopMon(m.mon_hoc.id) }}</span>
+                    </td>
+                    <td class="cot-hoc-phan">
+                      <strong class="ten-mon">{{ m.mon_hoc.ten_mon }}</strong>
+                      <div class="phu-mon">
+                        <span class="mono">{{ m.mon_hoc.ma_mon }}</span>
+                        <span>·</span>
+                        <span>{{ m.mon_hoc.so_tin_chi }} TC</span>
+                        <span class="nhan-loai" [class.nhan-loai--bat-buoc]="m.bat_buoc">
+                          {{ m.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}
+                        </span>
+                      </div>
+                    </td>
+                    <td class="cot-gv-lich">
+                      <div class="ten-gv">{{ moTaGiangVien(m.mon_hoc.id) }}</div>
+                      <div class="mo-ta-lich">{{ moTaLich(m.mon_hoc.id) }}</div>
+                    </td>
+                    <td class="can-phai">
+                      <span class="si-so-badge" [class.si-so-badge--loi]="laySiSoMon(m.mon_hoc.id) < 1">
+                        {{ laySiSoMon(m.mon_hoc.id) }} SV
+                      </span>
+                    </td>
+                    <td class="can-phai">
+                      <button
+                        type="button"
+                        class="nut-thiet-lap"
+                        (click)="$event.stopPropagation(); moThietLapMon(m)"
+                      >
+                        <span class="material-icons" aria-hidden="true">tune</span>
+                        Thiết lập
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      } @else if (mau.chuong_trinh_id > 0 && chuongTrinhChiTiet()) {
+        <app-alert muc="info">
+          Chương trình đào tạo hiện tại chưa có môn học nào được gán cho Kỳ thứ {{ mau.ky_thu }}.
+        </app-alert>
+      }
 
       <p class="hint">
-        Mã lớp được gợi ý theo lớp hành chính và mã môn; quản trị có thể sửa từng mã trước khi mở lớp.
-        Nhập sĩ số riêng cho từng lớp trong phần thiết lập môn.
-        Môn nào đã có lớp trong học kỳ này sẽ được tự động bỏ qua (idempotent), không nhân đôi lớp.
+        Mỗi môn học trong chương trình đào tạo là duy nhất trong toàn khóa. Mã lớp học phần được gợi ý theo quy chuẩn
+        <code>[Lớp hành chính]-[Mã môn]</code> và sĩ số mặc định {{ siSoMacDinh() }} sinh viên; bạn có thể tùy chỉnh riêng
+        từng lớp trước khi xác nhận. Môn đã có lớp trong học kỳ này sẽ được tự động bỏ qua để không tạo trùng.
       </p>
 
-      <div class="nut">
+      <div class="chan-form">
+        @if (lyDoChuaMoDuoc(); as lyDo) {
+          <span class="ly-do-khoa">{{ lyDo }}</span>
+        } @else {
+          <span class="san-sang">Sẵn sàng mở {{ monDaChon().length }} lớp học phần ở Kỳ {{ mau.ky_thu }}</span>
+        }
         <app-button
           variant="primary"
           type="submit"
@@ -257,14 +301,15 @@ interface CauHinhMonForm {
       </div>
     </form>
 
-    <!-- Modal / Drawer thiết lập chi tiết môn học giống mở lớp lẻ -->
     @if (monDangSua(); as mon) {
       <div class="lop-phu-modal" (click)="dongThietLapMon()">
         <div class="hop-modal" (click)="$event.stopPropagation()">
           <header class="dau-modal">
             <div>
               <h3>Thiết lập lớp học phần: {{ mon.mon_hoc.ten_mon }}</h3>
-              <p class="phu-modal">Mã môn: <code>{{ mon.mon_hoc.ma_mon }}</code> · {{ mon.mon_hoc.so_tin_chi }} tín chỉ · {{ mon.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}</p>
+              <p class="phu-modal">
+                Mã môn: <code>{{ mon.mon_hoc.ma_mon }}</code> · {{ mon.mon_hoc.so_tin_chi }} tín chỉ · {{ mon.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}
+              </p>
             </div>
             <button type="button" class="nut-dong-modal" (click)="dongThietLapMon()" aria-label="Đóng">
               <span class="material-icons" aria-hidden="true">close</span>
@@ -275,34 +320,34 @@ interface CauHinhMonForm {
             <div class="hang-input">
               <label>
                 <span>Mã lớp học phần *</span>
-                <input type="text" maxlength="30" [(ngModel)]="formMon.ma_lop_hp" />
+                <input type="text" maxlength="30" [(ngModel)]="formMon.ma_lop_hp" name="modal-ma-lop" />
               </label>
               <label>
                 <span>Sĩ số tối đa lớp này *</span>
-                <input type="number" min="1" max="500" [(ngModel)]="formMon.si_so_toi_da" />
+                <input type="number" min="1" max="500" [(ngModel)]="formMon.si_so_toi_da" name="modal-si-so" />
               </label>
-              <label>
-                <span>Giảng viên phụ trách môn</span>
-                <select [(ngModel)]="formMon.giang_vien_id">
-                  <option [ngValue]="0">Chưa phân công giảng viên</option>
-                  @for (gv of dsGiangVien(); track gv.id) {
-                    <option [ngValue]="gv.id">{{ gv.label }}</option>
-                  }
-                </select>
-              </label>
-
+              <div class="o-giang-vien">
+                <span class="nhan-truong">Giảng viên phụ trách môn</span>
+                <app-chon-tim-kiem
+                  id="modal-giang-vien"
+                  placeholder="Gõ mã hoặc tên giảng viên…"
+                  [nguon]="nguonGiangVien"
+                  [giaTri]="formMon.giang_vien_id > 0 ? formMon.giang_vien_id : null"
+                  [nhanDaChon]="nhanGiangVienModal()"
+                  (giaTriChange)="chonGiangVienModal($event)"
+                />
+              </div>
             </div>
 
-            <!-- Thiết lập thời khóa biểu và phòng học -->
             <fieldset class="khung-lich-modal">
-              <legend>Lịch học & Phòng học</legend>
+              <legend>Lịch học &amp; Phòng học</legend>
               <p class="goi-y-modal">Cấu hình thứ, tiết và phòng học cho lớp (có thể để trống nếu xếp lịch sau):</p>
 
               @for (d of formMon.lich; track $index; let i = $index) {
                 <div class="dong-lich-modal">
                   <label>
                     <span>Thứ</span>
-                    <select [(ngModel)]="d.thu">
+                    <select [(ngModel)]="d.thu" [name]="'modal-thu-' + i">
                       <option [ngValue]="2">Thứ 2</option>
                       <option [ngValue]="3">Thứ 3</option>
                       <option [ngValue]="4">Thứ 4</option>
@@ -315,7 +360,7 @@ interface CauHinhMonForm {
 
                   <label>
                     <span>Từ tiết</span>
-                    <select [(ngModel)]="d.tiet_bat_dau">
+                    <select [(ngModel)]="d.tiet_bat_dau" [name]="'modal-tu-' + i">
                       @for (t of dsTietHoc; track t) {
                         <option [ngValue]="t">Tiết {{ t }}</option>
                       }
@@ -324,7 +369,7 @@ interface CauHinhMonForm {
 
                   <label>
                     <span>Đến tiết</span>
-                    <select [(ngModel)]="d.tiet_ket_thuc">
+                    <select [(ngModel)]="d.tiet_ket_thuc" [name]="'modal-den-' + i">
                       @for (t of dsTietHoc; track t) {
                         <option [ngValue]="t">Tiết {{ t }}</option>
                       }
@@ -333,7 +378,7 @@ interface CauHinhMonForm {
 
                   <label class="o-phong">
                     <span>Phòng học</span>
-                    <select [(ngModel)]="d.phong_hoc_id">
+                    <select [(ngModel)]="d.phong_hoc_id" [name]="'modal-phong-' + i">
                       <option [ngValue]="0">Chọn phòng học</option>
                       @for (p of dsPhongHoc(); track p.id) {
                         <option [ngValue]="p.id">{{ p.label }}</option>
@@ -370,13 +415,16 @@ interface CauHinhMonForm {
       background: var(--color-surface);
       padding: 24px;
       display: grid;
-      gap: 20px;
+      gap: 18px;
+      box-shadow: var(--shadow-sm);
     }
     .khung h3 { margin: 0; font-size: var(--text-h3); font-weight: 700; color: var(--color-ink); }
-    .luoi-dau { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    label { display: grid; gap: 6px; font-size: var(--text-small); font-weight: 600; color: var(--color-ink); }
+    .luoi-dau { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    label, .o-giang-vien { display: grid; gap: 6px; font-size: var(--text-small); font-weight: 600; color: var(--color-ink); min-width: 0; }
+    .nhan-truong { font-size: var(--text-small); font-weight: 600; color: var(--color-ink); }
     select, input[type="number"], input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
       font-family: inherit;
       font-size: var(--text-small);
       padding: 9px 12px;
@@ -393,26 +441,15 @@ interface CauHinhMonForm {
     .hop-trang-thai {
       display: flex;
       gap: 12px;
+      align-items: flex-start;
       padding: 14px 16px;
       border-radius: var(--radius);
       border: 1px solid var(--color-border);
       background: var(--color-surface-alt);
     }
-    .hop-trang-thai--ok {
-      border-color: var(--color-success);
-      background: var(--color-success-soft);
-      color: var(--color-on-success-soft);
-    }
-    .hop-trang-thai--canh-bao {
-      border-color: var(--color-warning);
-      background: var(--color-warning-soft);
-      color: var(--color-on-warning-soft);
-    }
-    .hop-trang-thai--loi {
-      border-color: var(--color-danger);
-      background: var(--color-danger-soft);
-      color: var(--color-on-danger-soft);
-    }
+    .hop-trang-thai--ok { border-color: var(--color-success); background: var(--color-success-soft); color: var(--color-on-success-soft); }
+    .hop-trang-thai--canh-bao { border-color: var(--color-warning); background: var(--color-warning-soft); color: var(--color-on-warning-soft); }
+    .hop-trang-thai--loi { border-color: var(--color-danger); background: var(--color-danger-soft); color: var(--color-on-danger-soft); }
     .noi-dung-tt strong { display: block; margin-bottom: 4px; }
     .noi-dung-tt p { margin: 0 0 8px; font-size: var(--text-small); }
     .goi-y {
@@ -424,26 +461,79 @@ interface CauHinhMonForm {
       gap: 4px;
     }
     .canh-bao { color: var(--color-warning); font-weight: 600; }
+    .tuy-chon-ky {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: 1px dashed var(--color-border);
+      background: var(--color-surface-alt);
+    }
+    .nhan-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; }
+    .nhan-checkbox input { width: 16px; height: 16px; accent-color: var(--color-primary); }
+    .chon-ky-thu { min-width: 210px; }
     .khung-xem-truoc {
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
       background: var(--color-surface);
       padding: 16px;
+      min-width: 0;
     }
     .tieu-de-xem-truoc {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 12px;
+      align-items: flex-end;
+      margin-bottom: 14px;
       gap: 12px;
       flex-wrap: wrap;
     }
     .tieu-de-xem-truoc h4 { margin: 0 0 4px; font-size: var(--text-base); font-weight: 700; color: var(--color-ink); }
     .mo-ta-bang { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .thong-ke-va-si-so { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .o-si-so-nhanh { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .o-si-so-nhanh input { width: 82px; padding: 6px 8px; text-align: center; }
+
+    .bang-cuon { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
+    table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+    .bang-mon { min-width: 680px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); vertical-align: middle; }
+    th { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-muted); background: var(--color-surface-alt); white-space: nowrap; }
+    .cot-check { width: 40px; text-align: center; }
+    .cot-check input { width: 16px; height: 16px; accent-color: var(--color-primary); cursor: pointer; }
+    .cot-ten, .cot-hoc-phan, .cot-gv-lich { white-space: normal; }
+    .cot-hoc-phan { min-width: 210px; }
+    .cot-gv-lich { min-width: 190px; }
+    .ten-mon { display: block; color: var(--color-ink); margin-bottom: 3px; }
+    .phu-mon { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .ma-lop-chip {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-alt);
+      border: 1px solid var(--color-border);
+      font-weight: 600;
+      font-size: var(--text-caption);
+      white-space: nowrap;
+    }
     .dong-mon { cursor: pointer; transition: background 0.15s ease; }
     .dong-mon:hover { background: var(--color-surface-alt); }
-    .ten-gv { font-weight: 500; color: var(--color-ink); }
-    .mo-ta-lich { font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .dong-bo-chon { opacity: 0.52; background: var(--color-surface-alt); }
+    .ten-gv { font-weight: 600; color: var(--color-ink); font-size: var(--text-small); }
+    .mo-ta-lich { font-size: var(--text-caption); color: var(--color-ink-muted); margin-top: 2px; }
+    .si-so-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--color-primary-soft);
+      color: var(--color-primary);
+      font-weight: 700;
+      font-size: var(--text-caption);
+      white-space: nowrap;
+    }
+    .si-so-badge--loi { background: var(--color-danger-soft); color: var(--color-on-danger-soft); }
     .nut-thiet-lap {
       display: inline-flex;
       align-items: center;
@@ -451,39 +541,41 @@ interface CauHinhMonForm {
       background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: var(--radius-sm);
-      padding: 4px 8px;
+      padding: 6px 10px;
       font-size: var(--text-caption);
       font-weight: 600;
       color: var(--color-primary);
       cursor: pointer;
+      white-space: nowrap;
     }
-    .nut-thiet-lap:hover {
-      background: var(--color-primary-soft);
-    }
-    .tuy-chon-phu { font-size: var(--text-small); }
-    .nhan-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .nut-thiet-lap .material-icons { font-size: 16px; }
+    .nut-thiet-lap:hover { background: var(--color-primary-soft); border-color: var(--color-primary); }
     .nhan-loai {
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: var(--text-caption);
+      font-size: 11px;
       font-weight: 600;
-      background: var(--color-surface);
+      background: var(--color-surface-alt);
       color: var(--color-ink-muted);
     }
-    .nhan-loai--bat-buoc {
-      background: var(--color-primary-soft);
-      color: var(--color-primary);
+    .nhan-loai--bat-buoc { background: var(--color-primary-soft); color: var(--color-primary); }
+    .hint { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); line-height: 1.55; }
+    .hint code { font-family: var(--font-mono, monospace); background: var(--color-surface-alt); padding: 1px 5px; border-radius: 4px; }
+    .chan-form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid var(--color-border-soft);
     }
-    .hint { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); }
-    .nut { display: flex; justify-content: flex-end; }
-    .bang-cuon { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius); margin-bottom: 14px; background: var(--color-surface); }
-    table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border-soft); white-space: nowrap; }
-    th { font-size: var(--text-caption); text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-muted); }
+    .san-sang { font-size: var(--text-small); font-weight: 600; color: var(--color-on-success-soft, #166534); }
+    .ly-do-khoa { font-size: var(--text-small); font-weight: 500; color: var(--color-warning, #b45309); }
     .can-phai { text-align: right; }
     .mono { font-family: var(--font-mono, ui-monospace, monospace); }
-    .phu { color: var(--color-ink-muted); }
+    .phu { color: var(--color-ink-muted); font-size: var(--text-small); }
     .font-bold { font-weight: 700; }
     .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--text-caption); font-weight: 600; }
     .pill--ok { background: var(--color-success-soft); color: var(--color-on-success-soft); }
@@ -493,18 +585,18 @@ interface CauHinhMonForm {
     .lop-phu-modal {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.5);
+      background: rgba(15, 23, 42, 0.5);
       z-index: 1000;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
     }
     .hop-modal {
       background: var(--color-surface);
       border-radius: var(--radius-lg);
       width: 100%;
-      max-width: 680px;
+      max-width: 700px;
       max-height: 90vh;
       display: flex;
       flex-direction: column;
@@ -515,22 +607,17 @@ interface CauHinhMonForm {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 12px;
       padding: 16px 20px;
       border-bottom: 1px solid var(--color-border);
       background: var(--color-surface-alt);
     }
     .dau-modal h3 { margin: 0 0 4px; font-size: var(--text-h3); color: var(--color-ink); }
     .phu-modal { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); }
-    .nut-dong-modal {
-      background: none;
-      border: none;
-      color: var(--color-ink-muted);
-      cursor: pointer;
-      display: flex;
-      padding: 4px;
-    }
+    .nut-dong-modal { background: none; border: none; color: var(--color-ink-muted); cursor: pointer; display: flex; padding: 4px; }
     .than-modal { padding: 20px; overflow-y: auto; display: grid; gap: 16px; }
-    .hang-input { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+    .hang-input { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .o-giang-vien { grid-column: 1 / -1; }
     .khung-lich-modal {
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
@@ -542,24 +629,23 @@ interface CauHinhMonForm {
     .goi-y-modal { margin: 0; font-size: var(--text-caption); color: var(--color-ink-muted); }
     .dong-lich-modal {
       display: grid;
-      grid-template-columns: 100px 85px 85px 1fr 36px;
+      grid-template-columns: minmax(90px, 1fr) minmax(80px, 0.8fr) minmax(80px, 0.8fr) minmax(130px, 1.4fr) 36px;
       gap: 8px;
       align-items: end;
       background: var(--color-surface-alt);
-      padding: 8px 10px;
+      padding: 10px;
       border-radius: var(--radius-sm);
     }
     .dong-lich-modal label span { font-size: var(--text-caption); color: var(--color-ink-muted); }
-    .dong-lich-modal select { padding: 6px 8px; font-size: var(--text-caption); }
+    .dong-lich-modal select { padding: 7px 8px; font-size: var(--text-caption); }
     .nut-xoa-dong {
       background: none;
       border: none;
       color: var(--color-danger);
       cursor: pointer;
-      padding: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      height: 34px;
+      display: grid;
+      place-items: center;
     }
     .nut-them-dong {
       display: inline-flex;
@@ -584,9 +670,22 @@ interface CauHinhMonForm {
       justify-content: flex-end;
       gap: 12px;
     }
-    @media (max-width: 640px) {
+
+    @media (max-width: 960px) {
+      .khung { padding: 18px; }
+      .luoi-dau { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .khung { padding: 14px; }
+      .khung-xem-truoc { padding: 12px; }
       .hang-input { grid-template-columns: 1fr; }
-      .dong-lich-modal { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .dong-lich-modal { grid-template-columns: 1fr 1fr; }
+      .dong-lich-modal .o-phong { grid-column: 1 / -1; }
+      .nut-xoa-dong { grid-column: 2; justify-self: end; width: 36px; }
+      .chan-form { flex-direction: column; align-items: stretch; }
+      .chan-form app-button { width: 100%; }
+      .chan-form app-button ::ng-deep button { width: 100%; }
     }
   `,
 })
@@ -608,16 +707,18 @@ export class MoLopTheoChuongTrinh {
   readonly ketQua = signal<KetQuaMoLop | null>(null);
   readonly choPhepChinhKyThu = signal(false);
   readonly chuongTrinhChiTiet = signal<ChuongTrinhDaoTao | null>(null);
+  readonly siSoMacDinh = signal(40);
+  readonly monDuocChon = signal<Set<number>>(new Set());
 
-  /** Map lưu cấu hình chi tiết cho từng môn: key là mon_hoc_id */
   readonly mapCauHinh = signal<Map<number, CauHinhMonForm>>(new Map());
   readonly monDangSua = signal<ChuongTrinhMon | null>(null);
+  readonly nhanGiangVienModal = signal('');
 
   formMon: CauHinhMonForm = {
     mon_hoc_id: 0,
     ma_lop_hp: '',
     giang_vien_id: 0,
-    si_so_toi_da: 0,
+    si_so_toi_da: 40,
     lich: [],
   };
 
@@ -627,6 +728,11 @@ export class MoLopTheoChuongTrinh {
     ky_thu: 1,
     cau_hinh_mon: [],
   };
+
+  readonly nguonGiangVien = (tuKhoa: string): Observable<LuaChonTimKiem[]> =>
+    this.lopHocPhan
+      .timGiangVien(tuKhoa, 30)
+      .pipe(map((ds) => ds.map((g) => ({ id: g.id, label: g.ho_ten, ma: g.ma_gv, phu: null }))));
 
   readonly chuongTrinhDangChon = computed(() =>
     this.dsChuongTrinh().find((ct) => ct.id === this.mau.chuong_trinh_id) ?? null,
@@ -641,16 +747,26 @@ export class MoLopTheoChuongTrinh {
     const hk = this.hocKyDangChon();
     if (!ct || !hk) return null;
 
+    if (hk.trang_thai === 'CLOSED') {
+      return {
+        loai: 'NOT_YET_ADMITTED',
+        tieuDe: 'Học kỳ đã đóng',
+        thongBao: 'Học kỳ đã kết thúc và đóng sổ, không thể mở thêm lớp học phần mới.',
+        coTheMo: false,
+        kyThu: null,
+      };
+    }
+
     const namNhapHoc = this.layNamNhapHoc(ct.khoa_hoc);
     const namHocKy = this.layNamHocKy(hk.nam_hoc);
     const kyTrongNam = hk.ky_thu ?? 1;
 
-    // Biên 4 — Học kỳ phụ / Học kỳ hè (Kỳ 3)
     if (kyTrongNam === 3) {
       return {
         loai: 'SUMMER_SEMESTER',
         tieuDe: 'Học kỳ hè (Học kỳ 3)',
-        thongBao: 'Học kỳ hè không áp dụng tiến độ CTĐT tự động. Mở lớp theo nhu cầu bằng hình thức Mở lớp lẻ (LOPNV).',
+        thongBao:
+          'Học kỳ hè không tự động mở theo tiến độ chuẩn. Bạn có thể bật "Tùy chỉnh kỳ thứ thủ công" bên dưới hoặc dùng chức năng Mở lớp lẻ (LOPNV).',
         coTheMo: false,
         kyThu: null,
       };
@@ -660,34 +776,30 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'UNKNOWN',
         tieuDe: 'Chưa đủ dữ liệu tính toán',
-        thongBao: 'Vui lòng kiểm tra khóa học và năm học của học kỳ.',
+        thongBao: 'Vui lòng kiểm tra khóa học và năm học của học kỳ hoặc chọn kỳ thứ thủ công.',
         coTheMo: true,
         kyThu: 1,
       };
     }
 
-    // Biên 2 — Khóa tương lai chưa nhập học
     if (namHocKy < namNhapHoc) {
       return {
         loai: 'NOT_YET_ADMITTED',
         tieuDe: 'Khóa chưa nhập học',
-        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}.`,
+        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}. Bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở sớm.`,
         coTheMo: false,
         kyThu: null,
       };
     }
 
-    // Tự động tính kỳ thứ
-    const kyThu = ((namHocKy - namNhapHoc) * 2) + kyTrongNam;
-    // Biên 3 — Đọc độ dài đào tạo từ CTĐT
+    const kyThu = (namHocKy - namNhapHoc) * 2 + kyTrongNam;
     const soKyToiDa = ct.so_ky || (ct.so_nam ? Math.round(ct.so_nam * 2) : 8);
 
-    // Biên 1 — Khóa đã tốt nghiệp
     if (kyThu > soKyToiDa) {
       return {
         loai: 'GRADUATED',
-        tieuDe: 'Khóa đã hoàn thành chương trình',
-        thongBao: `Khóa ${ct.khoa_hoc} đã học qua kỳ thứ ${kyThu} (vượt quá ${soKyToiDa} kỳ của CTĐT). Không mở lớp chính khóa; sinh viên nợ môn sẽ đăng ký lớp nguyện vọng LOPNV.`,
+        tieuDe: 'Khóa đã hoàn thành chương trình chuẩn',
+        thongBao: `Khóa ${ct.khoa_hoc} đã vượt quá ${soKyToiDa} kỳ chuẩn (tương ứng kỳ ${kyThu}). Bật "Tùy chỉnh kỳ thứ thủ công" nếu cần mở lại môn trong CTĐT, hoặc mở lớp lẻ LOPNV.`,
         coTheMo: false,
         kyThu,
       };
@@ -709,23 +821,53 @@ export class MoLopTheoChuongTrinh {
     return ct.mon.filter((m) => m.ky_thu === kyThu);
   });
 
-  readonly tongTinChiXemTruoc = computed(() =>
-    this.monXemTruoc().reduce((sum, m) => sum + (m.mon_hoc?.so_tin_chi ?? 0), 0),
+  readonly monDaChon = computed(() =>
+    this.monXemTruoc().filter((m) => this.monDuocChon().has(m.mon_hoc.id)),
   );
+
+  readonly daChonTatCa = computed(
+    () =>
+      this.monXemTruoc().length > 0 &&
+      this.monXemTruoc().every((m) => this.monDuocChon().has(m.mon_hoc.id)),
+  );
+
+  readonly tongTinChiXemTruoc = computed(() =>
+    this.monDaChon().reduce((sum, m) => sum + (m.mon_hoc?.so_tin_chi ?? 0), 0),
+  );
+
+  readonly coTheMo = computed(() => {
+    const hk = this.hocKyDangChon();
+    if (hk?.trang_thai === 'CLOSED') return false;
+    if (this.choPhepChinhKyThu()) return true;
+    return this.thongTinKyThu()?.coTheMo ?? true;
+  });
 
   readonly hopLe = computed(
     () =>
       this.mau.chuong_trinh_id > 0 &&
       this.mau.hoc_ky_id > 0 &&
-      this.monXemTruoc().length > 0 &&
-      this.monXemTruoc().every((mon) => {
+      this.monDaChon().length > 0 &&
+      this.monDaChon().every((mon) => {
         const config = this.mapCauHinh().get(mon.mon_hoc.id);
-        return !!config?.ma_lop_hp.trim() && Number.isInteger(config.si_so_toi_da)
-          && config.si_so_toi_da >= 1 && config.si_so_toi_da <= 500;
+        return (
+          !!config?.ma_lop_hp.trim() &&
+          Number.isInteger(config.si_so_toi_da) &&
+          config.si_so_toi_da >= 1 &&
+          config.si_so_toi_da <= 500
+        );
       }),
   );
 
-  readonly coTheMo = computed(() => this.thongTinKyThu()?.coTheMo ?? true);
+  readonly lyDoChuaMoDuoc = computed(() => {
+    if (!this.mau.hoc_ky_id) return 'Vui lòng chọn học kỳ cần mở lớp.';
+    if (this.hocKyDangChon()?.trang_thai === 'CLOSED') return 'Học kỳ đã đóng, không thể mở thêm lớp.';
+    if (!this.mau.chuong_trinh_id) return 'Vui lòng chọn chương trình đào tạo.';
+    if (!this.coTheMo()) return 'Hãy bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở lớp ngoài tiến độ tự động.';
+    if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.mau.ky_thu} chưa có môn học nào.`;
+    if (this.monDaChon().length === 0) return 'Hãy tích chọn ít nhất một môn học để mở lớp.';
+    if (!this.hopLe()) return 'Có môn được chọn đang thiếu mã lớp hoặc sĩ số chưa hợp lệ (1–500).';
+    return '';
+  });
 
   constructor() {
     this.chuongTrinh.layDanhSach({ per_page: 100, trang_thai: true }).subscribe({
@@ -737,7 +879,12 @@ export class MoLopTheoChuongTrinh {
       next: (rows) => {
         this.dsHocKy.set(rows as HocKyOption[]);
         if (rows.length > 0 && !this.mau.hoc_ky_id) {
-          const hkMo = rows.find((r) => (r as HocKyOption).trang_thai === 'UPCOMING' || (r as HocKyOption).trang_thai === 'ONGOING') ?? rows[0];
+          const hkMo =
+            rows.find(
+              (r) =>
+                (r as HocKyOption).trang_thai === 'UPCOMING' ||
+                (r as HocKyOption).trang_thai === 'ONGOING',
+            ) ?? rows[0];
           this.mau.hoc_ky_id = hkMo.id;
           this.capNhatKyThuTuDong();
         }
@@ -773,29 +920,70 @@ export class MoLopTheoChuongTrinh {
       this.chuongTrinh.layMot(id).subscribe({
         next: (ct) => {
           this.chuongTrinhChiTiet.set(ct);
-          this.damBaoCauHinhMon();
+          this.damBaoCauHinhMon(true);
         },
         error: () => this.chuongTrinhChiTiet.set(null),
       });
     } else {
       this.chuongTrinhChiTiet.set(null);
+      this.monDuocChon.set(new Set());
+    }
+  }
+
+  batTatChinhKyThu(): void {
+    const moi = !this.choPhepChinhKyThu();
+    this.choPhepChinhKyThu.set(moi);
+    if (!moi) {
+      this.capNhatKyThuTuDong();
     }
   }
 
   doiKyThuThuCong(k: number): void {
     this.mau.ky_thu = k;
-    this.damBaoCauHinhMon();
+    this.damBaoCauHinhMon(true);
+  }
+
+  doiSiSoMacDinh(val: number): void {
+    const so = Math.max(1, Math.min(500, Math.round(Number(val) || 40)));
+    const cu = this.siSoMacDinh();
+    this.siSoMacDinh.set(so);
+    this.mapCauHinh.update((mapHienTai) => {
+      const moi = new Map(mapHienTai);
+      moi.forEach((cauHinh, monId) => {
+        if (cauHinh.si_so_toi_da === cu || cauHinh.si_so_toi_da < 1) {
+          moi.set(monId, { ...cauHinh, si_so_toi_da: so });
+        }
+      });
+      return moi;
+    });
+  }
+
+  daChonMon(monHocId: number): boolean {
+    return this.monDuocChon().has(monHocId);
+  }
+
+  toggleChonMon(monHocId: number): void {
+    this.monDuocChon.update((tap) => {
+      const moi = new Set(tap);
+      if (moi.has(monHocId)) moi.delete(monHocId);
+      else moi.add(monHocId);
+      return moi;
+    });
+  }
+
+  toggleTatCaMon(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    if (checked) {
+      this.monDuocChon.set(new Set(this.monXemTruoc().map((m) => m.mon_hoc.id)));
+    } else {
+      this.monDuocChon.set(new Set());
+    }
   }
 
   // ---------------- Cấu hình chi tiết từng môn ----------------
 
-  daThietLap(monHocId: number): boolean {
-    const ch = this.mapCauHinh().get(monHocId);
-    return !!ch?.ma_lop_hp.trim() && ch.si_so_toi_da >= 1 && ch.si_so_toi_da <= 500;
-  }
-
   laySiSoMon(monHocId: number): number {
-    return this.mapCauHinh().get(monHocId)?.si_so_toi_da ?? 0;
+    return this.mapCauHinh().get(monHocId)?.si_so_toi_da ?? this.siSoMacDinh();
   }
 
   layMaLopMon(monHocId: number): string {
@@ -804,13 +992,13 @@ export class MoLopTheoChuongTrinh {
 
   moTaGiangVien(monHocId: number): string {
     const gvId = this.mapCauHinh().get(monHocId)?.giang_vien_id;
-    if (!gvId) return 'Chưa phân công';
+    if (!gvId) return 'Chưa phân công giảng viên';
     return this.dsGiangVien().find((g) => g.id === gvId)?.label ?? `GV #${gvId}`;
   }
 
   moTaLich(monHocId: number): string {
     const lich = this.mapCauHinh().get(monHocId)?.lich ?? [];
-    if (lich.length === 0) return 'Chưa xếp lịch';
+    if (lich.length === 0) return 'Chưa xếp lịch học';
     return lich
       .map((d) => {
         const thu = d.thu === 8 ? 'CN' : `T${d.thu}`;
@@ -828,7 +1016,7 @@ export class MoLopTheoChuongTrinh {
         mon_hoc_id: mon.mon_hoc.id,
         ma_lop_hp: tonTai.ma_lop_hp,
         giang_vien_id: tonTai.giang_vien_id ?? 0,
-        si_so_toi_da: tonTai.si_so_toi_da ?? 0,
+        si_so_toi_da: tonTai.si_so_toi_da || this.siSoMacDinh(),
         lich: tonTai.lich.map((l) => ({ ...l })),
       };
     } else {
@@ -836,10 +1024,18 @@ export class MoLopTheoChuongTrinh {
         mon_hoc_id: mon.mon_hoc.id,
         ma_lop_hp: this.maLopGoiY(mon),
         giang_vien_id: 0,
-        si_so_toi_da: 0,
+        si_so_toi_da: this.siSoMacDinh(),
         lich: [],
       };
     }
+    const gv = this.dsGiangVien().find((g) => g.id === this.formMon.giang_vien_id);
+    this.nhanGiangVienModal.set(gv?.label ?? '');
+  }
+
+  chonGiangVienModal(gvId: number | null): void {
+    this.formMon.giang_vien_id = gvId ?? 0;
+    const gv = gvId ? this.dsGiangVien().find((g) => g.id === gvId) : null;
+    this.nhanGiangVienModal.set(gv?.label ?? '');
   }
 
   dongThietLapMon(): void {
@@ -867,6 +1063,7 @@ export class MoLopTheoChuongTrinh {
       moi.set(m.mon_hoc.id, { ...this.formMon, lich: [...this.formMon.lich] });
       return moi;
     });
+    this.monDuocChon.update((tap) => new Set([...tap, m.mon_hoc.id]));
     this.dongThietLapMon();
   }
 
@@ -875,13 +1072,16 @@ export class MoLopTheoChuongTrinh {
     const tt = this.thongTinKyThu();
     if (tt?.kyThu) {
       this.mau.ky_thu = tt.kyThu;
-      this.damBaoCauHinhMon();
+      this.damBaoCauHinhMon(true);
     }
   }
 
-  private damBaoCauHinhMon(): void {
+  private damBaoCauHinhMon(chonTatCa = false): void {
     const mon = this.monXemTruoc();
-    if (mon.length === 0) return;
+    if (mon.length === 0) {
+      if (chonTatCa) this.monDuocChon.set(new Set());
+      return;
+    }
     this.mapCauHinh.update((current) => {
       const next = new Map(current);
       mon.forEach((dong) => {
@@ -890,13 +1090,16 @@ export class MoLopTheoChuongTrinh {
             mon_hoc_id: dong.mon_hoc.id,
             ma_lop_hp: this.maLopGoiY(dong),
             giang_vien_id: 0,
-            si_so_toi_da: 0,
+            si_so_toi_da: this.siSoMacDinh(),
             lich: [],
           });
         }
       });
       return next;
     });
+    if (chonTatCa) {
+      this.monDuocChon.set(new Set(mon.map((m) => m.mon_hoc.id)));
+    }
   }
 
   private maLopGoiY(mon: ChuongTrinhMon): string {
@@ -918,16 +1121,13 @@ export class MoLopTheoChuongTrinh {
   }
 
   moLop(): void {
-    if (this.dangGui() || !this.hopLe()) return;
-    const tt = this.thongTinKyThu();
-    if (tt && !tt.coTheMo) return;
+    if (this.dangGui() || !this.hopLe() || !this.coTheMo()) return;
 
     this.dangGui.set(true);
     this.loi.set('');
     this.ketQua.set(null);
 
-    // Thu thập cấu hình chi tiết cho từng môn đã thiết lập
-    const cauHinhMon: CauHinhMonInput[] = this.monXemTruoc().map((mon) => {
+    const cauHinhMon: CauHinhMonInput[] = this.monDaChon().map((mon) => {
       const ch = this.mapCauHinh().get(mon.mon_hoc.id)!;
       return {
         mon_hoc_id: mon.mon_hoc.id,

@@ -34,7 +34,7 @@ class BuoiHocResource extends JsonResource
             'so_diem_danh' => (int) ($this->diem_danh_count ?? 0),
             'co_the_diem_danh' => $this->when(
                 $this->relationLoaded('lopHocPhan') && $this->lopHocPhan?->relationLoaded('hocKy'),
-                fn () => $this->resource->coTheDiemDanh(),
+                fn () => $this->resource->coTheDiemDanh($request->user()),
             ),
         ];
     }

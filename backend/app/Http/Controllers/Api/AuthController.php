@@ -39,6 +39,18 @@ class AuthController extends Controller
             throw new LoiNghiepVu('AUTH_INVALID', 'Thông tin đăng nhập không đúng.', 401);
         }
 
+        if (! in_array($nguoiDung->vai_tro, [User::ADMIN, User::GIANG_VIEN, User::SINH_VIEN], true)) {
+            throw new LoiNghiepVu('FORBIDDEN', 'Tài khoản chưa được phân quyền vai trò trong hệ thống.', 403);
+        }
+
+        if (! empty($duLieu['vai_tro']) && $nguoiDung->vai_tro !== $duLieu['vai_tro']) {
+            throw new LoiNghiepVu(
+                'ROLE_MISMATCH',
+                'Tài khoản không thuộc vai trò của cổng đăng nhập này. Vui lòng chọn đúng cổng đăng nhập.',
+                403,
+            );
+        }
+
         if (! $nguoiDung->trang_thai) {
             throw new LoiNghiepVu('ACCOUNT_LOCKED', 'Tài khoản của bạn đã bị khóa.', 403);
         }

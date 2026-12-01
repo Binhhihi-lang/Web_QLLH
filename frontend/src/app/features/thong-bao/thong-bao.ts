@@ -3,11 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
+import { Pagination } from '@shared/ui/pagination';
 
 @Component({
   selector: 'app-thong-bao',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, Pagination],
   template: `
     <section class="trang">
       <header class="dau-trang">
@@ -28,7 +29,7 @@ import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
       }
 
       <section class="hop-thong-bao" aria-label="Danh sách thông báo" aria-live="polite">
-        @if (dangTai() && thongBaos().length === 0) {
+        @if (dangTai()) {
           <div class="trang-thai">Đang tải thông báo…</div>
         } @else if (thongBaos().length === 0) {
           <div class="trong">
@@ -59,12 +60,15 @@ import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
             </button>
           }
 
-          @if (trangHienTai() < trangCuoi()) {
-            <div class="cuoi-danh-sach">
-              <button class="nut-phu" type="button" [disabled]="dangTaiThem()" (click)="taiThem()">
-                {{ dangTaiThem() ? 'Đang tải…' : 'Tải thêm thông báo' }}
-              </button>
-            </div>
+          @if (tongSo() > 0) {
+            <app-pagination
+              [currentPage]="trangHienTai()"
+              [perPage]="moiTrang()"
+              [total]="tongSo()"
+              [lastPage]="trangCuoi()"
+              (pageChange)="doiTrang($event)"
+              (perPageChange)="doiCoTrang($event)"
+            />
           }
         }
       </section>
@@ -95,7 +99,6 @@ import { ThongBao, ThongBaoService } from '@core/services/thong-bao.service';
     .trong .material-icons { color: var(--color-primary); font-size: 34px; }
     .trong h2 { margin: 12px 0 4px; color: var(--color-ink); font-size: 17px; }
     .trong p { margin: 0; font-size: 13px; }
-    .cuoi-danh-sach { display: flex; justify-content: center; padding: 16px; border-top: 1px solid var(--color-border); }
     .nut-phu { min-height: 40px; padding: 0 15px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
     .nut-phu:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary); }
     .nut-phu:disabled { opacity: .55; cursor: wait; }
@@ -115,24 +118,31 @@ export class ThongBaoPage {
   readonly thongBaos = signal<ThongBao[]>([]);
   readonly trangHienTai = signal(1);
   readonly trangCuoi = signal(1);
+  readonly moiTrang = signal(10);
+  readonly tongSo = signal(0);
   readonly dangTai = signal(true);
-  readonly dangTaiThem = signal(false);
   readonly dangXuLy = signal(false);
   readonly loi = signal<string | null>(null);
 
   private readonly theoDoiThongBaoMoi = effect(() => {
     const moi = this.dichVu.thongBaoMoi();
-    if (moi && !this.thongBaos().some((item) => item.id === moi.id)) {
-      this.thongBaos.update((items) => [moi, ...items]);
+    if (moi && this.trangHienTai() === 1 && !this.thongBaos().some((item) => item.id === moi.id)) {
+      this.thongBaos.update((items) => [moi, ...items].slice(0, this.moiTrang()));
+      this.tongSo.update((n) => n + 1);
     }
   });
 
   constructor() {
-    this.taiTrang(1, false);
+    this.taiTrang(1);
   }
 
-  taiThem(): void {
-    this.taiTrang(this.trangHienTai() + 1, true);
+  doiTrang(trang: number): void {
+    this.taiTrang(trang);
+  }
+
+  doiCoTrang(perPage: number): void {
+    this.moiTrang.set(perPage);
+    this.taiTrang(1);
   }
 
   danhDauTatCa(): void {
@@ -163,7 +173,9 @@ export class ThongBaoPage {
 
     this.dichVu.danhDauDaDoc(thongBao.id).subscribe({
       next: () => {
-        this.thongBaos.update((items) => items.map((item) => item.id === thongBao.id ? { ...item, da_doc: true } : item));
+        this.thongBaos.update((items) =>
+          items.map((item) => (item.id === thongBao.id ? { ...item, da_doc: true } : item)),
+        );
         this.dichVu.soChuaDoc.update((count) => Math.max(0, count - 1));
         moLienKet();
       },
@@ -178,27 +190,28 @@ export class ThongBaoPage {
     return 'notifications';
   }
 
-  private taiTrang(trang: number, them: boolean): void {
+  private taiTrang(trang: number): void {
     this.loi.set(null);
-    them ? this.dangTaiThem.set(true) : this.dangTai.set(true);
-    this.dichVu.layDanhSach(trang).subscribe({
+    this.dangTai.set(true);
+    this.dichVu.layDanhSach(trang, this.moiTrang()).subscribe({
       next: ({ data }) => {
-        this.thongBaos.update((items) => them ? [...items, ...data.items] : data.items);
+        this.thongBaos.set(data.items);
         this.trangHienTai.set(data.phan_trang.trang_hien_tai);
         this.trangCuoi.set(data.phan_trang.trang_cuoi);
+        this.moiTrang.set(data.phan_trang.moi_trang);
+        this.tongSo.set(data.phan_trang.tong_so);
         this.dangTai.set(false);
-        this.dangTaiThem.set(false);
       },
       error: (error: unknown) => {
         this.loi.set(this.thongBaoLoi(error));
         this.dangTai.set(false);
-        this.dangTaiThem.set(false);
       },
     });
   }
 
   private thongBaoLoi(error: unknown): string {
-    if (error instanceof HttpErrorResponse) return error.error?.message ?? 'Không tải được thông báo. Vui lòng thử lại.';
+    if (error instanceof HttpErrorResponse)
+      return error.error?.message ?? 'Không tải được thông báo. Vui lòng thử lại.';
     return 'Không tải được thông báo. Vui lòng thử lại.';
   }
 }

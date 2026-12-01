@@ -696,8 +696,7 @@ Mỗi phần tử `data` có dạng:
 ```
 
 `ScheduleService` là phần kiểm tra trùng dùng chung, không có endpoint kiểm tra
-trùng riêng. PM gọi service khi triển khai CRUD/sinh buổi. Cách tích hợp:
-[lich-hoc-backend.md](lich-hoc-backend.md).
+trùng riêng. CRUD/sinh buổi được xử lý qua `QuanLyBuoiHocService` và tích hợp `ScheduleService`.
 
 Sinh lịch hàng tuần — request:
 ```json

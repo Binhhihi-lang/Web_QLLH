@@ -97,7 +97,7 @@ class BuoiHoc extends Model
         return $this->ngay_hoc->copy()->setTimeFromTimeString($this->gio_ket_thuc)->lt(now());
     }
 
-    public function coTheDiemDanh(): bool
+    public function coTheDiemDanh(?User $user = null): bool
     {
         $lop = $this->lopHocPhan;
         $hocKy = $lop?->hocKy;
@@ -111,7 +111,37 @@ class BuoiHoc extends Model
             return false;
         }
 
-        return ! now()->lt($this->ngay_hoc->copy()->setTimeFromTimeString($this->gio_ket_thuc));
+        $ketThucBuoi = $this->ngay_hoc->copy()->setTimeFromTimeString($this->gio_ket_thuc);
+        if (now()->lt($ketThucBuoi)) {
+            return false;
+        }
+
+        // FR-11.03: GIANG_VIEN chỉ được điểm danh / sửa điểm danh trong vòng N ngày
+        // (mặc định 7 ngày) kể từ khi buổi học kết thúc. Quá hạn chỉ ADMIN được sửa.
+        if ($user !== null && ! $user->laAdmin()) {
+            $soNgay = $this->soNgayChoPhepDiemDanh($hocKy);
+            $hanChot = $ketThucBuoi->copy()->addDays($soNgay);
+            if (now()->gt($hanChot)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function soNgayChoPhepDiemDanh(?HocKy $hocKy = null): int
+    {
+        $hocKy ??= $this->lopHocPhan?->hocKy;
+        if ($hocKy !== null) {
+            $soNgay = $hocKy->relationLoaded('quyDoiDiem')
+                ? $hocKy->quyDoiDiem?->so_ngay_sua_diem_danh
+                : $hocKy->quyDoiDiem()->value('so_ngay_sua_diem_danh');
+            if ($soNgay !== null) {
+                return (int) $soNgay;
+            }
+        }
+
+        return (int) CauHinh::lay('diem.diem_danh.sua_trong_so_ngay', 7);
     }
 
     public function scopeSapDienRa(Builder $query): Builder

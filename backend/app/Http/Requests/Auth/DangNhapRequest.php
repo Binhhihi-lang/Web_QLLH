@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class DangNhapRequest extends FormRequest
 {
@@ -20,6 +22,7 @@ class DangNhapRequest extends FormRequest
             'email' => ['required_without:ma_sv', 'prohibits:ma_sv', 'email', 'max:255'],
             'ma_sv' => ['required_without:email', 'prohibits:email', 'string', 'max:50'],
             'password' => ['required', 'string'],
+            'vai_tro' => ['sometimes', 'nullable', 'string', Rule::in([User::ADMIN, User::GIANG_VIEN, User::SINH_VIEN])],
         ];
     }
 

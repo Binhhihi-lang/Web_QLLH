@@ -21,10 +21,21 @@ class MonHocRequest extends FormRequest
         return [
             'ma_mon' => ['required', 'string', 'max:20', Rule::unique('mon_hoc', 'ma_mon')->ignore($monHoc?->id)],
             'khoa_id' => ['nullable', 'integer', Rule::exists('khoa', 'id')->whereNull('deleted_at')],
-            'ten_mon' => ['required', 'string', 'max:255'],
+            'ten_mon' => ['required', 'string', 'max:255', Rule::unique('mon_hoc', 'ten_mon')->ignore($monHoc?->id)],
             'so_tin_chi' => ['required', 'integer', 'between:1,10'],
             'mo_ta' => ['nullable', 'string'],
             'trang_thai' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'ma_mon.unique' => 'Mã môn học đã tồn tại.',
+            'ten_mon.unique' => 'Tên môn học đã tồn tại. Các học phần nối tiếp cần đặt tên phân biệt (ví dụ: Vật lý 1, Vật lý 2).',
         ];
     }
 }

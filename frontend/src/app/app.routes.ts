@@ -27,24 +27,24 @@ export const routes: Routes = [
   {
     path: 'dang-nhap',
     pathMatch: 'full',
-    redirectTo: 'dang-nhap/admin',
+    redirectTo: '/dang-nhap/sinh-vien',
   },
   {
     path: 'dang-nhap/admin',
     canActivate: [guestGuard],
-    data: { vaiTroDangNhap: 'ADMIN' },
+    data: { vaiTroCong: 'ADMIN', title: 'Đăng nhập Quản trị viên' },
     loadComponent: () => import('@features/auth/login').then((m) => m.LoginPage),
   },
   {
     path: 'dang-nhap/giang-vien',
     canActivate: [guestGuard],
-    data: { vaiTroDangNhap: 'GIANG_VIEN' },
+    data: { vaiTroCong: 'GIANG_VIEN', title: 'Đăng nhập Giảng viên' },
     loadComponent: () => import('@features/auth/login').then((m) => m.LoginPage),
   },
   {
     path: 'dang-nhap/sinh-vien',
     canActivate: [guestGuard],
-    data: { vaiTroDangNhap: 'SINH_VIEN' },
+    data: { vaiTroCong: 'SINH_VIEN', title: 'Đăng nhập Sinh viên' },
     loadComponent: () => import('@features/auth/login').then((m) => m.LoginPage),
   },
   {

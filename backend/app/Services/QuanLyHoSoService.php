@@ -22,12 +22,15 @@ class QuanLyHoSoService
         return DB::transaction(function () use ($duLieu) {
             $matKhau = Str::random(12);
             $trangThai = $duLieu['trang_thai'] ?? true;
+            $avatarUrl = $duLieu['avatar_url'] ?? null;
+            unset($duLieu['avatar_url']);
             $nguoiDung = User::query()->create([
                 'name' => $duLieu['ho_ten'],
                 'email' => $duLieu['email'],
                 'password' => $matKhau,
                 'vai_tro' => User::SINH_VIEN,
                 'trang_thai' => $trangThai,
+                'avatar_url' => $avatarUrl,
                 'must_change_password' => true,
             ]);
 
@@ -46,12 +49,15 @@ class QuanLyHoSoService
         return DB::transaction(function () use ($duLieu) {
             $matKhau = Str::random(12);
             $trangThai = $duLieu['trang_thai'] ?? true;
+            $avatarUrl = $duLieu['avatar_url'] ?? null;
+            unset($duLieu['avatar_url']);
             $nguoiDung = User::query()->create([
                 'name' => $duLieu['ho_ten'],
                 'email' => $duLieu['email'],
                 'password' => $matKhau,
                 'vai_tro' => User::GIANG_VIEN,
                 'trang_thai' => $trangThai,
+                'avatar_url' => $avatarUrl,
                 'must_change_password' => true,
             ]);
 
@@ -68,12 +74,19 @@ class QuanLyHoSoService
     {
         return DB::transaction(function () use ($sinhVien, $duLieu) {
             $trangThaiCu = $sinhVien->trang_thai;
+            $coAvatar = array_key_exists('avatar_url', $duLieu);
+            $avatarUrl = $duLieu['avatar_url'] ?? null;
+            unset($duLieu['avatar_url']);
             $sinhVien->update($duLieu);
-            $sinhVien->user->update([
+            $capNhatUser = [
                 'name' => $duLieu['ho_ten'],
                 'email' => $duLieu['email'],
                 'trang_thai' => $duLieu['trang_thai'] ?? $sinhVien->user->trang_thai,
-            ]);
+            ];
+            if ($coAvatar) {
+                $capNhatUser['avatar_url'] = $avatarUrl;
+            }
+            $sinhVien->user->update($capNhatUser);
 
             if (array_key_exists('trang_thai', $duLieu) && $trangThaiCu !== $duLieu['trang_thai']) {
                 $this->sauKhiDoiTrangThai($sinhVien, $trangThaiCu, $duLieu['trang_thai']);
@@ -87,12 +100,19 @@ class QuanLyHoSoService
     {
         return DB::transaction(function () use ($giangVien, $duLieu) {
             $trangThaiCu = $giangVien->trang_thai;
+            $coAvatar = array_key_exists('avatar_url', $duLieu);
+            $avatarUrl = $duLieu['avatar_url'] ?? null;
+            unset($duLieu['avatar_url']);
             $giangVien->update($duLieu);
-            $giangVien->user->update([
+            $capNhatUser = [
                 'name' => $duLieu['ho_ten'],
                 'email' => $duLieu['email'],
                 'trang_thai' => $duLieu['trang_thai'] ?? $giangVien->user->trang_thai,
-            ]);
+            ];
+            if ($coAvatar) {
+                $capNhatUser['avatar_url'] = $avatarUrl;
+            }
+            $giangVien->user->update($capNhatUser);
 
             if (array_key_exists('trang_thai', $duLieu) && $trangThaiCu !== $duLieu['trang_thai']) {
                 $this->sauKhiDoiTrangThai($giangVien, $trangThaiCu, $duLieu['trang_thai']);

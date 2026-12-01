@@ -342,4 +342,45 @@ class XacThucTest extends TestCase
             ->assertStatus(429)
             ->assertJsonPath('ma_loi', 'TOO_MANY_REQUESTS');
     }
+
+    public function test_dang_nhap_sai_cong_vai_tro_bi_chan_403_role_mismatch(): void
+    {
+        $this->taoNguoiDung(User::ADMIN, ['email' => 'admin@example.com']);
+        $giangVien = GiangVien::factory()->create(['trang_thai' => true]);
+        $sinhVien = SinhVien::factory()->create(['ma_sv' => 'SV000999', 'trang_thai' => true]);
+
+        // Đúng cổng → 200
+        $this->postJson('/api/auth/login', [
+            'email' => 'admin@example.com',
+            'password' => 'password',
+            'vai_tro' => User::ADMIN,
+        ])->assertOk();
+
+        // Admin đăng nhập vào cổng Giảng viên → 403 ROLE_MISMATCH
+        $this->postJson('/api/auth/login', [
+            'email' => 'admin@example.com',
+            'password' => 'password',
+            'vai_tro' => User::GIANG_VIEN,
+        ])
+            ->assertStatus(403)
+            ->assertJsonPath('ma_loi', 'ROLE_MISMATCH');
+
+        // Giảng viên đăng nhập vào cổng Admin → 403 ROLE_MISMATCH
+        $this->postJson('/api/auth/login', [
+            'email' => $giangVien->user->email,
+            'password' => 'password',
+            'vai_tro' => User::ADMIN,
+        ])
+            ->assertStatus(403)
+            ->assertJsonPath('ma_loi', 'ROLE_MISMATCH');
+
+        // Sinh viên đăng nhập vào cổng Giảng viên → 403 ROLE_MISMATCH
+        $this->postJson('/api/auth/login', [
+            'ma_sv' => $sinhVien->ma_sv,
+            'password' => 'password',
+            'vai_tro' => User::GIANG_VIEN,
+        ])
+            ->assertStatus(403)
+            ->assertJsonPath('ma_loi', 'ROLE_MISMATCH');
+    }
 }

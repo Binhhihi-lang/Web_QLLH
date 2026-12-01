@@ -15,6 +15,7 @@ export interface SinhVienInput {
   dia_chi: string | null;
   lop_hanh_chinh_id: number | null;
   trang_thai: boolean;
+  avatar_url?: string | null;
 }
 
 export interface SinhVienTaoMoi extends SinhVien {

@@ -21,6 +21,7 @@ class GiangVienRequest extends FormRequest
         if ($this->user()?->laGiangVien()) {
             return [
                 'so_dien_thoai' => ['present', 'nullable', 'string', 'max:20'],
+                'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
                 'ma_gv' => ['prohibited'],
                 'ho_ten' => ['prohibited'],
                 'email' => ['prohibited'],
@@ -41,6 +42,7 @@ class GiangVienRequest extends FormRequest
             ],
             'so_dien_thoai' => ['nullable', 'string', 'max:20'],
             'nganh_id' => ['nullable', 'integer', Rule::exists('nganh', 'id')->whereNull('deleted_at')],
+            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];
     }

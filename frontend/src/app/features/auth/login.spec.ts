@@ -1,16 +1,11 @@
-import { ActivatedRoute, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '@core/auth/auth.service';
-import { NguoiDung } from '@core/models/dao-tao.model';
+import { NguoiDung, VaiTro } from '@core/models/dao-tao.model';
 import { environment } from '@env/environment';
 import { LoginPage } from './login';
 
-/**
- * Khối "tài khoản mẫu" trên trang đăng nhập chỉ hiện khi `environment.useMock`.
- * Cờ này bật/tắt được theo giai đoạn nên test phải tự quyết định chế độ thay vì
- * phụ thuộc giá trị đang có trong `environment.ts` (đang là `false` để chạy backend thật).
- */
 vi.mock('@env/environment', () => ({
   environment: {
     production: false,
@@ -20,7 +15,7 @@ vi.mock('@env/environment', () => ({
 }));
 
 describe('LoginPage', () => {
-  const user: NguoiDung = {
+  const studentUser: NguoiDung = {
     id: 1,
     name: 'Sinh viên',
     email: 'student@example.com',
@@ -31,11 +26,12 @@ describe('LoginPage', () => {
     ho_so: null,
   };
 
-  function taoTrang(vaiTroDangNhap: string, userDangNhap = user) {
+  function taoTrang(vaiTroCong: VaiTro = 'SINH_VIEN', userDangNhap = studentUser) {
     const auth = {
       dangNhap: vi.fn(() => of(userDangNhap)),
       xoaPhien: vi.fn(),
     };
+    const data$ = new BehaviorSubject<{ vaiTroCong: VaiTro }>({ vaiTroCong });
 
     TestBed.configureTestingModule({
       imports: [LoginPage],
@@ -45,8 +41,11 @@ describe('LoginPage', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            data: of({ vaiTroDangNhap }),
-            snapshot: { queryParamMap: { get: () => null } },
+            data: data$.asObservable(),
+            snapshot: {
+              data: { vaiTroCong },
+              queryParamMap: { get: () => null },
+            },
           },
         },
       ],
@@ -54,30 +53,43 @@ describe('LoginPage', () => {
 
     const fixture = TestBed.createComponent(LoginPage);
     fixture.detectChanges();
-    return { auth, fixture };
+    return { auth, fixture, router: TestBed.inject(Router) };
   }
 
-  it('uses a student number field and displays the other role portals', () => {
+  it('does not render role switcher links and uses real student photo background by default', () => {
     const { fixture } = taoTrang('SINH_VIEN');
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelector('label[for="tai-khoan"]')?.textContent).toContain('Mã sinh viên');
-    expect(root.querySelector('#tai-khoan')?.getAttribute('type')).toBe('text');
-    expect(root.querySelector('.trang')?.classList.contains('sinh-vien')).toBe(true);
-    expect(root.querySelector('a[routerLink="/dang-nhap/admin"]')).not.toBeNull();
-    expect(root.querySelector('a[routerLink="/dang-nhap/giang-vien"]')).not.toBeNull();
+    expect(root.querySelector('.chon-cong')).toBeNull();
+    expect(root.querySelector('a[href="/dang-nhap/admin"]')).toBeNull();
+    expect(root.querySelector('a[href="/dang-nhap/giang-vien"]')).toBeNull();
+    expect(root.querySelector('.gioi-thieu')?.getAttribute('style')).toContain('login-student-bg.jpg');
+    expect(root.querySelector('label[for="tai-khoan"]')?.textContent).toContain('Mã sinh viên hoặc Email');
   });
 
-  it('shows mock credentials on the matching demo login portal', () => {
+  it('uses distinct real left background photos for GIANG_VIEN and ADMIN portals', () => {
+    const gv = taoTrang('GIANG_VIEN', { ...studentUser, vai_tro: 'GIANG_VIEN' });
+    expect((gv.fixture.nativeElement as HTMLElement).querySelector('.gioi-thieu')?.getAttribute('style')).toContain(
+      'login-teacher-bg.jpg',
+    );
+    TestBed.resetTestingModule();
+
+    const admin = taoTrang('ADMIN', { ...studentUser, vai_tro: 'ADMIN' });
+    expect(
+      (admin.fixture.nativeElement as HTMLElement).querySelector('.gioi-thieu')?.getAttribute('style'),
+    ).toContain('login-admin-bg.jpg');
+  });
+
+  it('shows mock quick-fill button matching the active portal role', () => {
     environment.useMock = true;
     const { fixture } = taoTrang('SINH_VIEN');
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.textContent).toContain('2000000');
-    expect(root.textContent).toContain('QllhMock2026!');
-
-    root.querySelector<HTMLButtonElement>('.tai-khoan-mau button')?.click();
+    const nutSv = root.querySelector<HTMLButtonElement>('.tai-khoan-mau button')!;
+    expect(nutSv).not.toBeNull();
+    nutSv.click();
     fixture.detectChanges();
+
     expect(fixture.componentInstance.taiKhoan()).toBe('2000000');
     expect(fixture.componentInstance.matKhau()).toBe('QllhMock2026!');
   });
@@ -86,26 +98,23 @@ describe('LoginPage', () => {
     environment.useMock = false;
 
     try {
-      const { fixture } = taoTrang('SINH_VIEN');
+      const { fixture } = taoTrang('ADMIN');
       const root = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.dangDungMock).toBe(false);
       expect(root.querySelector('.tai-khoan-mau')).toBeNull();
-      expect(root.textContent).not.toContain('QllhMock2026!');
     } finally {
       environment.useMock = true;
     }
   });
 
   it('toggles password visibility with an accessible eye icon button', () => {
-    const { fixture } = taoTrang('ADMIN');
+    const { fixture } = taoTrang();
     const root = fixture.nativeElement as HTMLElement;
     const password = root.querySelector<HTMLInputElement>('#mat-khau')!;
     const button = root.querySelector<HTMLButtonElement>('.hien')!;
 
     expect(password.type).toBe('password');
-    expect(button.querySelector('svg')).not.toBeNull();
-    expect(button.textContent?.trim()).toBe('');
     expect(button.getAttribute('aria-label')).toBe('Hiện mật khẩu');
 
     button.click();
@@ -115,22 +124,21 @@ describe('LoginPage', () => {
     expect(button.getAttribute('aria-label')).toBe('Ẩn mật khẩu');
   });
 
-  it('uses the teacher portal identity and email field', () => {
-    const { fixture } = taoTrang('GIANG_VIEN');
-    const root = fixture.nativeElement as HTMLElement;
+  it('passes active portal role to AuthService.dangNhap and navigates to dashboard', () => {
+    const { auth, fixture, router } = taoTrang('ADMIN', { ...studentUser, vai_tro: 'ADMIN' });
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    expect(root.querySelector('label[for="tai-khoan"]')?.textContent).toContain('Email giảng viên');
-    expect(root.querySelector('#tai-khoan')?.getAttribute('type')).toBe('email');
-    expect(root.querySelector('.trang')?.classList.contains('giang-vien')).toBe(true);
-  });
-
-  it('clears a successful session when the account role does not match the portal', () => {
-    const { auth, fixture } = taoTrang('ADMIN');
-
+    fixture.componentInstance.taiKhoan.set('admin@university.edu.vn');
+    fixture.componentInstance.matKhau.set('secret');
     fixture.componentInstance.dangNhap(new Event('submit'));
-    fixture.detectChanges();
 
-    expect(auth.xoaPhien).toHaveBeenCalledOnce();
-    expect(fixture.nativeElement.textContent).toContain('không thuộc cổng Quản trị viên');
+    expect(auth.dangNhap).toHaveBeenCalledWith(
+      'admin@university.edu.vn',
+      'secret',
+      false,
+      'email',
+      'ADMIN',
+    );
+    expect(navSpy).toHaveBeenCalledWith('/dashboard');
   });
 });

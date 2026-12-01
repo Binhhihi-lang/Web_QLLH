@@ -219,7 +219,7 @@ export class SystemRegistry {
       id: Math.max(0, ...this.nguoiDung.map((row) => row.id)) + 1,
       name: String(duLieu['name']),
       email: String(duLieu['email']),
-      avatar_url: null,
+      avatar_url: typeof duLieu['avatar_url'] === 'string' ? duLieu['avatar_url'].trim() || null : null,
       vai_tro: duLieu['vai_tro'] as NguoiDungQuanTri['vai_tro'],
       trang_thai: typeof duLieu['trang_thai'] === 'boolean' ? duLieu['trang_thai'] : true,
       must_change_password: true,
@@ -245,6 +245,7 @@ export class SystemRegistry {
     }
 
     const user = this.nguoiDung[index];
+    const coAvatar = Object.prototype.hasOwnProperty.call(duLieu, 'avatar_url');
     this.nguoiDung[index] = {
       ...user,
       name: String(duLieu['name']),
@@ -252,6 +253,14 @@ export class SystemRegistry {
       vai_tro: duLieu['vai_tro'] as NguoiDungQuanTri['vai_tro'],
       trang_thai:
         typeof duLieu['trang_thai'] === 'boolean' ? duLieu['trang_thai'] : user.trang_thai,
+      ...(coAvatar
+        ? {
+            avatar_url:
+              typeof duLieu['avatar_url'] === 'string'
+                ? duLieu['avatar_url'].trim() || null
+                : null,
+          }
+        : {}),
     };
     return ok(structuredClone(this.nguoiDung[index]), 'Cập nhật tài khoản thành công.');
   }

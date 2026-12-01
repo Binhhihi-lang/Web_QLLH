@@ -37,6 +37,7 @@ class SinhVienRequest extends FormRequest
                 'integer',
                 Rule::exists('lop_hanh_chinh', 'id')->whereNull('deleted_at'),
             ],
+            'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];
     }

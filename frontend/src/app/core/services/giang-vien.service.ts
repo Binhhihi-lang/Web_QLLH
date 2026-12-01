@@ -91,6 +91,7 @@ export interface GiangVienInput {
   /** ADR-020: gắn ngành thay cho cột chuỗi `chuyen_mon` cũ. */
   nganh_id: number | null;
   trang_thai: boolean;
+  avatar_url?: string | null;
 }
 
 export interface GiangVienTaoMoi extends GiangVien {

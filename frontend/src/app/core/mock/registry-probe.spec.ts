@@ -128,7 +128,7 @@ describe('MockRegistry khớp hợp đồng API', () => {
 
   it('xóa mềm giảng viên không còn lớp đang mở và từ chối xóa lại', () => {
     const id = goi('/teachers').data[0].id;
-    const lopLienQuan = LOP_HOC_PHAN_MOCK.filter((lop) => lop.giang_vien.id === id);
+    const lopLienQuan = LOP_HOC_PHAN_MOCK.filter((lop) => lop.giang_vien?.id === id);
     const trangThaiXoaCu = lopLienQuan.map((lop) => lop.da_xoa);
     lopLienQuan.forEach((lop) => (lop.da_xoa = true));
 
@@ -363,7 +363,7 @@ describe('MockRegistry khớp hợp đồng API', () => {
       ma_lop_hp: 'TEST-SECTION-MOCK',
       mon_hoc_id: original.mon_hoc.id,
       hoc_ky_id: original.hoc_ky.id,
-      giang_vien_id: original.giang_vien.id,
+      giang_vien_id: original.giang_vien?.id ?? null,
       si_so_toi_da: 48,
       trang_thai: 'OPEN',
     };
@@ -395,7 +395,7 @@ describe('MockRegistry khớp hợp đồng API', () => {
       ma_lop_hp: original.ma_lop_hp,
       mon_hoc_id: original.mon_hoc.id,
       hoc_ky_id: original.hoc_ky.id,
-      giang_vien_id: original.giang_vien.id,
+      giang_vien_id: original.giang_vien?.id ?? null,
       si_so_toi_da: original.si_so_toi_da,
       trang_thai: original.trang_thai,
     };

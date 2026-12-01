@@ -875,3 +875,28 @@ SELECT TABLE_NAME FROM information_schema.COLUMNS
 
 ---
 
+## 11. Cập nhật kiến trúc & Đánh giá tối ưu (2026-11-26)
+
+### 11.1. Luồng xử lý 1 HTTP Request & Điểm chặn qua Middleware / Policy
+
+1. **Tầng Middleware (`backend/bootstrap/app.php` & `routes/api.php`):**
+   - `SetApiLocale` (nhóm `api`): đặt ngôn ngữ trả về (`vi`).
+   - `throttle:5,1` (trên `POST /api/auth/login`): chống brute-force mật khẩu (**429 TOO_MANY_REQUESTS**).
+   - `auth:sanctum`: xác thực Bearer token 7 ngày (**401 UNAUTHENTICATED** nếu thiếu/hết hạn).
+   - `tai.khoan.hoat.dong` (`CheckTaiKhoanHoatDong`): kiểm tra `trang_thai` / `deleted_at` khi dùng trực tiếp (hoặc thu hồi token khi Admin khóa tài khoản — **403 ACCOUNT_LOCKED**).
+   - `doi.mat.khau` (`YeuCauDoiMatKhau`): khi `must_change_password = true`, chỉ cho phép đi qua `/api/auth/me`, `/api/auth/change-password`, `/api/auth/logout`; các API khác trả **403 MUST_CHANGE_PASSWORD**.
+   - `vai.tro:...` (`CheckVaiTro`): phân quyền thô ở route (so `$nguoiDung->vai_tro` với danh sách vai trò cho phép, sai → **403 FORBIDDEN**).
+2. **Tầng Validation (`FormRequest`):** Validate dữ liệu đầu vào trước khi vào Controller (`ValidationException` → **422 VALIDATION_ERROR**).
+3. **Tầng Phân quyền đối tượng (`Policy` & `Gate::before`):**
+   - `AppServiceProvider::boot()` đăng ký `Gate::before` cho `ADMIN` bỏ qua mọi Policy (`FR-01.04`), bảo vệ chi tiết mức bản ghi qua 6 lớp Policy (`LopHocPhanPolicy`, `SinhVienPolicy`, `LopHanhChinhPolicy`, `DiemPolicy`, `DiemDanhPolicy`, `LichThiPolicy`). Từ chối → `AuthorizationException` → **403 FORBIDDEN**.
+4. **Tầng Nghiệp vụ (`Service` + `DB::transaction` + `LoiNghiepVu`):** Thực thi toàn bộ quy tắc trạng thái (khóa kỳ `CLOSED`, khóa điểm `daChotDiem()`, trùng lịch, sĩ số), ném `LoiNghiepVu` (409/422) khi vi phạm.
+5. **Tầng Phản hồi (`Resource` + `ApiResponseTrait`):** Chuẩn hóa JSON envelope `{ success, message, data, meta?, links? }`.
+
+### 11.2. Tóm tắt đánh giá tối ưu DB, Kiến trúc BE & FE
+
+- **Cơ sở dữ liệu (MySQL 8.4.11, 21 bảng nghiệp vụ, InnoDB):** Tốt ở khía cạnh toàn vẹn (`54` khóa ngoại, `22` unique gồm `5` unique ghép, `82` index, soft-delete đồng bộ 13 bảng). Điểm cần tối ưu thêm khi tăng tải: bổ sung `3` index còn thiếu cho dashboard (`docs/03-data-model.md` §5.7), gom query để giảm số truy vấn cho dashboard sinh viên (P3) và bỏ N+1 khi đọc chuyên cần từ bảng `diem_danh` 86k dòng (S4).
+- **Kiến trúc Backend (Laravel 13 REST + Controller mỏng + Service + Policy + Resource):** Ranh giới phân tầng rõ ràng, dễ bảo trì và mở rộng module mới nhờ `LoiNghiepVu`, `ApiResponseTrait`, và phân quyền hai lớp. Điểm kỹ thuật cần xử lý theo lộ trình mục §9: dọn route trùng ở `/semesters` (S1), gộp logic trùng lịch về một nơi dùng `ScheduleService` (S3), chuyển transaction rải rác ở 3 controller về Service (G5).
+- **Kiến trúc Frontend (Angular 22 Standalone + Signals + Route-based Lazy Loading):** Tổ chức sạch theo `core/` (auth, interceptors, guards, layout, mock), `shared/ui/` (component tái sử dụng + `AppToastService`), `features/` và `routes/` tách nhóm sở hữu nên dễ bảo trì & phát triển song song. Điểm cần tối ưu thêm về hiệu năng runtime: bật `ChangeDetectionStrategy.OnPush` rộng rãi (mới `4/85` component), tách bundle Material / dùng `@defer` (đưa initial bundle từ ~588 kB về dưới budget 500 kB), và cấu hình `fileReplacements` cho `environment.prod.ts` (P1, S6–S9).
+
+---
+

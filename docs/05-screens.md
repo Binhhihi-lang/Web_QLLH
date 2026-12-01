@@ -70,10 +70,10 @@ src/app/
 
 ```
 /                     → redirect theo vai trò
-/dang-nhap            → chuyển tiếp đến cổng quản trị (tương thích route cũ)
-/dang-nhap/admin      → SCR-01A (ADMIN)
-/dang-nhap/giang-vien → SCR-01B (GIANG_VIEN)
-/dang-nhap/sinh-vien  → SCR-01C (SINH_VIEN, dùng mã sinh viên)
+/dang-nhap            → SCR-01 (cổng đăng nhập hợp nhất: email hoặc mã sinh viên)
+/dang-nhap/admin      → redirect về /dang-nhap (tương thích ngược)
+/dang-nhap/giang-vien → redirect về /dang-nhap (tương thích ngược)
+/dang-nhap/sinh-vien  → redirect về /dang-nhap (tương thích ngược)
 /doi-mat-khau         → SCR-02
 /tai-khoan            → SCR-02C (mọi vai trò đã đăng nhập)
 /thong-bao            → SCR-56 (mọi vai trò đã đăng nhập)
@@ -142,23 +142,9 @@ giống hệt nhau**, sửa một bên thì sửa bên kia.
 > `core/utils/menu-route-nhat-quan.spec.ts`: thêm màn mới thì phải thêm mục menu
 > với `vai_tro` khớp `data.roles` của route.
 
-Ba cổng SCR-01 gọi chung `POST /api/auth/login`: ADMIN/giảng viên gửi `email`,
-sinh viên gửi `ma_sv`; mỗi cổng có nhận diện, nội dung và màu nhấn riêng, sau đó
-đối chiếu vai trò response của backend. Phiên đăng nhập được khôi phục qua
-`GET /api/auth/me`, token Bearer được gắn vào request API và phiên bị xóa khi
-request có token nhận 401. SCR-02 gọi `POST /api/auth/change-password`; tài khoản
-có `must_change_password` chỉ được tiếp tục vào route này. Route nghiệp vụ và menu
-được lọc theo vai trò, nhưng quyền truy cập dữ liệu vẫn phải được backend kiểm tra.
-Chưa có đăng ký công khai hoặc API quên mật khẩu; người dùng liên hệ phòng đào tạo/Admin.
+Cổng đăng nhập hợp nhất SCR-01 gọi `POST /api/auth/login`: tự nhận diện đầu vào chứa `@` là `email` (Admin/Giảng viên) hoặc `ma_sv` (Sinh viên). Sau khi backend xác thực và trả thông tin `nguoi_dung`, hệ thống tự điều hướng vào dashboard theo `vai_tro` mà không yêu cầu người dùng chọn cổng trước. Phiên đăng nhập được khôi phục qua `GET /api/auth/me`, token Bearer được gắn vào request API và phiên bị xóa khi request có token nhận 401. SCR-02 gọi `POST /api/auth/change-password`; tài khoản có `must_change_password` chỉ được tiếp tục vào route này. Route nghiệp vụ và menu được lọc theo vai trò, nhưng quyền truy cập dữ liệu vẫn phải được backend kiểm tra. Chưa có đăng ký công khai hoặc API quên mật khẩu; người dùng liên hệ phòng đào tạo/Admin.
 
-Khi `environment.useMock = true`, ba cổng hiển thị nút **Điền tài khoản mẫu**
-để thử đăng nhập và vào các màn theo vai trò. Tài khoản mẫu: ADMIN
-`admin@qllh.test`, giảng viên `gv0001@university.edu.vn`, sinh viên `2000000`;
-mật khẩu dùng chung `QllhMock2026!`. Mock hỗ trợ đăng nhập, khôi phục phiên,
-đăng xuất và đổi mật khẩu; các tài khoản này chỉ dùng với mock, không dùng được
-để đăng nhập Backend thật. Dữ liệu đổi mật khẩu chỉ giữ trong bộ nhớ phiên mock,
-tải lại ứng dụng sẽ khôi phục mật khẩu mẫu ban đầu. Khi `useMock = false`, thông
-tin thử nghiệm không hiển thị.
+Khi `environment.useMock = true`, cổng đăng nhập hiển thị cụm 3 nút điền nhanh tài khoản thử nghiệm (`Quản trị`, `Giảng viên`, `Sinh viên`) để thử đăng nhập theo vai trò (`admin@qllh.test`, `gv0001@university.edu.vn`, `2000000`, mật khẩu chung `QllhMock2026!`). Khi `useMock = false`, khối thử nghiệm bị ẩn hoàn toàn.
 
 **Guard:**
 - `authGuard`: chưa đăng nhập → `/dang-nhap`.
@@ -174,9 +160,7 @@ tin thử nghiệm không hiển thị.
 
 | Mã | Màn hình | Route | Vai trò | Thành phần chính |
 |---|---|---|---|---|
-| SCR-01A | Đăng nhập quản trị | `/dang-nhap/admin` | công khai | Giao diện nhận diện quản trị; email/password; xác minh role `ADMIN` |
-| SCR-01B | Đăng nhập giảng viên | `/dang-nhap/giang-vien` | công khai | Giao diện nhận diện giảng viên; email/password; xác minh role `GIANG_VIEN` |
-| SCR-01C | Đăng nhập sinh viên | `/dang-nhap/sinh-vien` | công khai | Giao diện nhận diện sinh viên; mã sinh viên/password (`ma_sv`); xác minh role `SINH_VIEN` |
+| SCR-01 | Đăng nhập hợp nhất | `/dang-nhap` (route cũ `/dang-nhap/*` redirect về đây) | công khai | Logo QLLH, một form nhập `Email hoặc mã sinh viên` + mật khẩu; tự phân loại `email`/`ma_sv` và điều hướng theo `vai_tro` |
 | SCR-02 | Đổi mật khẩu | `/doi-mat-khau` | mọi vai trò đã đăng nhập | Form gọi API, kiểm tra mật khẩu mới/xác nhận; bắt buộc khi `must_change_password = true` |
 | SCR-02B | 🆕 Ảnh đại diện | Dialog trên header (mọi trang) | mọi vai trò | Chọn ảnh → xem trước → tải lên; nút "Gỡ ảnh". Hiển thị ảnh tròn 32 px ở header, `avatar_url` null thì hiện chữ cái đầu tên trên nền màu theo vai trò |
 | SCR-02C | Tài khoản của tôi | `/tai-khoan` | mọi vai trò đã đăng nhập | ADMIN sửa tên/email; giảng viên sửa số điện thoại; sinh viên sửa số điện thoại/địa chỉ; thông tin định danh chỉ đọc |

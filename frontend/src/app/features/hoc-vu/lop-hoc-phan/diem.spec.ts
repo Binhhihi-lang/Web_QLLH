@@ -1,6 +1,7 @@
 import { ActivatedRoute } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { CauHinhService } from '@core/services/cau-hinh.service';
 import { DongDiem, LopHocPhanService, SinhVienLop } from '@core/services/lop-hoc-phan.service';
 import { LopHocPhanDiem } from './diem';
@@ -13,6 +14,7 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
     layDiem: () => any;
     capNhatDiem: (id: number, diem: DongDiem[]) => any;
     chotDiem: () => any;
+    moKhoaDiem: (id: number, lyDo: string) => any;
   };
   let mockCauHinhService: { lay: (hocKyId: number) => any };
 
@@ -47,17 +49,27 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
     };
   }
 
-  async function taoTrang(danhSach: DongDiem[], cauHinh?: object) {
+  async function taoTrang(
+    danhSach: DongDiem[],
+    cauHinh?: object,
+    options?: { vaiTro?: 'ADMIN' | 'GIANG_VIEN'; daChot?: boolean; trangThaiHocKy?: 'ONGOING' | 'CLOSED' },
+  ) {
     mockService = {
       layMot: () =>
         of({
           id: 7,
-          da_chot_diem: false,
-          hoc_ky: { id: 21, nam_hoc: '2026-2027' },
+          da_chot_diem: options?.daChot ?? false,
+          hoc_ky: {
+            id: 21,
+            nam_hoc: '2026-2027',
+            trang_thai: options?.trangThaiHocKy ?? 'ONGOING',
+            ngay_bat_dau_nhap_diem: '2026-01-01',
+          },
         }),
       layDiem: () => of(danhSach),
       capNhatDiem: vi.fn((_id: number, diem: DongDiem[]) => of(diem)),
       chotDiem: () => of({ id: 7, da_chot_diem: true }),
+      moKhoaDiem: vi.fn(() => of({ id: 7, da_chot_diem: false })),
     };
     mockCauHinhService = {
       lay: (_hocKyId: number) =>
@@ -112,6 +124,12 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
       providers: [
         { provide: LopHocPhanService, useValue: mockService },
         { provide: CauHinhService, useValue: mockCauHinhService },
+        {
+          provide: AuthService,
+          useValue: {
+            nguoiDung: () => ({ id: 1, name: 'Test', email: 't@e.vn', vai_tro: options?.vaiTro ?? 'GIANG_VIEN' }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => '7' } } },
@@ -309,5 +327,25 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
     const than = fixture.nativeElement as HTMLElement;
     expect(than.querySelector('app-search-input')).toBeNull();
     expect(than.textContent).toContain('chưa có sinh viên đăng ký');
+  });
+
+  it('cho phép ADMIN mở khóa điểm khi lớp đã chốt và học kỳ chưa đóng', async () => {
+    await taoTrang([dongDiem(1, 'SV000001', 'Nguyễn Văn An')], undefined, {
+      vaiTro: 'ADMIN',
+      daChot: true,
+      trangThaiHocKy: 'ONGOING',
+    });
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Mở khóa điểm');
+
+    component.moHopMoKhoa();
+    expect(component.dangMoKhoa()).toBe(true);
+
+    component.lyDoMoKhoa = 'Phúc khảo điểm cuối kỳ';
+    component.xacNhanMoKhoa();
+
+    expect(mockService.moKhoaDiem).toHaveBeenCalledWith(7, 'Phúc khảo điểm cuối kỳ');
+    expect(component.daChot()).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ use App\Exceptions\LoiNghiepVu;
 use App\Models\BuoiHoc;
 use App\Models\DangKyHocPhan;
 use App\Models\DiemDanh;
+use App\Models\HocKy;
 use App\Models\LopHocPhan;
 use App\Models\NhatKy;
 use App\Models\User;
@@ -22,7 +23,7 @@ class QuanLyDiemDanhService
     {
         $buoiHoc->loadMissing([
             'lopHocPhan.monHoc',
-            'lopHocPhan.hocKy',
+            'lopHocPhan.hocKy.quyDoiDiem',
             'phongHoc',
         ]);
 
@@ -37,7 +38,7 @@ class QuanLyDiemDanhService
             abort(403, 'Bạn không có quyền thực hiện chức năng này.');
         }
 
-        $coTheSua = $this->kiemTraCoTheSua($buoiHoc);
+        $coTheSua = $this->kiemTraCoTheSua($buoiHoc, $user);
 
         // BR-21: Lấy danh sách đăng ký hiệu lực tại thời điểm buổi học
         // Bao gồm: Đăng ký ACTIVE (có dang_ky_luc <= kết thúc buổi)
@@ -122,7 +123,7 @@ class QuanLyDiemDanhService
      */
     public function luuDiemDanh(BuoiHoc $buoiHoc, array $danhSachDiemDanh, User $user): array
     {
-        $buoiHoc->loadMissing(['lopHocPhan.hocKy']);
+        $buoiHoc->loadMissing(['lopHocPhan.hocKy.quyDoiDiem']);
         $lop = $buoiHoc->lopHocPhan;
 
         // Phân quyền: ADMIN hoặc GIANG_VIEN phụ trách
@@ -134,7 +135,7 @@ class QuanLyDiemDanhService
             abort(403, 'Bạn không có quyền thực hiện chức năng này.');
         }
 
-        $this->chanNeuKhongTheDiemDanh($buoiHoc);
+        $this->chanNeuKhongTheDiemDanh($buoiHoc, $user);
 
         // Kiểm tra tất cả dang_ky_hoc_phan_id thuộc về lớp học phần này
         $hopLeIds = DangKyHocPhan::query()
@@ -334,14 +335,21 @@ class QuanLyDiemDanhService
         return $danhSach;
     }
 
-    private function kiemTraCoTheSua(BuoiHoc $buoiHoc): bool
+    private function kiemTraCoTheSua(BuoiHoc $buoiHoc, ?User $user = null): bool
     {
-        return $this->coTheDiemDanh($buoiHoc);
+        return $this->coTheDiemDanh($buoiHoc, $user);
     }
 
-    private function chanNeuKhongTheDiemDanh(BuoiHoc $buoiHoc): void
+    private function chanNeuKhongTheDiemDanh(BuoiHoc $buoiHoc, ?User $user = null): void
     {
-        if ($buoiHoc->lopHocPhan->trang_thai === LopHocPhan::CANCELLED) {
+        $lop = $buoiHoc->lopHocPhan;
+        $hocKy = $lop?->hocKy;
+
+        if ($hocKy?->trang_thai === HocKy::CLOSED) {
+            throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể điểm danh.', 409);
+        }
+
+        if ($lop->trang_thai === LopHocPhan::CANCELLED) {
             throw new LoiNghiepVu('ATTENDANCE_NOT_ALLOWED', 'Lớp học phần đã hủy, không thể điểm danh.', 409);
         }
 
@@ -349,17 +357,40 @@ class QuanLyDiemDanhService
             throw new LoiNghiepVu('ATTENDANCE_NOT_ALLOWED', 'Buổi học đã hủy, không thể điểm danh.', 409);
         }
 
-        if (! $this->coTheDiemDanh($buoiHoc)) {
+        if ($hocKy === null
+            || $buoiHoc->ngay_hoc->lt($hocKy->ngay_bat_dau)
+            || $buoiHoc->ngay_hoc->gt($hocKy->ngay_ket_thuc)) {
             throw new LoiNghiepVu(
                 'ATTENDANCE_NOT_ALLOWED',
                 'Chỉ được điểm danh cho buổi đã diễn ra trong khoảng thời gian của học kỳ.',
                 409,
             );
         }
+
+        $ketThucBuoi = $buoiHoc->ngay_hoc->copy()->setTimeFromTimeString($buoiHoc->gio_ket_thuc);
+        if (now()->lt($ketThucBuoi)) {
+            throw new LoiNghiepVu(
+                'ATTENDANCE_NOT_ALLOWED',
+                'Chỉ được điểm danh cho buổi đã diễn ra trong khoảng thời gian của học kỳ.',
+                409,
+            );
+        }
+
+        if ($user !== null && ! $user->laAdmin()) {
+            $soNgay = $buoiHoc->soNgayChoPhepDiemDanh($hocKy);
+            $hanChot = $ketThucBuoi->copy()->addDays($soNgay);
+            if (now()->gt($hanChot)) {
+                throw new LoiNghiepVu(
+                    'ATTENDANCE_EDIT_EXPIRED',
+                    "Đã quá thời hạn {$soNgay} ngày điểm danh kể từ khi buổi học kết thúc. Chỉ Quản trị viên mới có thể chỉnh sửa.",
+                    409,
+                );
+            }
+        }
     }
 
-    private function coTheDiemDanh(BuoiHoc $buoiHoc): bool
+    private function coTheDiemDanh(BuoiHoc $buoiHoc, ?User $user = null): bool
     {
-        return $buoiHoc->coTheDiemDanh();
+        return $buoiHoc->coTheDiemDanh($user);
     }
 }

@@ -9,6 +9,7 @@ import {
   laKhoangQuyDoiDiem,
   laTrongSoDiem,
 } from '@core/models/he-thong.model';
+import { AuthService } from '@core/auth/auth.service';
 import { CauHinhService } from '@core/services/cau-hinh.service';
 import { DongDiem, LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { TrangThaiHocKy } from '@core/models/dao-tao.model';
@@ -76,9 +77,60 @@ import { SearchInput } from '@shared/ui/search-input';
               [loading]="dangLuu()"
               ><span class="material-icons" aria-hidden="true">lock</span> Chốt điểm</app-button
             >
+          } @else if (laAdmin() && trangThaiHocKy() !== 'CLOSED') {
+            <app-button
+              variant="secondary"
+              size="sm"
+              (click)="moHopMoKhoa()"
+              [loading]="dangLuu()"
+              ><span class="material-icons" aria-hidden="true">lock_open</span> Mở khóa điểm</app-button
+            >
           }
         </div>
       </section>
+
+      @if (dangMoKhoa()) {
+        <div class="lop-phu-modal" (click)="dongHopMoKhoa()">
+          <section
+            class="hop-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tieu-de-mo-khoa"
+            (click)="$event.stopPropagation()"
+          >
+            <header class="dau-modal">
+              <div>
+                <h2 id="tieu-de-mo-khoa">Mở khóa bảng điểm</h2>
+                <p>Học kỳ vẫn chưa đóng. Nhập lý do mở khóa để giảng viên có thể chỉnh sửa điểm.</p>
+              </div>
+              <button type="button" class="dong-modal" aria-label="Đóng" (click)="dongHopMoKhoa()">
+                <span class="material-icons" aria-hidden="true">close</span>
+              </button>
+            </header>
+            <label class="truong-ly-do">
+              <span>Lý do mở khóa điểm *</span>
+              <textarea
+                rows="3"
+                maxlength="500"
+                placeholder="VD: Giảng viên cập nhật bổ sung điểm phúc khảo hoặc điểm thi bù."
+                [(ngModel)]="lyDoMoKhoa"
+                name="ly-do-mo-khoa"
+              ></textarea>
+            </label>
+            <footer class="chan-modal">
+              <app-button variant="secondary" (click)="dongHopMoKhoa()" [disabled]="dangLuu()">Hủy</app-button>
+              <app-button
+                variant="primary"
+                (click)="xacNhanMoKhoa()"
+                [disabled]="!lyDoMoKhoa.trim()"
+                [loading]="dangLuu()"
+              >
+                Xác nhận mở khóa
+              </app-button>
+            </footer>
+          </section>
+        </div>
+      }
       @if (diemHienThi().length) {
         <div class="bang">
           <table>
@@ -239,9 +291,77 @@ import { SearchInput } from '@shared/ui/search-input';
     .empty {
       color: var(--color-ink-muted);
     }
+    .lop-phu-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .hop-modal {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      gap: 16px;
+      padding: 22px;
+      border-radius: var(--radius-lg);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-lg);
+    }
+    .dau-modal {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .dau-modal h2 {
+      margin: 0;
+      font-size: var(--text-h3);
+      color: var(--color-ink);
+    }
+    .dau-modal p {
+      margin: 6px 0 0;
+      font-size: var(--text-small);
+      color: var(--color-ink-muted);
+    }
+    .dong-modal {
+      background: transparent;
+      border: none;
+      color: var(--color-ink-muted);
+      cursor: pointer;
+      padding: 4px;
+    }
+    .truong-ly-do {
+      display: grid;
+      gap: 6px;
+      font-size: var(--text-small);
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+    .truong-ly-do textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1.5px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      font: 400 var(--text-small) var(--font-body);
+      resize: vertical;
+    }
+    .chan-modal {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
   `,
 })
 export class LopHocPhanDiem {
+  private readonly auth = inject(AuthService);
   private readonly service = inject(LopHocPhanService);
   private readonly cauHinhService = inject(CauHinhService);
   private readonly toast = inject(AppToastService);
@@ -255,6 +375,9 @@ export class LopHocPhanDiem {
   readonly dangTai = signal(true);
   readonly dangLuu = signal(false);
   readonly daChot = signal(false);
+  readonly dangMoKhoa = signal(false);
+  lyDoMoKhoa = '';
+  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly ngayBatDauNhapDiem = signal<string | null>(null);
   readonly trangThaiHocKy = signal<TrangThaiHocKy | null>(null);
   readonly coTheNhapDiem = computed(() => {
@@ -502,6 +625,38 @@ export class LopHocPhanDiem {
       },
       error: (error: { error?: { message?: string } }) => {
         const msg = error.error?.message ?? 'Không chốt được điểm.';
+        this.loi.set(msg);
+        this.toast.hien(msg, 'danger');
+        this.dangLuu.set(false);
+      },
+    });
+  }
+
+  moHopMoKhoa(): void {
+    if (!this.laAdmin() || !this.daChot() || this.trangThaiHocKy() === 'CLOSED') return;
+    this.lyDoMoKhoa = '';
+    this.dangMoKhoa.set(true);
+  }
+
+  dongHopMoKhoa(): void {
+    if (this.dangLuu()) return;
+    this.dangMoKhoa.set(false);
+  }
+
+  xacNhanMoKhoa(): void {
+    const lyDo = this.lyDoMoKhoa.trim();
+    if (!lyDo || this.dangLuu()) return;
+    this.dangLuu.set(true);
+    this.loi.set('');
+    this.service.moKhoaDiem(this.id, lyDo).subscribe({
+      next: (lop) => {
+        this.daChot.set(lop.da_chot_diem);
+        this.dangLuu.set(false);
+        this.dangMoKhoa.set(false);
+        this.toast.hien('Đã mở khóa điểm lớp học phần.', 'success');
+      },
+      error: (error: { error?: { message?: string } }) => {
+        const msg = error.error?.message ?? 'Không mở khóa được điểm.';
         this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         this.dangLuu.set(false);

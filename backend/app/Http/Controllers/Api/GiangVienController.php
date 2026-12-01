@@ -93,7 +93,12 @@ class GiangVienController extends Controller
         $this->kiemTraSoHuu($request, $giangVien);
 
         if ($request->user()->laGiangVien()) {
-            $giangVien->update($request->validated());
+            $duLieu = $request->validated();
+            if (array_key_exists('avatar_url', $duLieu)) {
+                $giangVien->user?->update(['avatar_url' => $duLieu['avatar_url']]);
+                unset($duLieu['avatar_url']);
+            }
+            $giangVien->update($duLieu);
             $giangVien = $giangVien->fresh(['user', 'nganh']);
         } else {
             $giangVien = $this->service->capNhatGiangVien($giangVien, $request->validated());
