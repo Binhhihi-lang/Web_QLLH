@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
-  apiBaseUrl: '/api',
-  useMock: true,
+  /** Cập nhật đúng URL Backend sau khi deploy lên Render */
+  apiBaseUrl: 'https://qllh-backend.onrender.com/api',
+  useMock: false,
 };
