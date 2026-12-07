@@ -42,7 +42,7 @@ const CAU_HINH_CONG: Record<VaiTro, CauHinhCongDangNhap> = {
     nhanTaiKhoan: 'Mã sinh viên hoặc Email',
     placeholderTaiKhoan: 'SV2026001 hoặc sv@university.edu.vn',
     goiYInput: 'Chỉ tài khoản có vai trò Sinh viên mới được phép truy cập cổng này.',
-    anhNen: '/images/login-student-bg.jpg',
+    anhNen: '/images/login-student-bg.jpg?v=2',
     lopPhuGradient:
       'linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.04) 45%, rgba(15, 23, 42, 0.62) 100%)',
     mauChinh: '#1d4ed8',

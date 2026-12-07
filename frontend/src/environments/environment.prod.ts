@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  /** Cập nhật đúng URL Backend sau khi deploy lên Render */
+  /** Backend API trên Render (dùng cho bản deploy Cloudflare Workers) */
   apiBaseUrl: 'https://qllh-backend.onrender.com/api',
   useMock: false,
 };
