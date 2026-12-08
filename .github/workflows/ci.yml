@@ -49,7 +49,7 @@ jobs:
         run: php vendor/bin/pint --test
 
       - name: Run PHPUnit tests
-        run: php artisan test
+        run: php -d memory_limit=512M artisan test
 
   frontend:
     name: Frontend (Angular Build + Vitest)

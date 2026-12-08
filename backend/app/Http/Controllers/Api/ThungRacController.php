@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\ThungRacService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -56,7 +57,7 @@ class ThungRacController extends Controller
     public function restore(Request $request, string $type, int $id): JsonResponse
     {
         try {
-            /** @var \App\Models\User $user */
+            /** @var User $user */
             $user = $request->user();
             $record = $this->service->khoiPhuc($type, $id, $user);
 
@@ -70,4 +71,3 @@ class ThungRacController extends Controller
         }
     }
 }
-

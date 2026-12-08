@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\LoiNghiepVu;
 use App\Models\CauHinh;
 use App\Models\HocKy;
 use App\Models\QuyDoiDiem;
@@ -70,7 +71,7 @@ class QuanLyCauHinhService
         return DB::transaction(function () use ($duLieu, $hocKyId): array {
             $hocKy = HocKy::query()->lockForUpdate()->findOrFail((int) $hocKyId);
             if ($hocKy->trang_thai !== HocKy::UPCOMING) {
-                throw new \App\Exceptions\LoiNghiepVu(
+                throw new LoiNghiepVu(
                     'SEMESTER_CONFIG_LOCKED',
                     'Chỉ được sửa cấu hình của học kỳ sắp diễn ra.',
                 );
@@ -102,10 +103,10 @@ class QuanLyCauHinhService
             QuyDoiDiem::query()->updateOrCreate(
                 ['hoc_ky_id' => $hocKy->id],
                 [
-                'trong_so' => $trongSo,
-                'bang_quy_doi' => $bangQuyDoi,
-                'so_ngay_sua_diem_danh' => $soNgay,
-                'quy_tac_lam_tron' => QuyDoiDiem::QUY_TAC_LAM_TRON,
+                    'trong_so' => $trongSo,
+                    'bang_quy_doi' => $bangQuyDoi,
+                    'so_ngay_sua_diem_danh' => $soNgay,
+                    'quy_tac_lam_tron' => QuyDoiDiem::QUY_TAC_LAM_TRON,
                 ],
             );
 

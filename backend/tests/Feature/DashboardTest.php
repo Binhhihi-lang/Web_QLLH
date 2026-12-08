@@ -100,4 +100,3 @@ class DashboardTest extends TestCase
         $this->assertContains('cho_dang_ky', $khoas);
     }
 }
-

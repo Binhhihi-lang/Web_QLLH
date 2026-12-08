@@ -341,7 +341,7 @@ class NenTangTest extends TestCase
         // (/dang-ky-cua-toi, /diem-cua-toi, /diem-danh-cua-toi) và mục
         // /dang-ky-hoc-phan: sinh viên tự đăng ký, ADMIN dùng /dang-ky.
         $this->assertSame(
-            ['/dang-ky-hoc-phan', '/dang-ky-cua-toi', '/diem-danh-cua-toi', '/diem-cua-toi'],
+            ['/chuong-trinh-hoc', '/dang-ky-hoc-phan', '/dang-ky-cua-toi', '/diem-danh-cua-toi', '/diem-cua-toi'],
             array_values(array_diff($menuSinhVien, $menuAdmin)),
         );
 

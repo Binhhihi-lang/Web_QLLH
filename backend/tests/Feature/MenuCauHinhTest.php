@@ -26,6 +26,7 @@ class MenuCauHinhTest extends TestCase
 
     public function test_danh_sach_menu_chi_tra_menu_hien_thi_phu_hop_vai_tro_va_vi_tri(): void
     {
+        Menu::query()->delete();
         Menu::factory()->create(['ten' => 'Dùng chung', 'vi_tri' => 'sidebar', 'thu_tu' => 1]);
         Menu::factory()->create([
             'ten' => 'Dành cho sinh viên',
