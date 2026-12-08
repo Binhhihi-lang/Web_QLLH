@@ -35,6 +35,7 @@ class DangKyHocPhanTest extends TestCase
         $hocKy = $this->hocKyTrongDot();
         $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
         $sinhVien = SinhVien::factory()->create();
+        $this->ganMonVaoChuongTrinh($sinhVien, $lop);
 
         $dangKyId = $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
@@ -66,6 +67,9 @@ class DangKyHocPhanTest extends TestCase
         ]);
         $sinhVien = SinhVien::factory()->create();
         $sinhVienKhac = SinhVien::factory()->create();
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopDay);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopNgoaiDot);
+        $this->ganMonVaoChuongTrinh($sinhVienKhac, $lopDay);
 
         $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopNgoaiDot->id])
@@ -88,6 +92,7 @@ class DangKyHocPhanTest extends TestCase
         $hocKy = $this->hocKyTrongDot();
         $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id, 'si_so_toi_da' => 2]);
         $sinhVien = SinhVien::factory()->count(3)->create();
+        $sinhVien->each(fn (SinhVien $sv) => $this->ganMonVaoChuongTrinh($sv, $lop));
 
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/enrollments/bulk', [
@@ -105,7 +110,8 @@ class DangKyHocPhanTest extends TestCase
     {
         $lop = LopHocPhan::factory()->create(['si_so_toi_da' => 5]);
         $lopHanhChinh = LopHanhChinh::factory()->create();
-        SinhVien::factory()->count(2)->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
+        $sinhViens = SinhVien::factory()->count(2)->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
+        $this->ganMonVaoChuongTrinh($sinhViens->first(), $lop);
 
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/enrollments/bulk', [
@@ -124,6 +130,7 @@ class DangKyHocPhanTest extends TestCase
         $hocKy = $this->hocKyTrongDot();
         $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
         $sinhVien = SinhVien::factory()->create();
+        $this->ganMonVaoChuongTrinh($sinhVien, $lop);
 
         $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/enrollments', [
@@ -217,6 +224,7 @@ class DangKyHocPhanTest extends TestCase
             'hoc_ky_id' => $hocKy->id,
             'mon_hoc_id' => $mon->id,
         ]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopDaDangKy);
 
         $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopDaDangKy->id])
@@ -226,6 +234,7 @@ class DangKyHocPhanTest extends TestCase
             ->assertJsonPath('ma_loi', 'DUPLICATE_SUBJECT_IN_SEMESTER');
 
         $lopTrungLich = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopTrungLich);
         $ngay = now()->addWeek()->toDateString();
         $phong = PhongHoc::factory()->create();
         BuoiHoc::factory()->create([
@@ -256,6 +265,7 @@ class DangKyHocPhanTest extends TestCase
 
         // ADMIN đăng ký hộ vào một lớp KHÁC môn, không vướng trùng lịch.
         $lopKhac = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopKhac);
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/enrollments', [
                 'sinh_vien_id' => $sinhVien->id,
@@ -291,6 +301,7 @@ class DangKyHocPhanTest extends TestCase
 
         // Học lại ở lớp khác của khóa dưới, cùng môn
         $lopMoi = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyMoi->id, 'mon_hoc_id' => $mon->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopMoi);
 
         $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopMoi->id])
@@ -317,6 +328,7 @@ class DangKyHocPhanTest extends TestCase
         ]);
 
         $lopMoi = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyMoi->id, 'mon_hoc_id' => $mon->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopMoi);
 
         $this->actingAs($sinhVien->user, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopMoi->id])
@@ -329,6 +341,7 @@ class DangKyHocPhanTest extends TestCase
         $hocKy = $this->hocKyTrongDot();
         $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id]);
         $sinhVien = SinhVien::factory()->create();
+        $this->ganMonVaoChuongTrinh($sinhVien, $lop);
         $dangKy = DangKyHocPhan::factory()->daHuy()->create([
             'sinh_vien_id' => $sinhVien->id,
             'lop_hoc_phan_id' => $lop->id,
@@ -444,6 +457,45 @@ class DangKyHocPhanTest extends TestCase
         $this->actingAs($svUser, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
             ->assertCreated();
+    }
+
+    private function ganMonVaoChuongTrinh(SinhVien $sinhVien, LopHocPhan $lop): void
+    {
+        $lopHanhChinh = $sinhVien->lopHanhChinh;
+        $hocKy = $lop->hocKy;
+        $namHoc = $hocKy->namBatDauNamHoc();
+
+        if ($lopHanhChinh->nam_nhap_hoc === null || $lopHanhChinh->nam_nhap_hoc > $namHoc) {
+            $lopHanhChinh->update(['nam_nhap_hoc' => $namHoc]);
+            $lopHanhChinh->refresh();
+        }
+
+        $chuongTrinh = ChuongTrinhDaoTao::query()->firstOrCreate(
+            [
+                'nganh_id' => $lopHanhChinh->nganh_id,
+                'khoa_hoc' => $lopHanhChinh->khoa_hoc,
+            ],
+            [
+                'ma_ctdt' => 'CT-'.$lopHanhChinh->nganh_id.'-'.$lopHanhChinh->khoa_hoc,
+                'ten' => 'CTĐT '.$lopHanhChinh->khoa_hoc,
+                'so_nam' => 4.0,
+                'so_ky' => 8,
+                'trang_thai' => true,
+            ],
+        );
+
+        $kyThu = max(1, (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu);
+
+        ChuongTrinhMon::query()->firstOrCreate(
+            [
+                'chuong_trinh_id' => $chuongTrinh->id,
+                'mon_hoc_id' => $lop->mon_hoc_id,
+            ],
+            [
+                'ky_thu' => min($kyThu, 8),
+                'bat_buoc' => true,
+            ],
+        );
     }
 
     private function hocKyTrongDot(): HocKy

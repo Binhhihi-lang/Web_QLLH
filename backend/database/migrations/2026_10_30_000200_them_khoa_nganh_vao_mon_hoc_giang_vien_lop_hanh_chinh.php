@@ -117,7 +117,7 @@ return new class extends Migration
         // Tập ngành cần có: tên cũ giữ nguyên; mã cũ quy về tên chuẩn nếu biết.
         $tenCanCo = array_values(array_unique(array_filter(array_merge(
             $tenNganhCu,
-            array_map(fn(string $ma) => self::TEN_THEO_MA[$ma] ?? null, $maNganhCu),
+            array_map(fn (string $ma) => self::TEN_THEO_MA[$ma] ?? null, $maNganhCu),
         ))));
 
         $maDaDung = DB::table('nganh')->pluck('ma_nganh')->all();
@@ -205,7 +205,7 @@ return new class extends Migration
         $thuTu = 2;
 
         while (in_array($ma, $maDaDung, true)) {
-            $ma = mb_substr($goc, 0, 17) . '-' . $thuTu;
+            $ma = mb_substr($goc, 0, 17).'-'.$thuTu;
             $thuTu++;
         }
 

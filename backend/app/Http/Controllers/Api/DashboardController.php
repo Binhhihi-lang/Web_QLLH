@@ -55,4 +55,3 @@ class DashboardController extends Controller
         return $request->filled('hoc_ky_id') ? $request->integer('hoc_ky_id') : null;
     }
 }
-

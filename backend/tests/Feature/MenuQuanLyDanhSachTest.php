@@ -13,6 +13,7 @@ class MenuQuanLyDanhSachTest extends TestCase
 
     public function test_admin_co_the_lay_toan_bo_menu_chua_xoa_ke_ca_menu_an_va_vai_tro_khac(): void
     {
+        Menu::query()->delete();
         $admin = User::factory()->admin()->create(['must_change_password' => false]);
         Menu::factory()->create(['ten' => 'Dùng chung']);
         Menu::factory()->create(['ten' => 'Dành cho sinh viên', 'vai_tro' => User::SINH_VIEN]);

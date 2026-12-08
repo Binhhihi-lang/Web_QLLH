@@ -26,6 +26,7 @@ class HocKyTest extends TestCase
                 'ky_thu' => 1,
                 'ngay_bat_dau' => '2027-09-01',
                 'ngay_ket_thuc' => '2027-12-31',
+                'ngay_bat_dau_nhap_diem' => '2027-12-15',
                 'mo_dang_ky_luc' => '2027-08-20 08:00:00',
                 'dong_dang_ky_luc' => '2027-08-31 17:00:00',
             ])
@@ -55,6 +56,7 @@ class HocKyTest extends TestCase
                 'ky_thu' => 3,
                 'ngay_bat_dau' => '2026-11-12',
                 'ngay_ket_thuc' => '2026-11-25',
+                'ngay_bat_dau_nhap_diem' => '2026-11-20',
                 'mo_dang_ky_luc' => '2026-11-09 09:21:00',
                 'dong_dang_ky_luc' => '2026-11-10 09:21:00',
             ])
@@ -81,6 +83,7 @@ class HocKyTest extends TestCase
             'ky_thu' => 1,
             'ngay_bat_dau' => '2029-09-03',
             'ngay_ket_thuc' => '2030-01-12',
+            'ngay_bat_dau_nhap_diem' => '2029-12-25',
             'mo_dang_ky_luc' => '2029-07-01 08:00:00',
             'dong_dang_ky_luc' => '2029-09-03 17:00:00',
         ])->assertCreated()->json('data');
@@ -128,6 +131,7 @@ class HocKyTest extends TestCase
                 'ky_thu' => 1,
                 'ngay_bat_dau' => '2027-09-01',
                 'ngay_ket_thuc' => '2027-12-31',
+                'ngay_bat_dau_nhap_diem' => '2027-12-15',
                 'mo_dang_ky_luc' => '2027-08-20 08:00:00',
                 'dong_dang_ky_luc' => '2027-09-02 17:00:00',
             ])
@@ -144,6 +148,7 @@ class HocKyTest extends TestCase
             'ky_thu' => 1,
             'ngay_bat_dau' => '2028-09-01',
             'ngay_ket_thuc' => '2028-12-31',
+            'ngay_bat_dau_nhap_diem' => '2028-12-15',
             'mo_dang_ky_luc' => '2028-08-20 08:00:00',
             'dong_dang_ky_luc' => '2028-08-31 17:00:00',
         ]);
@@ -154,6 +159,7 @@ class HocKyTest extends TestCase
             'ky_thu' => 1,
             'ngay_bat_dau' => '2028-09-01',
             'ngay_ket_thuc' => '2028-12-31',
+            'ngay_bat_dau_nhap_diem' => '2028-12-15',
             'mo_dang_ky_luc' => '2028-08-20 08:00:00',
             'dong_dang_ky_luc' => '2028-08-31 17:00:00',
         ];
@@ -300,6 +306,7 @@ class HocKyTest extends TestCase
                 'ky_thu' => 3,
                 'ngay_bat_dau' => '2026-11-12',
                 'ngay_ket_thuc' => '2026-11-25',
+                'ngay_bat_dau_nhap_diem' => '2026-11-20',
                 'mo_dang_ky_luc' => '2026-11-09 09:21:00',
                 'dong_dang_ky_luc' => '2026-11-10 09:21:00',
             ])
@@ -317,6 +324,7 @@ class HocKyTest extends TestCase
                 'ky_thu' => 3,
                 'ngay_bat_dau' => '2026-11-12',
                 'ngay_ket_thuc' => '2026-11-25',
+                'ngay_bat_dau_nhap_diem' => '2026-11-20',
                 'mo_dang_ky_luc' => '2026-11-09 09:21:00',
                 'dong_dang_ky_luc' => '2026-11-10 09:21:00',
             ])

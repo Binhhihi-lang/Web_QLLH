@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Exceptions\LoiNghiepVu;
+use App\Http\Controllers\Controller;
 use App\Http\Resources\HocKyResource;
 use App\Models\HocKy;
 use App\Models\QuyDoiDiem;
 use App\Traits\ApiResponseTrait;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class HocKyController extends Controller
 {
@@ -153,7 +153,9 @@ class HocKyController extends Controller
         }
 
         $query = HocKy::withTrashed()->where('nam_hoc', $data['nam_hoc'])->where('ky_thu', $data['ky_thu']);
-        if ($hocKy) $query->whereKeyNot($hocKy->id);
+        if ($hocKy) {
+            $query->whereKeyNot($hocKy->id);
+        }
         if ($query->exists()) {
             throw new LoiNghiepVu('VALIDATION_ERROR', 'Năm học đã có học kỳ cùng kỳ thứ.', 422, [
                 'ky_thu' => ['Mỗi năm học chỉ có một học kỳ cho từng kỳ thứ.'],

@@ -66,4 +66,3 @@ class DiemController extends Controller
         return $this->success($data);
     }
 }
-

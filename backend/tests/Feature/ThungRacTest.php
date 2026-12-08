@@ -77,4 +77,3 @@ class ThungRacTest extends TestCase
             ->assertNotFound();
     }
 }
-

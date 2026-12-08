@@ -103,7 +103,7 @@ class ThungRacService
         $record = $modelClass::onlyTrashed()->find($id);
 
         if (! $record) {
-            throw new NotFoundHttpException("Không tìm thấy bản ghi cần khôi phục trong thùng rác.");
+            throw new NotFoundHttpException('Không tìm thấy bản ghi cần khôi phục trong thùng rác.');
         }
 
         // Kiểm tra ràng buộc bản ghi cha
@@ -185,37 +185,36 @@ class ThungRacService
         if ($type === 'students' && ! empty($record->lop_hanh_chinh_id)) {
             $lopHanhChinh = LopHanhChinh::withTrashed()->find($record->lop_hanh_chinh_id);
             if ($lopHanhChinh && $lopHanhChinh->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì lớp hành chính của sinh viên đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì lớp hành chính của sinh viên đã bị xóa.');
             }
         }
 
         if ($type === 'sections') {
             if ($record->mon_hoc_id && MonHoc::withTrashed()->find($record->mon_hoc_id)?->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì môn học của lớp học phần đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì môn học của lớp học phần đã bị xóa.');
             }
             if ($record->hoc_ky_id && HocKy::withTrashed()->find($record->hoc_ky_id)?->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì học kỳ của lớp học phần đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì học kỳ của lớp học phần đã bị xóa.');
             }
             if ($record->giang_vien_id && GiangVien::withTrashed()->find($record->giang_vien_id)?->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì giảng viên phụ trách đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì giảng viên phụ trách đã bị xóa.');
             }
         }
 
         if ($type === 'sessions') {
             if ($record->lop_hoc_phan_id && LopHocPhan::withTrashed()->find($record->lop_hoc_phan_id)?->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì lớp học phần chứa buổi học đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì lớp học phần chứa buổi học đã bị xóa.');
             }
             if ($record->phong_hoc_id && PhongHoc::withTrashed()->find($record->phong_hoc_id)?->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì phòng học của buổi học đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì phòng học của buổi học đã bị xóa.');
             }
         }
 
         if ($type === 'menus' && ! empty($record->parent_id)) {
             $menuCha = Menu::withTrashed()->find($record->parent_id);
             if ($menuCha && $menuCha->trashed()) {
-                throw new HttpException(409, "Không thể khôi phục vì menu cha đã bị xóa.");
+                throw new HttpException(409, 'Không thể khôi phục vì menu cha đã bị xóa.');
             }
         }
     }
 }
-

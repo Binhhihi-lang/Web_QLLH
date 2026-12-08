@@ -113,7 +113,7 @@ class DiemDanhTest extends TestCase
         ]);
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop->id,
-            'ngay_hoc' => now()->toDateString(),
+            'ngay_hoc' => now()->subDay()->toDateString(),
             'gio_bat_dau' => '07:00',
             'gio_ket_thuc' => '09:00',
             'trang_thai' => BuoiHoc::SCHEDULED,
@@ -189,7 +189,7 @@ class DiemDanhTest extends TestCase
         ]);
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop->id,
-            'ngay_hoc' => now()->toDateString(),
+            'ngay_hoc' => now()->subDay()->toDateString(),
             'gio_bat_dau' => '07:00',
             'gio_ket_thuc' => '09:00',
             'trang_thai' => BuoiHoc::SCHEDULED,
@@ -339,7 +339,7 @@ class DiemDanhTest extends TestCase
 
         $buoiHoc = BuoiHoc::factory()->create([
             'lop_hoc_phan_id' => $lop1->id,
-            'ngay_hoc' => now()->toDateString(),
+            'ngay_hoc' => now()->subDay()->toDateString(),
             'gio_bat_dau' => '07:00',
             'gio_ket_thuc' => '09:00',
         ]);
