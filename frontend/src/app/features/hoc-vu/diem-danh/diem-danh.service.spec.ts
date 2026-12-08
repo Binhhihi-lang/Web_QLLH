@@ -31,16 +31,16 @@ describe('DiemDanhService', () => {
       .flush({ data: {} });
   });
 
-  it('unwraps data.danh_sach — the attendance payload is an object, not an array', () => {
-    let rows: unknown = null;
-    service.layDiemDanh(1201).subscribe((value) => (rows = value));
+  it('returns the attendance object containing buoi_hoc and danh_sach', () => {
+    let payload: unknown = null;
+    service.layDiemDanh(1201).subscribe((value) => (payload = value));
 
     const dong = { dang_ky_hoc_phan_id: 7, sinh_vien: { ma_sv: 'SV01' }, trang_thai: 'PRESENT', ghi_chu: null };
     http
       .expectOne((request) => request.url.endsWith('/sessions/1201/attendance'))
       .flush({ data: { buoi_hoc: { id: 1201 }, danh_sach: [dong] } });
 
-    expect(rows).toEqual([dong]);
+    expect(payload).toEqual({ buoi_hoc: { id: 1201 }, danh_sach: [dong] });
   });
 
   it('saves attendance in the required bulk request shape', () => {

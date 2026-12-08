@@ -42,6 +42,7 @@ describe('HocKyForm', () => {
     component.namHoc.set('2028-2029');
     component.ngayBatDau.set('2028-09-05');
     component.ngayKetThuc.set('2029-01-15');
+    component.ngayBatDauNhapDiem.set('2029-01-01');
     component.moDangKyLuc.set('2028-08-20T08:00');
     component.dongDangKyLuc.set('2028-09-04T17:00');
     component.gui({ preventDefault: vi.fn() } as unknown as Event);
@@ -49,6 +50,7 @@ describe('HocKyForm', () => {
     expect(service.taoMoi).toHaveBeenCalledWith(
       expect.objectContaining({
         ma_hoc_ky: '2028-1',
+        ngay_bat_dau_nhap_diem: '2029-01-01',
         mo_dang_ky_luc: '2028-08-20 08:00:00',
         dong_dang_ky_luc: '2028-09-04 17:00:00',
       }),

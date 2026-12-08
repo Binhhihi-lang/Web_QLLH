@@ -85,10 +85,10 @@ describe('LopHocPhanChiTiet — tab theo vai trò', () => {
     expect(href.some((h) => h.startsWith('/diem-danh-cua-toi'))).toBe(false);
   });
 
-  it('ADMIN cũng thấy 6 tab và vẫn có nút Sửa lớp', async () => {
+  it('ADMIN cũng thấy 5 tab quản lý lớp và vẫn có nút Sửa lớp', async () => {
     await taoTrang('ADMIN');
 
-    expect(hrefTab().length).toBe(6);
+    expect(hrefTab().length).toBe(5);
     // `app-button` render ra <button>, không phải <a>, nên kiểm bằng chữ.
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sửa lớp');
     expect(component.laAdmin()).toBe(true);

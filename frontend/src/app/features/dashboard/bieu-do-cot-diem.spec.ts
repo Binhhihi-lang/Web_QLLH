@@ -56,33 +56,29 @@ describe('BieuDoCotDiem', () => {
     TestBed.configureTestingModule({ imports: [BieuDoCotDiem] });
   });
 
-  it('khung cuộn khai clip ở trục dọc để không cắt tooltip', () => {
-    // Để trống thì trình duyệt tự đổi `visible` thành `auto` và cắt tooltip
-    // (đo được: mất 11px mép trên).
+  it('khung cuộn hỗ trợ cuộn ngang và không cắt tooltip theo trục dọc', () => {
     tao(3);
     const khoi = layKhoi(docCss(), '.khung-cuon {');
     expect(khoi).toContain('overflow-x: auto');
-    expect(khoi).toContain('overflow-y: clip');
+    expect(khoi).toContain('overflow-y: visible');
   });
 
-  it('tooltip chặn toạ độ dọc bằng min() để không vượt mép trên cột', () => {
+  it('tooltip đặt nổi trên cột bằng z-index cao và vị trí động theo chiều cao nhãn', () => {
     tao(3);
     const khoi = layKhoi(docCss(), '.khoi-tooltip {');
-    expect(khoi).toContain('bottom: min(');
-    expect(khoi).toContain('calc(100% - var(--tt-cao))');
+    expect(khoi).toContain('bottom: calc(var(--cao-nhan, var(--cao)) + 24px)');
+    expect(khoi).toContain('z-index: 50');
+    expect(khoi).toContain('pointer-events: none');
   });
 
-  it('cột sát mép dán tooltip vào mép thay vì căn giữa', () => {
+  it('tooltip căn giữa theo cột và hiện lên khi hover hoặc focus', () => {
     tao(3);
     const css = docCss();
-    // Quy tắc gộp hai selector, nên tìm theo TẬP selector chứ không theo một.
-    const dau = layKhoi(css, '.nhom-cot:first-child .khoi-tooltip,');
-    const cuoi = layKhoi(css, '.nhom-cot:last-child .khoi-tooltip,');
-    expect(dau).toContain('left: 0');
-    expect(cuoi).toContain('right: 0');
-    // Căn giữa bị gỡ ở cả hai phía, nếu không nửa tooltip vẫn tràn viewport.
-    expect(dau).toContain('translateX(0)');
-    expect(cuoi).toContain('translateX(0)');
+    const tooltip = layKhoi(css, '.khoi-tooltip {');
+    const hien = layKhoi(css, '.nhom-cot:hover .khoi-tooltip,');
+    expect(tooltip).toContain('left: 50%');
+    expect(hien).toContain('opacity: 1');
+    expect(hien).toContain('visibility: visible');
   });
 
   it('vẽ đủ số cột theo dữ liệu và giữ bề rộng tối thiểu 56px mỗi cột', () => {
