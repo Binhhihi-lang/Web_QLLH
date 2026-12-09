@@ -16,7 +16,7 @@ import { Component, ElementRef, computed, input, output, signal, viewChild } fro
       <div class="than-avatar">
         <div class="xem-truoc" [attr.aria-label]="'Xem trước ' + nhan()">
           @if (giaTri() && !loiAnh()) {
-            <img [src]="giaTri()!" alt="" (error)="loiAnh.set(true)" />
+            <img [src]="giaTri()!" alt="" referrerpolicy="no-referrer" (error)="loiAnh.set(true)" />
           } @else {
             <span>{{ chuVietTat() }}</span>
           }

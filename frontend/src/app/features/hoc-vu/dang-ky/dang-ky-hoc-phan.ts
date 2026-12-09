@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AuthService } from '@core/auth/auth.service';
-import { LopHocPhan } from '@core/models/dao-tao.model';
+import { LichHocTomTat, LopHocPhan } from '@core/models/dao-tao.model';
 import { ChuongTrinhDaoTao, ChuongTrinhMon, ChuongTrinhService } from '@core/services/chuong-trinh.service';
 import { BuoiLich, LichHocService } from '@core/services/lich-hoc.service';
 import { LopHocPhanService, TuyChon } from '@core/services/lop-hoc-phan.service';
@@ -17,8 +17,14 @@ import { LoadingState } from '@shared/ui/loading';
 import { PageHeader } from '@shared/ui/page-header';
 import { StatusBadge } from '@shared/ui/status-badge';
 
-type Tab = 'moi' | 'nguyen-vong' | 'hoc-lai';
+type Tab = 'moi' | 'hoc-lai' | 'cai-thien';
 type TinhTrangTrung = 'trung' | 'khong' | 'chua-ro';
+
+interface ThongTinCaiThien {
+  diemChu: string | null;
+  diemTongKet: number | null;
+  diemHe4: number | null;
+}
 
 interface HocKyChon extends TuyChon {
   nam_hoc?: string;
@@ -66,7 +72,9 @@ interface HocKyChon extends TuyChon {
       <app-alert muc="success">{{ thongBao() }}</app-alert>
     }
 
-    @if (!dangTaiHocKy() && !coDotDangKy()) {
+    @if (dangTaiHocKy()) {
+      <app-loading-state label="Đang tải đợt đăng ký…" />
+    } @else if (!coDotDangKy()) {
       <app-empty-state
         icon="event_busy"
         title="Hiện chưa có đợt đăng ký học phần nào đang mở"
@@ -89,7 +97,7 @@ interface HocKyChon extends TuyChon {
           <app-alert muc="warning">
             Bạn thuộc chương trình <b>{{ tenChuongTrinh(ct) }}</b> — đã kết thúc lộ trình chính khóa
             <b>{{ soKyToiDa() }} học kỳ</b>, hiện còn <b>{{ soMonNo() }} môn</b> chưa hoàn thành / cần học lại.
-            Vui lòng đăng ký lớp trả nợ môn tại tab <b>Học lại</b> hoặc <b>Môn nguyện vọng</b>.
+            Vui lòng đăng ký lớp trả nợ môn tại tab <b>Học lại</b> hoặc đăng ký nâng điểm tại tab <b>Học cải thiện</b>.
             @if (kyDangChon(); as ky) {
               @if (ky.trang_thai === 'UPCOMING') {
                 Đợt đăng ký đang mở nếu còn trong thời hạn.
@@ -100,11 +108,15 @@ interface HocKyChon extends TuyChon {
           </app-alert>
         } @else {
           <app-alert muc="info">
-            Bạn thuộc chương trình <b>{{ tenChuongTrinh(ct) }}</b> — đang ở
-            <b>học kỳ thứ {{ kyThuCt() }}</b> (lộ trình {{ soKyToiDa() }} kỳ) của chương trình
-            @if (kyThuCt() === soKyToiDa()) {
-              <span>(kỳ cuối: Thực tập và Đồ án tốt nghiệp)</span>
-            }.
+            Bạn thuộc chương trình <b>{{ tenChuongTrinh(ct) }}</b>
+            @if (kyThuCt() !== null) {
+              — đang ở <b>học kỳ thứ {{ kyThuCt() }}</b> (lộ trình {{ soKyToiDa() }} kỳ) của chương trình
+              @if (kyThuCt() === soKyToiDa()) {
+                <span>(kỳ cuối: Thực tập và Đồ án tốt nghiệp)</span>
+              }.
+            } @else {
+              (lộ trình {{ soKyToiDa() }} kỳ).
+            }
             @if (monHocLai().length > 0) {
               Hiện còn <b>{{ monHocLai().length }} môn</b> cần học lại ở tab Học lại.
             }
@@ -133,18 +145,9 @@ interface HocKyChon extends TuyChon {
             [attr.aria-selected]="tab() === 'moi'"
             (click)="doiTab('moi')"
           >
-            {{ daHoanThanhChuongTrinh() ? 'Tổng kết chương trình' : 'Theo tiến độ (Kỳ ' + kyThuCt() + ')' }}
+            {{ nhanTabTienDo() }}
           </button>
         }
-        <button
-          type="button"
-          role="tab"
-          [class.chon]="tab() === 'nguyen-vong'"
-          [attr.aria-selected]="tab() === 'nguyen-vong'"
-          (click)="doiTab('nguyen-vong')"
-        >
-          Môn nguyện vọng {{ kyDangChon()?.ky_thu === 3 ? '(Kỳ hè)' : '' }}
-        </button>
         <button
           type="button"
           role="tab"
@@ -155,6 +158,18 @@ interface HocKyChon extends TuyChon {
           Học lại
           @if (monHocLai().length > 0) {
             <span class="dem-tab">{{ monHocLai().length }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.chon]="tab() === 'cai-thien'"
+          [attr.aria-selected]="tab() === 'cai-thien'"
+          (click)="doiTab('cai-thien')"
+        >
+          Học cải thiện
+          @if (monCaiThien().length > 0) {
+            <span class="dem-tab">{{ monCaiThien().length }}</span>
           }
         </button>
       </div>
@@ -181,7 +196,9 @@ interface HocKyChon extends TuyChon {
         </app-empty-state>
       } @else {
         <div class="dau-bang">
-          <h3>Môn của kỳ {{ kyThuCt() }} — chọn môn để xem lớp</h3>
+          <h3>
+            {{ kyThuCt() !== null ? 'Môn của kỳ ' + kyThuCt() : 'Môn theo tiến độ' }} — chọn môn để xem lớp
+          </h3>
         </div>
 
         @if (monCuaKy().length === 0) {
@@ -220,45 +237,56 @@ interface HocKyChon extends TuyChon {
           </div>
         }
       }
-    } @else if (tab() === 'nguyen-vong') {
+    } @else if (tab() === 'cai-thien') {
       <div class="dau-bang">
-        <h3>Môn mở theo nguyện vọng trong học kỳ này</h3>
+        <h3>Học cải thiện (môn đã đạt dưới điểm C)</h3>
       </div>
 
-      @if (dangTaiNguyenVong()) {
-        <app-loading-state label="Đang tải danh sách môn mở theo nguyện vọng…" />
-      } @else if (monNguyenVong().length === 0) {
+      @if (dangTaiDiem()) {
+        <app-loading-state label="Đang tải kết quả học tập…" />
+      } @else if (monCaiThien().length === 0) {
         <app-empty-state
-          icon="menu_book"
-          title="Học kỳ này chưa có môn mở theo nguyện vọng"
-          description="Nhà trường chưa mở lớp môn học theo nguyện vọng nào cho học kỳ này."
+          icon="trending_up"
+          title="Không có môn nào dưới điểm C"
+          description="Bạn không có môn đạt điểm D hoặc D+ cần học cải thiện trong các học kỳ đã có điểm."
         />
       } @else {
         <p class="goi-y">
-          Danh sách các môn học nhà trường đang mở lớp trong học kỳ này (bao gồm các lớp mở lẻ LOPNV). Chọn môn để xem lớp và đăng ký.
+          @if (kyDangChon()?.ky_thu === 3) {
+            Học kỳ 3 chỉ đăng ký các lớp nguyện vọng lẻ do quản trị viên mở. Chọn môn bên dưới để xem lớp đang mở.
+          } @else {
+            Các môn dưới đây bạn đã đạt nhưng điểm tổng kết dưới C (D / D+). Chọn môn để xem lớp đang mở học cải thiện.
+          }
         </p>
         <div class="bang-cuon">
           <table class="bang-mon">
             <thead>
               <tr>
                 <th>Môn học/học phần</th>
+                <th>Điểm hiện tại</th>
                 <th class="can-phai">Số tín chỉ</th>
               </tr>
             </thead>
             <tbody>
-              @for (m of monNguyenVong(); track m.mon_hoc.id) {
+              @for (item of monCaiThien(); track item.mon.mon_hoc.id) {
                 <tr
                   class="dong-chon"
-                  [class.dang-chon]="monDangChon()?.mon_hoc?.id === m.mon_hoc.id"
+                  [class.dang-chon]="monDangChon()?.mon_hoc?.id === item.mon.mon_hoc.id"
                   tabindex="0"
-                  (click)="chonMon(m)"
-                  (keydown.enter)="chonMon(m)"
+                  (click)="chonMon(item.mon)"
+                  (keydown.enter)="chonMon(item.mon)"
                 >
                   <td>
-                    <span class="ma-mon">{{ m.mon_hoc.ma_mon }}</span>
-                    <span class="ten-mon">{{ m.mon_hoc.ten_mon }}</span>
+                    <span class="ma-mon">{{ item.mon.mon_hoc.ma_mon }}</span>
+                    <span class="ten-mon">{{ item.mon.mon_hoc.ten_mon }}</span>
                   </td>
-                  <td class="can-phai">{{ m.mon_hoc.so_tin_chi }}</td>
+                  <td>
+                    <span class="ma-mon">{{ item.diem.diemChu ?? 'D' }}</span>
+                    @if (item.diem.diemTongKet !== null) {
+                      <span> ({{ item.diem.diemTongKet }})</span>
+                    }
+                  </td>
+                  <td class="can-phai">{{ item.mon.mon_hoc.so_tin_chi }}</td>
                 </tr>
               }
             </tbody>
@@ -276,7 +304,11 @@ interface HocKyChon extends TuyChon {
         />
       } @else {
         <p class="goi-y">
-          Các môn dưới đây bạn chưa đạt. Chọn một môn để xem lớp đang mở trong học kỳ này.
+          @if (kyDangChon()?.ky_thu === 3) {
+            Học kỳ 3 chỉ đăng ký các lớp nguyện vọng lẻ do quản trị viên mở. Chọn môn chưa đạt bên dưới để xem lớp đang mở.
+          } @else {
+            Các môn dưới đây bạn chưa đạt. Chọn một môn để xem lớp học ghép khóa dưới đang mở trong học kỳ này.
+          }
         </p>
         <div class="bang-cuon">
           <table class="bang-mon">
@@ -351,9 +383,9 @@ interface HocKyChon extends TuyChon {
                       <td class="mono">{{ l.ma_lop_hp }}</td>
                       <td>{{ l.giang_vien ? l.giang_vien.ho_ten : 'Chưa phân công' }}</td>
                       <td class="can-phai">{{ l.si_so_hien_tai }}/{{ l.si_so_toi_da }}</td>
-                      <td class="mono nowrap">{{ moTaLich(l.id) }}</td>
+                      <td class="mono nowrap">{{ moTaLich(l) }}</td>
                       <td>
-                        @switch (tinhTrangTrung(l.id)) {
+                        @switch (tinhTrangTrung(l)) {
                           @case ('trung') {
                             <app-status-badge value="CANCELLED" label="Trùng lịch" />
                           }
@@ -724,14 +756,13 @@ export class DangKyHocPhanSinhVien {
   readonly lopCuaMon = signal<LopHocPhan[]>([]);
   readonly dangTaiLop = signal(false);
 
-  readonly monNguyenVong = signal<ChuongTrinhMon[]>([]);
-  readonly dangTaiNguyenVong = signal(false);
-
   readonly dangTaiDiem = signal(false);
   /** Mã môn có kết quả DAT ở bất kỳ học kỳ nào. */
   private readonly monDaDat = signal<Set<string>>(new Set());
   /** Mã môn có kết quả KHÔNG_DAT ở bất kỳ học kỳ đã kết thúc nào mà chưa đạt lại. */
   private readonly monKhongDat = signal<Set<string>>(new Set());
+  /** Mã môn có điểm cao nhất đã đạt nhưng dưới C (D / D+, hệ 4 < 2.0). */
+  private readonly banDoCaiThien = signal<Map<string, ThongTinCaiThien>>(new Map());
   readonly daTaiDiemSignal = signal(false);
   private daTaiDiem = false;
 
@@ -795,6 +826,14 @@ export class DangKyHocPhanSinhVien {
       .sort((a, b) => a.mon_hoc.ma_mon.localeCompare(b.mon_hoc.ma_mon, 'vi'));
   });
 
+  readonly monCaiThien = computed(() => {
+    const caiThien = this.banDoCaiThien();
+    return (this.ctdt()?.mon ?? [])
+      .filter((m) => caiThien.has(m.mon_hoc.ma_mon))
+      .sort((a, b) => a.mon_hoc.ma_mon.localeCompare(b.mon_hoc.ma_mon, 'vi'))
+      .map((mon) => ({ mon, diem: caiThien.get(mon.mon_hoc.ma_mon)! }));
+  });
+
   readonly daHoanThanhChuongTrinh = computed(() => {
     const ct = this.ctdt();
     const mons = ct?.mon ?? [];
@@ -808,20 +847,10 @@ export class DangKyHocPhanSinhVien {
     this.monHocLai().length > 0 ? this.monHocLai().length : this.soMonChuaDatTrongCt(),
   );
 
-  /** Buổi đã bị các lớp đang đăng ký chiếm — khoá `ngày|tiết`. */
-  private readonly oDaChiem = computed(() => {
-    const tap = new Set<string>();
-    const daDangKy = this.daDangKyIds();
-    for (const [lopId, ds] of this.lichTheoLop()) {
-      if (!daDangKy.has(lopId)) continue;
-      for (const b of ds) {
-        if (b.trang_thai === 'CANCELLED') continue;
-        for (let t = b.tiet_bat_dau ?? 0; t <= (b.tiet_ket_thuc ?? 0); t++) {
-          tap.add(`${b.ngay_hoc}|${t}`);
-        }
-      }
-    }
-    return tap;
+  readonly nhanTabTienDo = computed(() => {
+    if (this.daHoanThanhChuongTrinh()) return 'Tổng kết chương trình';
+    const ky = this.kyThuCt();
+    return ky !== null ? `Học mới (Kỳ ${ky})` : 'Học mới';
   });
 
   readonly sinhVien = computed(() => {
@@ -884,7 +913,7 @@ export class DangKyHocPhanSinhVien {
    * Tính kỳ thứ của sinh viên theo công thức toán học tất định:
    * Kỳ thứ = ((Năm học kỳ - Năm nhập học) * 2) + Kỳ trong năm.
    * Khóa kỳ thứ chuẩn, không cho sinh viên chọn kỳ khác (ví dụ sinh viên năm 1 chọn kỳ 9).
-   * Nếu là kỳ hè (kỳ 3) -> chuyển sang chế độ Môn mở theo nguyện vọng.
+   * Nếu là Học kỳ 3 -> ẩn tab Học mới, chuyển sang Học lại / Học cải thiện.
    */
   private tinhKyThuTuDong(): void {
     const hk = this.kyDangChon();
@@ -894,9 +923,12 @@ export class DangKyHocPhanSinhVien {
     if (!hk) return;
 
     if (hk.ky_thu === 3) {
-      this.tab.set('nguyen-vong');
       this.kyThuCt.set(null);
-      this.taiMonNguyenVong();
+      this.taiDiemMonKhongDat();
+      if (this.tab() === 'moi') {
+        this.dongPanel();
+        this.tab.set(this.monHocLai().length > 0 ? 'hoc-lai' : 'cai-thien');
+      }
       return;
     }
 
@@ -929,18 +961,24 @@ export class DangKyHocPhanSinhVien {
 
   /**
    * Nếu sinh viên khóa cuối đã vượt quá số kỳ chính khóa và còn nợ môn,
-   * tự động chuyển sang tab Học lại (hoặc Môn nguyện vọng) thay vì giữ tab tiến độ trống.
+   * tự động chuyển sang tab Học lại (hoặc Học cải thiện) thay vì giữ tab tiến độ trống.
    */
   private dieuChinhTabTheoTienDo(): void {
-    if (!this.daQuaChuongTrinhChinhKhoa() || this.kyDangChon()?.ky_thu === 3) return;
+    if (this.kyDangChon()?.ky_thu === 3) {
+      if (this.tab() === 'moi') {
+        this.dongPanel();
+        this.tab.set(this.monHocLai().length > 0 ? 'hoc-lai' : 'cai-thien');
+      }
+      return;
+    }
+    if (!this.daQuaChuongTrinhChinhKhoa()) return;
     if (this.tab() !== 'moi') return;
     if (this.monHocLai().length > 0) {
       this.dongPanel();
       this.tab.set('hoc-lai');
     } else if (this.daTaiDiemSignal() && !this.daHoanThanhChuongTrinh()) {
       this.dongPanel();
-      this.tab.set('nguyen-vong');
-      this.taiMonNguyenVong();
+      this.tab.set('cai-thien');
     }
   }
 
@@ -948,7 +986,7 @@ export class DangKyHocPhanSinhVien {
     const match = khoaHoc.match(/K?(\d+)/i);
     if (!match) return null;
     const k = parseInt(match[1], 10);
-    return 1956 + k;
+    return 1955 + k;
   }
 
   private layNamHocKy(namHoc: string | undefined): number | null {
@@ -966,9 +1004,6 @@ export class DangKyHocPhanSinhVien {
     this.daTaiLich.set(false);
     this.tinhKyThuTuDong();
     this.taiDuLieuHocKy();
-    if (this.tab() === 'nguyen-vong') {
-      this.taiMonNguyenVong();
-    }
   }
 
   private taiDuLieuHocKy(): void {
@@ -990,38 +1025,7 @@ export class DangKyHocPhanSinhVien {
   doiTab(tab: Tab): void {
     this.dongPanel();
     this.tab.set(tab);
-    if (tab === 'hoc-lai') this.taiDiemMonKhongDat();
-    if (tab === 'nguyen-vong') this.taiMonNguyenVong();
-  }
-
-  private taiMonNguyenVong(): void {
-    const hkId = this.hocKyId();
-    if (hkId <= 0) return;
-    this.dangTaiNguyenVong.set(true);
-    this.lopHocPhan.layDanhSach({ hoc_ky_id: hkId, per_page: 100 }).subscribe({
-      next: (trang) => {
-        const monMap = new Map<number, ChuongTrinhMon>();
-        for (const lop of trang.data) {
-          if (lop.mon_hoc && !monMap.has(lop.mon_hoc.id)) {
-            monMap.set(lop.mon_hoc.id, {
-              id: lop.mon_hoc.id,
-              ky_thu: null,
-              bat_buoc: false,
-              mon_hoc: lop.mon_hoc,
-            });
-          }
-        }
-        const ds = Array.from(monMap.values()).sort((a, b) =>
-          a.mon_hoc.ma_mon.localeCompare(b.mon_hoc.ma_mon, 'vi'),
-        );
-        this.monNguyenVong.set(ds);
-        this.dangTaiNguyenVong.set(false);
-      },
-      error: () => {
-        this.monNguyenVong.set([]);
-        this.dangTaiNguyenVong.set(false);
-      },
-    });
+    if (tab === 'hoc-lai' || tab === 'cai-thien') this.taiDiemMonKhongDat();
   }
 
   chonMon(m: ChuongTrinhMon): void {
@@ -1075,9 +1079,23 @@ export class DangKyHocPhanSinhVien {
       next: (ds) => {
         const tapDat = new Set<string>();
         const tapKhongDat = new Set<string>();
+        const diemDatCaoNhat = new Map<string, ThongTinCaiThien>();
+
         for (const bang of ds) {
           for (const mon of bang?.mon_hoc ?? []) {
-            if (mon.ket_qua === 'DAT') tapDat.add(mon.ma_mon);
+            if (mon.ket_qua === 'DAT') {
+              tapDat.add(mon.ma_mon);
+              const hienTai = diemDatCaoNhat.get(mon.ma_mon);
+              const he4Moi = mon.diem_he_4 ?? -1;
+              const he4Cu = hienTai?.diemHe4 ?? -1;
+              if (!hienTai || he4Moi > he4Cu) {
+                diemDatCaoNhat.set(mon.ma_mon, {
+                  diemChu: mon.diem_chu,
+                  diemTongKet: mon.diem_tong_ket,
+                  diemHe4: mon.diem_he_4,
+                });
+              }
+            }
             if (mon.ket_qua === 'KHONG_DAT') tapKhongDat.add(mon.ma_mon);
           }
         }
@@ -1085,8 +1103,22 @@ export class DangKyHocPhanSinhVien {
         for (const ma of tapDat) {
           tapKhongDat.delete(ma);
         }
+
+        // Chỉ giữ các môn đạt có điểm cao nhất dưới C (hệ 4 < 2.0, tức D hoặc D+) ở tab Học cải thiện.
+        const mapCaiThien = new Map<string, ThongTinCaiThien>();
+        for (const [ma, info] of diemDatCaoNhat.entries()) {
+          const duoiC =
+            info.diemHe4 !== null
+              ? info.diemHe4 < 2.0
+              : info.diemChu === 'D' || info.diemChu === 'D+';
+          if (duoiC) {
+            mapCaiThien.set(ma, info);
+          }
+        }
+
         this.monDaDat.set(tapDat);
         this.monKhongDat.set(tapKhongDat);
+        this.banDoCaiThien.set(mapCaiThien);
         this.daTaiDiem = true;
         this.daTaiDiemSignal.set(true);
         this.dangTaiDiem.set(false);
@@ -1095,6 +1127,7 @@ export class DangKyHocPhanSinhVien {
       error: () => {
         this.monDaDat.set(new Set());
         this.monKhongDat.set(new Set());
+        this.banDoCaiThien.set(new Map());
         this.daTaiDiem = true;
         this.daTaiDiemSignal.set(true);
         this.dangTaiDiem.set(false);
@@ -1135,6 +1168,8 @@ export class DangKyHocPhanSinhVien {
         this.thongBao.set(msg);
         this.toast.hien(msg, 'success');
         this.daDangKyIds.update((s) => new Set([...s, l.id]));
+        this.lichDaTaiChoKy = null;
+        this.taiLichNeuCan();
       },
       error: (error: { error?: { message?: string; ma_loi?: string } }) => {
         this.dangGui.set(0);
@@ -1197,8 +1232,26 @@ export class DangKyHocPhanSinhVien {
     });
   }
 
-  moTaLich(lopId: number): string {
-    const ds = this.lichTheoLop().get(lopId) ?? [];
+  moTaLich(lop: LopHocPhan): string {
+    const tomTat = lop.lich_hoc_tom_tat ?? [];
+    if (tomTat.length > 0) {
+      const nhom = new Map<string, string>();
+      for (const item of tomTat) {
+        const thu = this.dinhDangThu(item.thu);
+        const tiet =
+          item.tiet_bat_dau && item.tiet_ket_thuc
+            ? `Tiết ${item.tiet_bat_dau}–${item.tiet_ket_thuc}`
+            : item.gio_bat_dau && item.gio_ket_thuc
+              ? `${this.rutGonGio(item.gio_bat_dau)}–${this.rutGonGio(item.gio_ket_thuc)}`
+              : '';
+        const phong = this.tenPhong(item.phong_hoc);
+        const chuoi = [thu, tiet, phong].filter(Boolean).join(' · ');
+        if (chuoi) nhom.set(chuoi, chuoi);
+      }
+      return [...nhom.values()].slice(0, 3).join('; ') || '—';
+    }
+
+    const ds = this.lichTheoLop().get(lop.id) ?? [];
     const nhom = new Map<string, string>();
 
     for (const b of ds) {
@@ -1206,27 +1259,146 @@ export class DangKyHocPhanSinhVien {
       const thu = this.thuTrongTuan(b.ngay_hoc);
       const tiet =
         b.tiet_bat_dau && b.tiet_ket_thuc
-          ? `${b.tiet_bat_dau}–${b.tiet_ket_thuc}`
-          : `${b.gio_bat_dau}–${b.gio_ket_thuc}`;
-      nhom.set(`${thu} ${tiet}`, `${thu} ${tiet}`);
+          ? `Tiết ${b.tiet_bat_dau}–${b.tiet_ket_thuc}`
+          : `${this.rutGonGio(b.gio_bat_dau)}–${this.rutGonGio(b.gio_ket_thuc)}`;
+      const phong = b.phong_hoc?.ma_phong || b.phong_hoc?.ten_phong || '';
+      const chuoi = [thu, tiet, phong].filter(Boolean).join(' · ');
+      if (chuoi) nhom.set(chuoi, chuoi);
     }
 
-    return [...nhom.values()].slice(0, 3).join(' · ') || '—';
+    return [...nhom.values()].slice(0, 3).join('; ') || '—';
   }
 
-  tinhTrangTrung(lopId: number): TinhTrangTrung {
+  tinhTrangTrung(lop: LopHocPhan): TinhTrangTrung {
     if (!this.daTaiLich()) return 'chua-ro';
 
-    const daChiem = this.oDaChiem();
-    const ds = this.lichTheoLop().get(lopId) ?? [];
+    const daDangKy = this.daDangKyIds();
+    if (daDangKy.size === 0) return 'khong';
 
-    for (const b of ds) {
-      if (b.trang_thai === 'CANCELLED') continue;
-      for (let t = b.tiet_bat_dau ?? 0; t <= (b.tiet_ket_thuc ?? 0); t++) {
-        if (daChiem.has(`${b.ngay_hoc}|${t}`)) return 'trung';
+    const buoiDaDangKy: BuoiLich[] = [];
+    for (const [lopId, ds] of this.lichTheoLop()) {
+      if (lopId === lop.id || !daDangKy.has(lopId)) continue;
+      for (const b of ds) {
+        if (b.trang_thai !== 'CANCELLED') buoiDaDangKy.push(b);
+      }
+    }
+    if (buoiDaDangKy.length === 0) return 'khong';
+
+    const tomTat = lop.lich_hoc_tom_tat ?? [];
+    if (tomTat.length > 0) {
+      for (const slot of tomTat) {
+        const thuSlot = this.chuanHoaThuSo(slot.thu);
+        for (const b of buoiDaDangKy) {
+          if (this.trungSlotVoiBuoi(slot, thuSlot, b)) return 'trung';
+        }
+      }
+      return 'khong';
+    }
+
+    const ds = this.lichTheoLop().get(lop.id) ?? [];
+    for (const bMoi of ds) {
+      if (bMoi.trang_thai === 'CANCELLED') continue;
+      const ngayMoi = bMoi.ngay_hoc.slice(0, 10);
+      for (const bCu of buoiDaDangKy) {
+        if (bCu.ngay_hoc.slice(0, 10) !== ngayMoi) continue;
+        if (this.trungKhungGioHoacTiet(bMoi, bCu)) return 'trung';
       }
     }
     return 'khong';
+  }
+
+  private trungSlotVoiBuoi(
+    slot: LichHocTomTat,
+    thuSlot: number | null,
+    b: BuoiLich,
+  ): boolean {
+    const thuBuoi = this.thuSoTuNgay(b.ngay_hoc);
+    if (thuSlot !== null && thuBuoi !== null && thuSlot !== thuBuoi) return false;
+
+    const ngayBuoi = b.ngay_hoc.slice(0, 10);
+    if (slot.ngay_dau && ngayBuoi < slot.ngay_dau.slice(0, 10)) return false;
+    if (slot.ngay_cuoi && ngayBuoi > slot.ngay_cuoi.slice(0, 10)) return false;
+
+    return this.trungKhungGioHoacTiet(slot, b);
+  }
+
+  private trungKhungGioHoacTiet(
+    a: {
+      tiet_bat_dau: number | null;
+      tiet_ket_thuc: number | null;
+      gio_bat_dau: string | null;
+      gio_ket_thuc: string | null;
+    },
+    b: {
+      tiet_bat_dau: number | null;
+      tiet_ket_thuc: number | null;
+      gio_bat_dau: string | null;
+      gio_ket_thuc: string | null;
+    },
+  ): boolean {
+    if (
+      a.tiet_bat_dau !== null &&
+      a.tiet_ket_thuc !== null &&
+      b.tiet_bat_dau !== null &&
+      b.tiet_ket_thuc !== null
+    ) {
+      return a.tiet_bat_dau <= b.tiet_ket_thuc && b.tiet_bat_dau <= a.tiet_ket_thuc;
+    }
+
+    const aStart = this.phutTrongNgay(a.gio_bat_dau);
+    const aEnd = this.phutTrongNgay(a.gio_ket_thuc);
+    const bStart = this.phutTrongNgay(b.gio_bat_dau);
+    const bEnd = this.phutTrongNgay(b.gio_ket_thuc);
+    if (aStart !== null && aEnd !== null && bStart !== null && bEnd !== null) {
+      return aStart < bEnd && bStart < aEnd;
+    }
+    return false;
+  }
+
+  private phutTrongNgay(gio: string | null | undefined): number | null {
+    if (!gio) return null;
+    const match = gio.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  private rutGonGio(gio: string | null | undefined): string {
+    if (!gio) return '';
+    return gio.trim().slice(0, 5);
+  }
+
+  private tenPhong(phong: LichHocTomTat['phong_hoc']): string {
+    if (!phong) return '';
+    if (typeof phong === 'string') return phong;
+    return phong.ma_phong || phong.ten_phong || '';
+  }
+
+  private dinhDangThu(thu: number | string | null | undefined): string {
+    const so = this.chuanHoaThuSo(thu);
+    if (so === null) return typeof thu === 'string' ? thu.trim() : '';
+    return so === 8 ? 'CN' : `T${so}`;
+  }
+
+  private chuanHoaThuSo(thu: number | string | null | undefined): number | null {
+    if (thu === null || thu === undefined || thu === '') return null;
+    if (typeof thu === 'number') {
+      if (thu === 0) return 8;
+      return thu >= 2 && thu <= 8 ? thu : null;
+    }
+    const t = thu.trim().toUpperCase();
+    if (t === 'CN') return 8;
+    const m = t.match(/^T([2-7])$/);
+    if (m) return Number(m[1]);
+    const n = Number(t);
+    if (!Number.isNaN(n)) return n === 0 ? 8 : n >= 2 && n <= 8 ? n : null;
+    return null;
+  }
+
+  private thuSoTuNgay(ngay: string): number | null {
+    const [nam, thang, ngayTrong] = ngay.split(' ')[0].split('-').map(Number);
+    if (!nam || !thang || !ngayTrong) return null;
+    const day = new Date(nam, thang - 1, ngayTrong).getDay();
+    return day === 0 ? 8 : day + 1;
   }
 
   /** `2026-11-16` → `T2` … `CN`. Tạo Date theo giờ địa phương để không lệch ngày. */

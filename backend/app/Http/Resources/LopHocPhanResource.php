@@ -2,7 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Models\BuoiHoc;
 use App\Models\LopHocPhan;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -46,7 +49,71 @@ class LopHocPhanResource extends JsonResource
             'da_chot_diem' => $this->daChotDiem(),
             'chot_diem_luc' => $this->chot_diem_luc?->format('Y-m-d H:i:s'),
             'da_xoa' => $this->trashed(),
+            'lich_hoc_tom_tat' => $this->whenLoaded('buoiHoc', fn () => $this->tomTatLichHoc()),
         ];
+    }
+
+    /**
+     * Gom các buổi chưa hủy theo khung (thứ, tiết, giờ, phòng) để hiển thị lịch
+     * tóm tắt trên danh sách/chi tiết lớp học phần.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function tomTatLichHoc(): array
+    {
+        $buois = $this->buoiHoc
+            ->filter(fn (BuoiHoc $buoi) => $buoi->trang_thai !== BuoiHoc::CANCELLED);
+
+        $nhom = [];
+        foreach ($buois as $buoi) {
+            $thu = Carbon::parse($buoi->ngay_hoc)->dayOfWeekIso + 1;
+            $gioBatDau = substr((string) $buoi->gio_bat_dau, 0, 5);
+            $gioKetThuc = substr((string) $buoi->gio_ket_thuc, 0, 5);
+            $khoa = implode('|', [
+                $thu,
+                $buoi->tiet_bat_dau ?? '',
+                $buoi->tiet_ket_thuc ?? '',
+                $gioBatDau,
+                $gioKetThuc,
+                $buoi->phong_hoc_id ?? '',
+            ]);
+
+            $ngay = $buoi->ngay_hoc instanceof CarbonInterface
+                ? $buoi->ngay_hoc->format('Y-m-d')
+                : Carbon::parse($buoi->ngay_hoc)->format('Y-m-d');
+
+            if (! isset($nhom[$khoa])) {
+                $phong = $buoi->relationLoaded('phongHoc') ? $buoi->phongHoc : null;
+                $nhom[$khoa] = [
+                    'thu' => $thu,
+                    'tiet_bat_dau' => $buoi->tiet_bat_dau,
+                    'tiet_ket_thuc' => $buoi->tiet_ket_thuc,
+                    'gio_bat_dau' => $gioBatDau,
+                    'gio_ket_thuc' => $gioKetThuc,
+                    'phong_hoc' => $phong !== null ? [
+                        'id' => $phong->id,
+                        'ma_phong' => $phong->ma_phong,
+                        'ten_phong' => $phong->ten_phong,
+                    ] : null,
+                    'so_buoi' => 0,
+                    'ngay_dau' => $ngay,
+                    'ngay_cuoi' => $ngay,
+                ];
+            }
+
+            $nhom[$khoa]['so_buoi']++;
+            if ($ngay < $nhom[$khoa]['ngay_dau']) {
+                $nhom[$khoa]['ngay_dau'] = $ngay;
+            }
+            if ($ngay > $nhom[$khoa]['ngay_cuoi']) {
+                $nhom[$khoa]['ngay_cuoi'] = $ngay;
+            }
+        }
+
+        $ketQua = array_values($nhom);
+        usort($ketQua, fn (array $a, array $b) => [$a['thu'], $a['gio_bat_dau']] <=> [$b['thu'], $b['gio_bat_dau']]);
+
+        return $ketQua;
     }
 
     /**

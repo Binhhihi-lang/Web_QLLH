@@ -142,6 +142,18 @@ export interface LopHanhChinh {
 
 export type TrangThaiLopHocPhan = 'OPEN' | 'CLOSED' | 'CANCELLED';
 
+export interface LichHocTomTat {
+  thu: number | string;
+  tiet_bat_dau: number | null;
+  tiet_ket_thuc: number | null;
+  gio_bat_dau: string | null;
+  gio_ket_thuc: string | null;
+  phong_hoc: string | { ma_phong?: string; ten_phong?: string } | null;
+  so_buoi?: number;
+  ngay_dau?: string | null;
+  ngay_cuoi?: string | null;
+}
+
 export interface LopHocPhan {
   id: number;
   ma_lop_hp: string;
@@ -155,6 +167,7 @@ export interface LopHocPhan {
   da_chot_diem: boolean;
   chot_diem_luc: string | null;
   da_xoa: boolean;
+  lich_hoc_tom_tat?: LichHocTomTat[];
 }
 
 export interface MonHocRutGon {
@@ -162,6 +175,8 @@ export interface MonHocRutGon {
   ma_mon: string;
   ten_mon: string;
   so_tin_chi: number;
+  so_tiet_ly_thuyet?: number;
+  so_tiet_thuc_hanh?: number;
 }
 
 export interface HocKyRutGon {
@@ -189,7 +204,7 @@ export interface HocKy {
   ten_hoc_ky: string;
   /** Ví dụ "2026-2027". */
   nam_hoc: string;
-  /** 1, 2 hoặc 3 (học kỳ hè). */
+  /** 1, 2 hoặc 3 (học kỳ 3). */
   ky_thu: number;
   ngay_bat_dau: string;
   ngay_ket_thuc: string;
@@ -239,6 +254,8 @@ export interface MonHoc {
   khoa: KhoaRutGon | null;
   ten_mon: string;
   so_tin_chi: number;
+  so_tiet_ly_thuyet?: number;
+  so_tiet_thuc_hanh?: number;
   mo_ta: string | null;
   trang_thai: boolean;
   da_xoa: boolean;

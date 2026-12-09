@@ -8,6 +8,7 @@ use App\Http\Requests\QuanLy\LopHocPhanRequest;
 use App\Http\Requests\QuanLy\MoKhoaDiemRequest;
 use App\Http\Requests\QuanLy\TrangThaiLopRequest;
 use App\Http\Resources\LopHocPhanResource;
+use App\Models\BuoiHoc;
 use App\Models\DangKyHocPhan;
 use App\Models\LopHocPhan;
 use App\Services\QuanLyLopHocPhanService;
@@ -47,7 +48,7 @@ class LopHocPhanController extends Controller
         $nguoiDung = $request->user();
 
         $truyVan = LopHocPhan::query()
-            ->with(['monHoc', 'hocKy', 'giangVien'])
+            ->with($this->quanHeChiTiet())
             // Đếm sẵn số đăng ký ACTIVE để LopHocPhanResource không phát sinh N+1.
             ->withCount([
                 'dangKyHocPhan as dang_ky_active_count' => fn ($truyVan) => $truyVan
@@ -144,8 +145,39 @@ class LopHocPhanController extends Controller
         Gate::authorize('xem', $lopHocPhan);
 
         return $this->success(new LopHocPhanResource(
-            $lopHocPhan->load(['monHoc', 'hocKy', 'giangVien']),
+            $lopHocPhan->load($this->quanHeChiTiet()),
         ));
+    }
+
+    /**
+     * Quan hệ dùng cho danh sách và chi tiết lớp học phần, tránh phát sinh N+1.
+     *
+     * @return array<int|string, mixed>
+     */
+    private function quanHeChiTiet(): array
+    {
+        return [
+            'monHoc',
+            'hocKy',
+            'giangVien',
+            'buoiHoc' => fn ($query) => $query
+                ->where('trang_thai', '!=', BuoiHoc::CANCELLED)
+                ->select([
+                    'id',
+                    'lop_hoc_phan_id',
+                    'ngay_hoc',
+                    'tiet_bat_dau',
+                    'tiet_ket_thuc',
+                    'gio_bat_dau',
+                    'gio_ket_thuc',
+                    'phong_hoc_id',
+                    'trang_thai',
+                    'hinh_thuc',
+                ])
+                ->with('phongHoc:id,ma_phong,ten_phong')
+                ->orderBy('ngay_hoc')
+                ->orderBy('gio_bat_dau'),
+        ];
     }
 
     public function update(LopHocPhanRequest $request, LopHocPhan $lopHocPhan): JsonResponse

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, map } from 'rxjs';
+import { Observable, concatMap, from, last, map } from 'rxjs';
 import {
   LopHocPhanInput,
   LopHocPhanService,
@@ -73,7 +73,7 @@ interface DongLichNhap {
             }
           </label>
           <label>
-            Học kỳ *
+            <span class="nhan-dong">Học kỳ *</span>
             <select name="hoc-ky" required [(ngModel)]="data.hoc_ky_id" (ngModelChange)="chonHocKy()">
               <option [ngValue]="0">Chọn học kỳ</option>
               @for (item of hk(); track item.id) {
@@ -107,7 +107,7 @@ interface DongLichNhap {
           </div>
 
           <label>
-            Sĩ số tối đa *
+            <span class="nhan-dong">Sĩ số tối đa *</span>
             <input
               name="si-so"
               required
@@ -121,7 +121,7 @@ interface DongLichNhap {
 
           @if (laSua()) {
             <label>
-              Trạng thái
+              <span class="nhan-dong">Trạng thái</span>
               <select name="trang-thai" [(ngModel)]="data.trang_thai">
                 <option value="OPEN">Đang mở</option>
                 <option value="CLOSED">Đã đóng</option>
@@ -143,7 +143,7 @@ interface DongLichNhap {
               <div class="dong-lich">
                 <label>
                   Thứ
-                  <select [(ngModel)]="dong.thu" [name]="'thu' + i">
+                  <select [ngModel]="dong.thu" (ngModelChange)="capNhatDong(i, { thu: $event })" [name]="'thu' + i">
                     <option [ngValue]="2">Thứ 2</option>
                     <option [ngValue]="3">Thứ 3</option>
                     <option [ngValue]="4">Thứ 4</option>
@@ -155,7 +155,7 @@ interface DongLichNhap {
                 </label>
                 <label>
                   Từ tiết
-                  <select [(ngModel)]="dong.tiet_bat_dau" [name]="'tu-tiet' + i">
+                  <select [ngModel]="dong.tiet_bat_dau" (ngModelChange)="capNhatDong(i, { tiet_bat_dau: $event })" [name]="'tu-tiet' + i">
                     @for (t of tiet(); track t.id) {
                       <option [ngValue]="t.so_tiet">{{ t.label }}</option>
                     }
@@ -163,7 +163,7 @@ interface DongLichNhap {
                 </label>
                 <label>
                   Đến tiết
-                  <select [(ngModel)]="dong.tiet_ket_thuc" [name]="'den-tiet' + i">
+                  <select [ngModel]="dong.tiet_ket_thuc" (ngModelChange)="capNhatDong(i, { tiet_ket_thuc: $event })" [name]="'den-tiet' + i">
                     @for (t of tiet(); track t.id) {
                       <option [ngValue]="t.so_tiet">{{ t.label }}</option>
                     }
@@ -171,7 +171,7 @@ interface DongLichNhap {
                 </label>
                 <label class="phong">
                   Phòng
-                  <select [(ngModel)]="dong.phong_hoc_id" [name]="'phong' + i">
+                  <select [ngModel]="dong.phong_hoc_id" (ngModelChange)="capNhatDong(i, { phong_hoc_id: $event })" [name]="'phong' + i">
                     <option [ngValue]="0">Chọn phòng</option>
                     @for (p of phong(); track p.id) {
                       <option [ngValue]="p.id">{{ p.label }}</option>
@@ -237,7 +237,7 @@ interface DongLichNhap {
           <app-button
             variant="primary"
             type="submit"
-            [disabled]="!!f.invalid || !hopLe() || dangLuu()"
+            [disabled]="dangLuu()"
             [loading]="dangLuu()"
           >
             <span class="material-icons" aria-hidden="true">{{ laSua() ? 'save' : 'add' }}</span>
@@ -263,24 +263,32 @@ interface DongLichNhap {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 18px;
+      align-items: start;
     }
     label,
     .o-rong {
-      display: grid;
+      display: flex;
+      flex-direction: column;
       gap: 7px;
       font-size: var(--text-small);
       font-weight: 600;
       color: var(--color-ink);
       min-width: 0;
     }
-    .nhan {
+    .nhan,
+    .nhan-dong,
+    .tieu-de-ma {
+      display: flex;
+      align-items: center;
+      min-height: 22px;
       font-weight: 600;
     }
     input,
     select {
       width: 100%;
+      height: 44px;
       box-sizing: border-box;
-      padding: 11px;
+      padding: 0 12px;
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
       font: inherit;
@@ -316,13 +324,15 @@ interface DongLichNhap {
       font-size: var(--text-caption);
     }
     .dong-lich select {
-      padding: 8px;
+      height: 38px;
+      padding: 0 10px;
       font-size: var(--text-small);
     }
     .bo-dong {
       display: grid;
       place-items: center;
-      height: 36px;
+      height: 38px;
+      width: 36px;
       border: 1px solid var(--color-border);
       border-radius: var(--radius-sm);
       background: transparent;
@@ -380,13 +390,27 @@ interface DongLichNhap {
       display: flex;
       justify-content: flex-end;
       align-items: center;
-      gap: 18px;
+      gap: 12px;
       margin-top: 24px;
     }
-    .nut a {
+    .nut-huy {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
       color: var(--color-ink-muted);
       text-decoration: none;
+      font-size: var(--text-small);
       font-weight: 600;
+    }
+    .nut-huy:hover {
+      background: var(--color-surface-alt);
+      color: var(--color-ink);
+    }
+    .nut-huy .material-icons {
+      font-size: 18px;
     }
     .loading {
       color: var(--color-ink-muted);
@@ -422,9 +446,7 @@ interface DongLichNhap {
       font-weight: 600;
     }
     .tieu-de-ma {
-      display: flex;
       justify-content: space-between;
-      align-items: center;
     }
     .nut-tao-ma {
       background: transparent;
@@ -544,18 +566,10 @@ export class LopHocPhanForm {
   }
 
   hopLe(): boolean {
-    const coBan =
-      !!this.data.ma_lop_hp.trim() &&
-      this.data.mon_hoc_id > 0 &&
-      this.data.hoc_ky_id > 0 &&
-      this.data.giang_vien_id > 0 &&
-      Number.isInteger(this.data.si_so_toi_da) &&
-      this.data.si_so_toi_da >= 1 &&
-      this.data.si_so_toi_da <= 500;
+    if (this.kiemTraCoBan() !== null) return false;
+    if (this.laSua()) return true;
 
-    if (!coBan || this.laSua()) return coBan;
-
-    return this.lichMoiHopLe();
+    return this.kiemTraLichMoi() === null;
   }
 
   themDong(): void {
@@ -563,11 +577,18 @@ export class LopHocPhanForm {
       ...ds,
       { thu: 2, tiet_bat_dau: 1, tiet_ket_thuc: 3, phong_hoc_id: this.phong()[0]?.id ?? 0 },
     ]);
-    if (this.lich().length === 1) this.apDungNgayHocKy();
+    this.loiLich.set('');
+    if (!this.tuNgay() || !this.denNgay()) this.apDungNgayHocKy();
+  }
+
+  capNhatDong(i: number, patch: Partial<DongLichNhap>): void {
+    this.lich.update((ds) => ds.map((d, idx) => (idx === i ? { ...d, ...patch } : d)));
+    this.loiLich.set('');
   }
 
   xoaDong(i: number): void {
     this.lich.update((ds) => ds.filter((_, chiSo) => chiSo !== i));
+    this.loiLich.set('');
   }
 
   chonHocKy(): void {
@@ -575,10 +596,27 @@ export class LopHocPhanForm {
   }
 
   luu(): void {
-    if (!this.hopLe() || this.dangLuu() || this.dangTai()) return;
-    this.dangLuu.set(true);
+    if (this.dangLuu() || this.dangTai()) return;
     this.loi.set('');
     this.loiLich.set('');
+
+    const loiCoBan = this.kiemTraCoBan();
+    if (loiCoBan) {
+      this.loi.set(loiCoBan);
+      this.toast.hien(loiCoBan, 'danger');
+      return;
+    }
+
+    if (!this.laSua()) {
+      const loiLich = this.kiemTraLichMoi();
+      if (loiLich) {
+        this.loiLich.set(loiLich);
+        this.toast.hien(loiLich, 'danger');
+        return;
+      }
+    }
+
+    this.dangLuu.set(true);
 
     const request =
       this.id === null ? this.service.tao(this.data) : this.service.capNhat(this.id, this.data);
@@ -593,66 +631,91 @@ export class LopHocPhanForm {
         }
       },
       error: (error: { error?: { message?: string } }) => {
-        this.toast.hien(error.error?.message ?? 'Không lưu được lớp học phần.', 'danger');
+        const thongDiep = error.error?.message ?? 'Không lưu được lớp học phần.';
+        this.loi.set(thongDiep);
+        this.toast.hien(thongDiep, 'danger');
         this.dangLuu.set(false);
       },
     });
   }
 
   private sinhLich(lopId: number): void {
-    const dongDau = this.lich()[0];
-    this.buoiHoc
-      .sinhLich(lopId, {
-        thu: [...new Set(this.lich().map((d) => d.thu))],
-        tiet_bat_dau: dongDau.tiet_bat_dau,
-        tiet_ket_thuc: dongDau.tiet_ket_thuc,
-        phong_hoc_id: dongDau.phong_hoc_id,
-        tu_ngay: this.tuNgay(),
-        den_ngay: this.denNgay(),
-      })
+    // Gom các dòng cùng (tiet_bat_dau, tiet_ket_thuc, phong_hoc_id) thành từng nhóm để gọi tuần tự.
+    const nhomMap = new Map<string, { thu: number[]; tiet_bat_dau: number; tiet_ket_thuc: number; phong_hoc_id: number }>();
+    for (const dong of this.lich()) {
+      const key = `${dong.tiet_bat_dau}-${dong.tiet_ket_thuc}-${dong.phong_hoc_id}`;
+      const nhom = nhomMap.get(key);
+      if (nhom) {
+        if (!nhom.thu.includes(dong.thu)) nhom.thu.push(dong.thu);
+      } else {
+        nhomMap.set(key, {
+          thu: [dong.thu],
+          tiet_bat_dau: dong.tiet_bat_dau,
+          tiet_ket_thuc: dong.tiet_ket_thuc,
+          phong_hoc_id: dong.phong_hoc_id,
+        });
+      }
+    }
+
+    const danhSachNhom = [...nhomMap.values()];
+    from(danhSachNhom)
+      .pipe(
+        concatMap((nhom) =>
+          this.buoiHoc.sinhLich(lopId, {
+            thu: nhom.thu,
+            tiet_bat_dau: nhom.tiet_bat_dau,
+            tiet_ket_thuc: nhom.tiet_ket_thuc,
+            phong_hoc_id: nhom.phong_hoc_id,
+            tu_ngay: this.tuNgay(),
+            den_ngay: this.denNgay(),
+          }),
+        ),
+        last(),
+      )
       .subscribe({
         next: () => {
           this.toast.hien('Đã mở lớp học phần và sinh lịch học.', 'success');
           void this.router.navigate(['/lop-hoc-phan', lopId]);
         },
         error: (error: { error?: { message?: string } }) => {
-          this.toast.hien(
+          const thongDiep =
             (error.error?.message ?? 'Lớp đã tạo nhưng chưa sinh được lịch.') +
-              ' Mở lớp để xếp lịch lại.',
-            'danger',
-          );
+            ' Mở lớp để xếp lịch lại.';
+          this.loiLich.set(thongDiep);
+          this.toast.hien(thongDiep, 'danger');
           this.dangLuu.set(false);
         },
       });
   }
 
-  /**
-   * Nhiều dòng lịch có thể khác tiết/phòng nên phải gọi riêng từng dòng;
-   * nhưng API sinh lịch nhận một khung duy nhất, nên chỉ sinh được khi các dòng
-   * giống nhau về tiết và phòng.
-   */
-  private lichMoiHopLe(): boolean {
+  private kiemTraCoBan(): string | null {
+    if (!this.data.ma_lop_hp.trim()) return 'Vui lòng nhập mã lớp học phần.';
+    if (this.data.hoc_ky_id <= 0) return 'Vui lòng chọn học kỳ.';
+    if (this.data.mon_hoc_id <= 0) return 'Vui lòng chọn môn học.';
+    if (this.data.giang_vien_id <= 0) return 'Vui lòng chọn giảng viên.';
+    if (!Number.isInteger(this.data.si_so_toi_da) || this.data.si_so_toi_da < 1 || this.data.si_so_toi_da > 500) {
+      return 'Sĩ số tối đa phải là số nguyên từ 1 đến 500.';
+    }
+    return null;
+  }
+
+  private kiemTraLichMoi(): string | null {
     const ds = this.lich();
-    if (ds.length === 0) return true;
+    if (ds.length === 0) return null;
 
     if (ds.some((d) => d.phong_hoc_id === 0)) {
-      this.loiLich.set('Chọn phòng cho mọi dòng lịch.');
-      return false;
+      return 'Vui lòng chọn phòng cho mọi dòng lịch.';
     }
     if (ds.some((d) => d.tiet_ket_thuc < d.tiet_bat_dau)) {
-      this.loiLich.set('Tiết kết thúc phải sau tiết bắt đầu.');
-      return false;
+      return 'Tiết kết thúc phải lớn hơn hoặc bằng tiết bắt đầu.';
     }
     if (!this.tuNgay() || !this.denNgay()) {
-      this.loiLich.set('Chọn khoảng ngày áp dụng.');
-      return false;
+      return 'Vui lòng chọn khoảng ngày áp dụng.';
     }
     if (this.soBuoi() === 0) {
-      this.loiLich.set('Khoảng ngày không có ngày nào rơi vào thứ đã chọn.');
-      return false;
+      return 'Khoảng ngày đã chọn không có ngày nào rơi vào thứ đã cấu hình.';
     }
-    this.loiLich.set('');
-    return true;
+    return null;
   }
 
   private apDungNgayHocKy(): void {

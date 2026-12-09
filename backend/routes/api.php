@@ -285,7 +285,7 @@ Route::middleware(['auth:sanctum', 'doi.mat.khau'])->group(function () {
 
     /*
     | Lớp học phần — SCR-25 → SCR-29, SCR-40/SCR-41 (docs/04 §10).
-    | `finalize` chỉ mở cho GIANG_VIEN: ADMIN chốt hộ bị 403 theo ma trận phân quyền.
+    | Nhập điểm & Chốt điểm mở cho GIANG_VIEN phụ trách lớp và ADMIN; Mở khóa điểm chỉ ADMIN.
     */
     Route::prefix('sections')->group(function () {
         Route::get('/', [LopHocPhanController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
@@ -294,7 +294,7 @@ Route::middleware(['auth:sanctum', 'doi.mat.khau'])->group(function () {
         // `{lopHocPhan}` để không bị hiểu nhầm thành tham số đường dẫn.
         Route::post('open-by-curriculum', [LopHocPhanController::class, 'moLopTheoChuongTrinh'])
             ->middleware('vai.tro:ADMIN');
-        Route::post('{lopHocPhan}/finalize', [LopHocPhanController::class, 'chotDiem'])->middleware('vai.tro:GIANG_VIEN');
+        Route::post('{lopHocPhan}/finalize', [LopHocPhanController::class, 'chotDiem'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
         Route::post('{lopHocPhan}/unlock', [LopHocPhanController::class, 'moKhoaDiem'])->middleware('vai.tro:ADMIN');
         // Sinh viên xem roster lớp mình đã đăng ký (chỉ mã + tên, lọc ở controller);
         // Policy chặn sinh viên chưa đăng ký ACTIVE.
@@ -303,7 +303,7 @@ Route::middleware(['auth:sanctum', 'doi.mat.khau'])->group(function () {
         Route::post('{lopHocPhan}/sessions/generate', [BuoiHocController::class, 'generate'])->middleware('vai.tro:ADMIN');
         Route::post('{lopHocPhan}/sessions', [BuoiHocController::class, 'store'])->middleware('vai.tro:ADMIN');
         Route::get('{lopHocPhan}/grades', [LopHocPhanController::class, 'bangDiem'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
-        Route::put('{lopHocPhan}/grades', [LopHocPhanController::class, 'capNhatDiemHangLoat'])->middleware('vai.tro:GIANG_VIEN');
+        Route::put('{lopHocPhan}/grades', [LopHocPhanController::class, 'capNhatDiemHangLoat'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
         Route::get('{lopHocPhan}/attendance-summary', [LopHocPhanController::class, 'thongKeChuyenCan'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
         Route::patch('{lopHocPhan}/status', [LopHocPhanController::class, 'capNhatTrangThai'])->middleware('vai.tro:ADMIN');
         Route::get('{lopHocPhan}', [LopHocPhanController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');

@@ -47,7 +47,7 @@ import { AvatarInput } from '@shared/ui/avatar-input';
         <section class="the tom-tat" aria-label="Thông tin tài khoản">
           <div class="anh-dai-dien">
             @if (user.avatar_url) {
-              <img [src]="user.avatar_url" alt="" />
+              <img [src]="user.avatar_url" alt="" referrerpolicy="no-referrer" />
             } @else {
               <span>{{ chuVietTat() }}</span>
             }

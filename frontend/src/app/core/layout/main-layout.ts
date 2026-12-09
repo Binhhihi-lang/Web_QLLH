@@ -39,6 +39,7 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
           [hoTen]="nguoiDung()?.name ?? ''"
           [email]="nguoiDung()?.email ?? ''"
           [vaiTro]="nguoiDung()?.vai_tro ?? ''"
+          [avatarUrl]="nguoiDung()?.avatar_url ?? null"
           (moMenu)="moDrawer.set(true)"
           (hanhDong)="khiChonHanhDong($event)"
         />

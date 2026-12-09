@@ -84,6 +84,7 @@ class HoSoTest extends TestCase
     public function test_sinh_vien_cap_nhat_so_dien_thoai_va_dia_chi(): void
     {
         $sinhVien = SinhVien::factory()->create();
+        $sinhVien->load('lopHanhChinh.nganh');
         $userSv = $sinhVien->user;
         $userSv->update(['must_change_password' => false]);
 
@@ -94,7 +95,11 @@ class HoSoTest extends TestCase
             ]);
 
         $response->assertOk()
-            ->assertJsonPath('success', true);
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.ho_so.ma_lop', $sinhVien->lopHanhChinh->ma_lop)
+            ->assertJsonPath('data.ho_so.ten_lop', $sinhVien->lopHanhChinh->ten_lop)
+            ->assertJsonPath('data.ho_so.ma_nganh', $sinhVien->lopHanhChinh->nganh->ma_nganh)
+            ->assertJsonPath('data.ho_so.ten_nganh', $sinhVien->lopHanhChinh->nganh->ten_nganh);
 
         $this->assertEquals('0912345678', $sinhVien->fresh()->so_dien_thoai);
         $this->assertEquals('123 Đường Cầu Giấy, Hà Nội', $sinhVien->fresh()->dia_chi);

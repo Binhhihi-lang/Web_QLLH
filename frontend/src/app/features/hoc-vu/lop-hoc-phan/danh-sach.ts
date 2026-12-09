@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { Observable, map, of } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHocPhan } from '@core/models/dao-tao.model';
@@ -149,10 +150,12 @@ type LuaChonLoc = { id: number; ten: string; ma?: string; phu?: string };
     .don-cua-toi .material-icons{font-size:18px}
     .goi-y-sinh-vien{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;border:1px solid var(--color-info-soft);border-radius:var(--radius);background:var(--color-info-soft);color:var(--color-on-info-soft);font-size:var(--text-small);line-height:1.5;margin-bottom:12px}
     .goi-y-sinh-vien .material-icons{font-size:18px}
-    .bo-loc{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));align-items:end;gap:12px;margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+    .bo-loc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end;gap:12px;margin-bottom:16px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
     .o-tim,.o-chon,.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600;min-width:0}
+    .o-tim{grid-column:span 2}
+    .bo-loc app-search-input,.bo-loc app-chon-tim-kiem{width:100%;min-width:0}
     .nhan-loc{font-size:var(--text-caption);font-weight:600;color:var(--color-ink-muted)}
-    .bo-loc select{width:100%;min-height:42px;padding:9px 10px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}
+    .bo-loc select{width:100%;min-width:0;min-height:42px;padding:9px 10px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}
     .bo-loc .check{display:flex;align-items:center;gap:8px;padding:10px 2px;color:var(--color-ink);font-size:var(--text-small)}
     .check input{width:16px;height:16px;accent-color:var(--color-primary)}
     .nut-loc{display:flex;align-items:center;gap:8px;justify-content:flex-end}
@@ -162,7 +165,7 @@ type LuaChonLoc = { id: number; ten: string; ma?: string; phu?: string };
     .si-so{display:grid;gap:6px;min-width:76px;font-variant-numeric:tabular-nums}
     .si-so span{height:5px;overflow:hidden;border-radius:99px;background:var(--color-border-soft)}
     .si-so i{display:block;height:100%;border-radius:inherit;background:var(--color-primary)}
-    @media(max-width:720px){.bo-loc{grid-template-columns:1fr;padding:12px}.nut-loc{justify-content:flex-end}}
+    @media(max-width:720px){.bo-loc{grid-template-columns:1fr;padding:12px}.o-tim{grid-column:auto}.nut-loc{justify-content:flex-end}}
   `,
 })
 export class LopHocPhanDanhSach {
@@ -170,6 +173,7 @@ export class LopHocPhanDanhSach {
   private readonly dangKyService = inject(DangKyService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
@@ -181,12 +185,22 @@ export class LopHocPhanDanhSach {
   readonly meta = signal<any>(null);
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locTam = signal<GiaTriLoc>({ hocKy: '', mon: '', giangVien: '', trangThai: '', conCho: false });
-  readonly loc = signal<GiaTriLoc>({ hocKy: '', mon: '', giangVien: '', trangThai: '', conCho: false });
-  readonly sapXep = signal<SapXep>({ sort_by: 'ma_lop_hp', sort_dir: 'asc' });
-  private trang = 1;
-  private coTrang = 10;
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  private readonly locBanDau: GiaTriLoc = {
+    hocKy: docQueryString(this.route, 'hoc_ky_id'),
+    mon: docQueryString(this.route, 'mon_hoc_id'),
+    giangVien: docQueryString(this.route, 'giang_vien_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+    conCho: docQueryString(this.route, 'con_cho') === 'true',
+  };
+  readonly locTam = signal<GiaTriLoc>({ ...this.locBanDau });
+  readonly loc = signal<GiaTriLoc>({ ...this.locBanDau });
+  readonly sapXep = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_lop_hp'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]);
   readonly hocKy = signal<LuaChonLoc[]>([]);
   readonly monHoc = signal<LuaChonLoc[]>([]);
   readonly giangVien = signal<LuaChonLoc[]>([]);
@@ -334,6 +348,18 @@ export class LopHocPhanDanhSach {
       trang_thai: this.laSinhVien() ? 'OPEN' : ((f.trangThai || undefined) as any),
       con_cho: this.laSinhVien() ? true : f.conCho || undefined,
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: this.tuKhoa(),
+      sort_by: s.sort_by === 'ma_lop_hp' ? null : s.sort_by,
+      sort_dir: s.sort_dir === 'asc' ? null : s.sort_dir,
+      hoc_ky_id: this.laSinhVien() ? null : f.hocKy,
+      mon_hoc_id: this.laSinhVien() ? null : f.mon,
+      giang_vien_id: this.laSinhVien() ? null : f.giangVien,
+      trang_thai: this.laSinhVien() ? null : f.trangThai,
+      con_cho: this.laSinhVien() ? null : f.conCho ? 'true' : null,
+    });
     this.service.layDanhSach(p).subscribe({
       next: (r) => {
         this.rows.set(r.data);
