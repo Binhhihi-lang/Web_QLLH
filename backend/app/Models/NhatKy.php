@@ -55,6 +55,7 @@ class NhatKy extends Model
         'menu' => 'Menu',
         'cau_hinh' => 'Cấu hình',
         'chuong_trinh_dao_tao' => 'Chương trình đào tạo',
+        'lich_thi' => 'Lịch thi',
     ];
 
     protected $fillable = [
@@ -101,6 +102,10 @@ class NhatKy extends Model
         ?string $ghiChu = null,
         ?int $nguoiThucHienId = null,
     ): self {
+        if ($ghiChu === null || trim($ghiChu) === '') {
+            $ghiChu = self::taoGhiChuMacDinh($hanhDong, $doiTuongLoai, $doiTuongId, $giaTriCu, $giaTriMoi);
+        }
+
         return static::query()->create([
             'doi_tuong_loai' => $doiTuongLoai,
             'doi_tuong_id' => $doiTuongId,
@@ -111,5 +116,95 @@ class NhatKy extends Model
             'ghi_chu' => $ghiChu,
             'thoi_diem' => now(),
         ]);
+    }
+
+    public static function taoGhiChuMacDinh(
+        string $hanhDong,
+        string $doiTuongLoai,
+        ?int $doiTuongId,
+        ?array $giaTriCu = null,
+        ?array $giaTriMoi = null,
+    ): string {
+        $nhanHanhDong = self::HANH_DONG[$hanhDong] ?? $hanhDong;
+        $nhanDoiTuong = mb_strtolower(self::DOI_TUONG[$doiTuongLoai] ?? $doiTuongLoai);
+        $moTa = $doiTuongId !== null && $doiTuongId > 0
+            ? "{$nhanHanhDong} {$nhanDoiTuong} #{$doiTuongId}"
+            : "{$nhanHanhDong} {$nhanDoiTuong}";
+
+        $duLieu = $giaTriMoi ?? $giaTriCu ?? [];
+        $dinhDanh = self::trichDinhDanhChinh($duLieu);
+        $chuyenTrangThai = null;
+
+        if (
+            isset($giaTriCu['trang_thai'], $giaTriMoi['trang_thai'])
+            && $giaTriCu['trang_thai'] !== $giaTriMoi['trang_thai']
+        ) {
+            $chuyenTrangThai = self::dinhDangTrangThai($giaTriCu['trang_thai'])
+                .' → '
+                .self::dinhDangTrangThai($giaTriMoi['trang_thai']);
+        } elseif (isset($duLieu['trang_thai'])) {
+            $chuyenTrangThai = self::dinhDangTrangThai($duLieu['trang_thai']);
+        }
+
+        if ($dinhDanh !== null && $chuyenTrangThai !== null) {
+            $moTa .= " ({$dinhDanh}: {$chuyenTrangThai})";
+        } elseif ($dinhDanh !== null) {
+            $moTa .= " ({$dinhDanh})";
+        } elseif ($chuyenTrangThai !== null) {
+            $moTa .= " ({$chuyenTrangThai})";
+        }
+
+        return mb_strlen($moTa) > 255 ? mb_substr($moTa, 0, 252).'...' : $moTa;
+    }
+
+    /**
+     * @param  array<string, mixed>  $duLieu
+     */
+    private static function trichDinhDanhChinh(array $duLieu): ?string
+    {
+        $cacKhoa = [
+            'ma_lop_hp',
+            'ma_mon',
+            'ten_mon',
+            'ma_hoc_ky',
+            'ten_hoc_ky',
+            'ma_sv',
+            'ma_gv',
+            'ho_ten',
+            'name',
+            'email',
+            'ma_phong',
+            'ten_phong',
+            'ma_khoa',
+            'ten_khoa',
+            'ma_nganh',
+            'ten_nganh',
+            'ma_ctdt',
+            'ten',
+            'ten_menu',
+            'ma_lop',
+            'ten_lop',
+        ];
+
+        foreach ($cacKhoa as $khoa) {
+            if (! isset($duLieu[$khoa]) || is_array($duLieu[$khoa])) {
+                continue;
+            }
+            $giaTri = trim((string) $duLieu[$khoa]);
+            if ($giaTri !== '') {
+                return $giaTri;
+            }
+        }
+
+        return null;
+    }
+
+    private static function dinhDangTrangThai(mixed $trangThai): string
+    {
+        if (is_bool($trangThai)) {
+            return $trangThai ? 'Hoạt động' : 'Khóa';
+        }
+
+        return (string) $trangThai;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -49,6 +50,16 @@ class User extends Authenticatable
     public function giangVien(): HasOne
     {
         return $this->hasOne(GiangVien::class);
+    }
+
+    public function xoaBoi(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'deleted_by')->withTrashed();
+    }
+
+    public function khoiPhucBoi(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'restored_by')->withTrashed();
     }
 
     public function laAdmin(): bool

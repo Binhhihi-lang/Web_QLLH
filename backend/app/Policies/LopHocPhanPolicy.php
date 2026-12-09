@@ -81,14 +81,15 @@ class LopHocPhanPolicy
     }
 
     /**
-     * Lịch của lớp: ADMIN, giảng viên phụ trách, và sinh viên đã đăng ký ACTIVE.
-     * Sinh viên chưa đăng ký không xem được lịch của lớp (FR-10.03).
+     * Lịch của lớp: ADMIN, giảng viên phụ trách, sinh viên đã đăng ký ACTIVE,
+     * hoặc sinh viên xem trước lịch lớp đang mở đăng ký (OPEN).
      */
     public function xemBuoiHoc(User $nguoiDung, LopHocPhan $lop): bool
     {
         return $nguoiDung->laAdmin()
             || $this->laGiangVienCuaLop($nguoiDung, $lop)
-            || $this->daDangKy($nguoiDung, $lop);
+            || $this->daDangKy($nguoiDung, $lop)
+            || ($nguoiDung->laSinhVien() && $lop->trang_thai === LopHocPhan::OPEN);
     }
 
     /**
@@ -105,16 +106,15 @@ class LopHocPhanPolicy
 
     public function nhapDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $this->laGiangVienCuaLop($nguoiDung, $lop);
+        return $nguoiDung->laAdmin() || $this->laGiangVienCuaLop($nguoiDung, $lop);
     }
 
     /**
-     * BR-03: chỉ TEACHER phụ trách lớp được chốt điểm — ADMIN không chốt hộ
-     * (docs/06-test-plan.md §5: `POST /api/sections/{id}/finalize` → ADMIN 403).
+     * Ma trận phân quyền: ADMIN và TEACHER phụ trách lớp đều được nhập/chốt điểm.
      */
     public function chotDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $this->laGiangVienCuaLop($nguoiDung, $lop);
+        return $nguoiDung->laAdmin() || $this->laGiangVienCuaLop($nguoiDung, $lop);
     }
 
     public function moKhoaDiem(User $nguoiDung, LopHocPhan $lop): bool

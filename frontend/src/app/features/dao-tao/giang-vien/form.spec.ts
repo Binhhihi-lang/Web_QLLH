@@ -1,7 +1,9 @@
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { GiangVienService } from '@core/services/giang-vien.service';
 import { GiangVienForm } from './form';
 
@@ -46,6 +48,7 @@ describe('GiangVienForm', () => {
           useValue: { snapshot: { paramMap: { get: () => routeId } } },
         },
         { provide: GiangVienService, useValue: service },
+        { provide: AuthService, useValue: { nguoiDung: signal(null), dongBoNguoiDungHienTai: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(GiangVienForm);

@@ -110,7 +110,9 @@ import {
                     <strong>{{ item.doi_tuong_loai_label }}</strong>
                     <small>Mã #{{ item.doi_tuong_id }}</small>
                   </td>
-                  <td class="ghi-chu">{{ item.ghi_chu || '—' }}</td>
+                  <td class="ghi-chu" [title]="item.ghi_chu || ''">
+                    <span class="ghi-chu-noi-dung">{{ item.ghi_chu || '—' }}</span>
+                  </td>
                   <td>
                     <button
                       class="nut-chi-tiet"
@@ -131,6 +133,12 @@ import {
                       } @else if (loiChiTiet()) {
                         <span class="loi-chi-tiet">{{ loiChiTiet() }}</span>
                       } @else if (chiTiet(); as detail) {
+                        @if (detail.ghi_chu) {
+                          <div class="chi-tiet-ghi-chu">
+                            <h3>Ghi chú</h3>
+                            <p>{{ detail.ghi_chu }}</p>
+                          </div>
+                        }
                         <div class="chi-tiet-grid">
                           <div>
                             <h3>Dữ liệu trước</h3>
@@ -226,12 +234,16 @@ import {
     td small { margin-top: 3px; color: var(--color-ink-muted); font-size: var(--text-caption); }
     .thoi-diem { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .hanh-dong { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-on-primary-soft); font-size: var(--text-caption); font-weight: 650; }
-    .ghi-chu { max-width: 300px; overflow-wrap: anywhere; }
+    .ghi-chu { max-width: 300px; overflow-wrap: break-word; }
+    .ghi-chu-noi-dung { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
     .nut-chi-tiet { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid rgba(15, 76, 129, 0.3); border-radius: var(--radius-sm); background: var(--color-primary-soft); color: var(--color-primary); cursor: pointer; font: inherit; font-size: var(--text-caption); font-weight: 650; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
     .nut-chi-tiet:hover { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
     .nut-chi-tiet .material-icons { font-size: 16px; }
     .dang-mo > td { border-bottom: 0; }
     .dong-chi-tiet > td { padding-top: 0; background: var(--color-surface-alt); }
+    .chi-tiet-ghi-chu { margin: 0 0 12px; padding-top: 8px; }
+    .chi-tiet-ghi-chu h3 { margin: 0 0 6px; color: var(--color-ink); font-size: var(--text-small); }
+    .chi-tiet-ghi-chu p { margin: 0; color: var(--color-ink); font-size: var(--text-small); overflow-wrap: break-word; white-space: pre-wrap; }
     .chi-tiet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 0 14px; }
     .chi-tiet-grid h3 { margin: 0 0 8px; color: var(--color-ink); font-size: var(--text-small); }
     pre { max-height: 320px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-ink); font: 12px/1.55 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

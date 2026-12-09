@@ -112,7 +112,7 @@ class QuanLyLopHocPhanService
                 if ($kyTrongNam === 3) {
                     throw new LoiNghiepVu(
                         'SUMMER_SEMESTER_MANUAL',
-                        'Học kỳ hè không áp dụng tiến độ CTĐT tự động. Vui lòng mở lớp theo nhu cầu (LOPNV).',
+                        'Học kỳ 3 không áp dụng tiến độ CTĐT tự động. Vui lòng mở lớp theo nhu cầu (LOPNV).',
                         422,
                     );
                 }
