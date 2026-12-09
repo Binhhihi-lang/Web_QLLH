@@ -147,4 +147,19 @@ describe('DiemCuaToi', () => {
     expect(fixture.componentInstance.hocKyId()).toBe(8);
     expect(layDiemCuaToi).toHaveBeenCalledWith(8);
   });
+
+  it('hiển thị nhãn tự chọn không tính GPA cho môn không tính GPA', () => {
+    const bangCoTuChon: BangDiemHocKy = {
+      ...grades,
+      mon_hoc: [
+        { ...grades.mon_hoc[0], bat_buoc: true, tinh_gpa: true },
+        { ...grades.mon_hoc[1], bat_buoc: false, tinh_gpa: false },
+      ],
+    };
+    const { fixture } = taoFixture(vi.fn(() => of(bangCoTuChon)));
+    const badges = fixture.nativeElement.querySelectorAll('.nhan-tu-chon');
+
+    expect(badges.length).toBe(1);
+    expect(badges[0].textContent.trim()).toBe('Tự chọn · không tính GPA');
+  });
 });

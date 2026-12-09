@@ -17,6 +17,12 @@ class DiemSeeder extends Seeder
     /** Môn cố định F (KHONG_DAT) cho SV000000 để kiểm chứng tab Học lại. */
     private const DEMO_MON_HOC_LAI = ['428801', '461762'];
 
+    /** Môn cố định điểm D / D+ (DAT < C) cho SV000000 để kiểm chứng tab Học cải thiện. */
+    private const DEMO_MON_CAI_THIEN = [
+        '396602' => [5.0, 4.5, 4.0], // ~4.38 -> D (1.0)
+        '471754' => [5.0, 5.0, 5.0], // 5.00 -> D+ (1.5)
+    ];
+
     /**
      * Sinh điểm cho tất cả học kỳ:
      * - Toàn bộ các kỳ CLOSED (2021-1 .. 2025-3): sinh đủ điểm & chốt điểm.
@@ -194,7 +200,11 @@ class DiemSeeder extends Seeder
             if (in_array($maMon, self::DEMO_MON_HOC_LAI, true)) {
                 return [2.0, 2.0, 2.5];
             }
-            // Các môn khác của SV000000 đạt từ C trở lên để dữ liệu test Học lại sạch.
+            if (isset(self::DEMO_MON_CAI_THIEN[$maMon])) {
+                return self::DEMO_MON_CAI_THIEN[$maMon];
+            }
+
+            // Các môn khác của SV000000 đạt từ C trở lên để dữ liệu test Học lại / Cải thiện sạch.
             $offset = ($dangKyId % 6) * 0.4;
 
             return [8.0 + ($dangKyId % 3) * 0.5, 7.0 + $offset, 7.0 + $offset];

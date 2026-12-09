@@ -102,7 +102,16 @@ import { PageHeader } from '@shared/ui/page-header';
                 @for (mon of bang.mon_hoc; track mon.ma_mon) {
                   <tr>
                     <td class="ma-mon">{{ mon.ma_mon }}</td>
-                    <td>{{ mon.ten_mon }}</td>
+                    <td>
+                      <div class="ten-mon-wrap">
+                        <span>{{ mon.ten_mon }}</span>
+                        @if (mon.loai_mon === 'DIEU_KIEN') {
+                          <span class="nhan-tu-chon nhan-dieu-kien">Điều kiện · không tính GPA & TC tích lũy</span>
+                        } @else if (mon.tinh_gpa === false || mon.bat_buoc === false) {
+                          <span class="nhan-tu-chon">Tự chọn · không tính GPA</span>
+                        }
+                      </div>
+                    </td>
                     <td>{{ mon.so_tin_chi }}</td>
                     <td>{{ hienSo(mon.diem_chuyen_can) }}</td>
                     <td>{{ hienSo(mon.diem_giua_ky) }}</td>
@@ -303,6 +312,31 @@ import { PageHeader } from '@shared/ui/page-header';
     .ma-mon {
       color: var(--color-ink-muted);
       font-variant-numeric: tabular-nums;
+    }
+
+    .ten-mon-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nhan-tu-chon {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-alt);
+      color: var(--color-ink-muted);
+      font-size: var(--text-caption);
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .nhan-dieu-kien {
+      background: var(--color-warning-soft);
+      border-color: transparent;
+      color: var(--color-on-warning-soft, var(--color-warning));
     }
 
     .ket-qua {
