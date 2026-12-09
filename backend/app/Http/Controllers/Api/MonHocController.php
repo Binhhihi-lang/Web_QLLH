@@ -30,6 +30,7 @@ class MonHocController extends Controller
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
             'so_tin_chi' => ['sometimes', 'integer', 'between:1,10'],
             'khoa_id' => ['sometimes', 'integer'],
+            'nganh_id' => ['sometimes', 'integer'],
         ]);
 
         $query = MonHoc::query()
@@ -51,6 +52,10 @@ class MonHocController extends Controller
                 'khoa_id',
                 $request->integer('khoa_id'),
             ))
+            ->when($request->filled('nganh_id'), fn ($query) => $query->whereHas(
+                'chuongTrinhMon.chuongTrinh',
+                fn ($ct) => $ct->where('nganh_id', $request->integer('nganh_id')),
+            ))
             ->orderBy($request->input('sort_by', 'id'), $request->input('sort_dir', 'asc'));
 
         return $this->successPhanTrang(
@@ -60,9 +65,13 @@ class MonHocController extends Controller
 
     public function store(MonHocRequest $request): JsonResponse
     {
+        $duLieu = $request->validated();
+        $duLieu['so_tiet_ly_thuyet'] ??= 0;
+        $duLieu['so_tiet_thuc_hanh'] ??= 0;
+
         return $this->success(
             new MonHocResource(
-                MonHoc::query()->create($request->validated())->load('khoa'),
+                MonHoc::query()->create($duLieu)->load('khoa'),
             ),
             'Tạo môn học thành công.',
             201,

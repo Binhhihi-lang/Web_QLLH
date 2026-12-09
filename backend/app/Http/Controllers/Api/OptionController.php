@@ -47,11 +47,27 @@ class OptionController extends Controller
         return $this->success($this->locTheoTuKhoa($data, $request));
     }
 
-    public function semesters()
+    public function semesters(Request $request)
     {
+        $user = $request->user();
+        $namNhapHoc = null;
+        if ($user?->laSinhVien()) {
+            $user->loadMissing('sinhVien.lopHanhChinh');
+            $namNhapHoc = $user->sinhVien?->lopHanhChinh?->nam_nhap_hoc;
+        }
+
         $data = HocKy::query()
             ->orderByDesc('ngay_bat_dau')
             ->get(['id', 'ma_hoc_ky', 'ten_hoc_ky', 'nam_hoc', 'ky_thu', 'ngay_bat_dau', 'ngay_ket_thuc', 'mo_dang_ky_luc', 'dong_dang_ky_luc', 'trang_thai'])
+            ->when(
+                $namNhapHoc !== null,
+                fn ($ds) => $ds->filter(function (HocKy $h) use ($namNhapHoc): bool {
+                    $namHoc = $h->namBatDauNamHoc();
+
+                    return $namHoc === null || $namHoc >= $namNhapHoc;
+                }),
+            )
+            ->values()
             ->map(fn (HocKy $h) => [
                 'id' => $h->id,
                 'ma_hoc_ky' => $h->ma_hoc_ky,
