@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { Observable, Subscription, map, of } from 'rxjs';
 import { LopHocPhan } from '@core/models/dao-tao.model';
 import { LopHocPhanService, TuyChon } from '@core/services/lop-hoc-phan.service';
@@ -75,14 +76,14 @@ import { BuoiHocDiemDanh, DiemDanhService, ThongKeChuyenCan } from './diem-danh.
             id="loc-ngay-hoc"
             nhan="Lọc theo ngày học"
             [giaTri]="ngayLoc()"
-            (giaTriChange)="ngayLoc.set($event)"
+            (giaTriChange)="doiNgayLoc($event)"
           />
         </label>
         <label>
           <span>Trạng thái điểm danh</span>
           <select
             [ngModel]="trangThaiLoc()"
-            (ngModelChange)="trangThaiLoc.set($event)"
+            (ngModelChange)="doiTrangThaiLoc($event)"
             aria-label="Lọc theo trạng thái điểm danh"
           >
             <option value="ALL">Tất cả</option>
@@ -614,11 +615,13 @@ import { BuoiHocDiemDanh, DiemDanhService, ThongKeChuyenCan } from './diem-danh.
 export class DiemDanhDanhSach {
   private readonly lopService = inject(LopHocPhanService);
   private readonly service = inject(DiemDanhService);
-  private readonly queryLop = inject(ActivatedRoute).snapshot.queryParamMap.get('lop_hoc_phan_id');
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly queryLop = this.route?.snapshot?.queryParamMap?.get('lop_hoc_phan_id') ?? null;
   private taiBuoi?: Subscription;
 
   readonly hocKy = signal<TuyChon[]>([]);
-  readonly hocKyId = signal(0);
+  readonly hocKyId = signal(docQuerySo(this.route, 'hoc_ky_id', 0));
   readonly lopHocPhan = signal<LopHocPhan[]>([]);
   readonly lopIdDangChon = signal<number | null>(null);
   readonly lopDuocChon = computed(
@@ -629,8 +632,11 @@ export class DiemDanhDanhSach {
     return lop ? `${lop.ma_lop_hp} · ${lop.mon_hoc.ten_mon}` : '';
   });
   readonly buoi = signal<BuoiHocDiemDanh[]>([]);
-  readonly ngayLoc = signal('');
-  readonly trangThaiLoc = signal<'ALL' | 'DONE' | 'PENDING'>('ALL');
+  readonly ngayLoc = signal(docQueryString(this.route, 'ngay'));
+  private readonly trangThaiQuery = docQueryString(this.route, 'trang_thai', 'ALL');
+  readonly trangThaiLoc = signal<'ALL' | 'DONE' | 'PENDING'>(
+    this.trangThaiQuery === 'DONE' || this.trangThaiQuery === 'PENDING' ? this.trangThaiQuery : 'ALL',
+  );
   readonly dangTaiLop = signal(true);
   readonly dangTaiBuoi = signal(false);
   readonly loi = signal('');
@@ -693,6 +699,25 @@ export class DiemDanhDanhSach {
     this.taiLop();
   }
 
+  doiNgayLoc(ngay: string): void {
+    this.ngayLoc.set(ngay);
+    this.dongBoUrl();
+  }
+
+  doiTrangThaiLoc(trangThai: 'ALL' | 'DONE' | 'PENDING'): void {
+    this.trangThaiLoc.set(trangThai);
+    this.dongBoUrl();
+  }
+
+  private dongBoUrl(): void {
+    dongBoQueryUrl(this.router, this.route, {
+      hoc_ky_id: this.hocKyId() > 0 ? this.hocKyId() : null,
+      lop_hoc_phan_id: this.lopIdDangChon(),
+      ngay: this.ngayLoc(),
+      trang_thai: this.trangThaiLoc() === 'ALL' ? null : this.trangThaiLoc(),
+    });
+  }
+
   taiLop(): void {
     this.dangTaiLop.set(true);
     this.loi.set('');
@@ -722,6 +747,7 @@ export class DiemDanhDanhSach {
   chonLop(id: number | null): void {
     this.taiBuoi?.unsubscribe();
     this.lopIdDangChon.set(id);
+    this.dongBoUrl();
     this.buoi.set([]);
     this.loiBuoi.set('');
     if (!id) {

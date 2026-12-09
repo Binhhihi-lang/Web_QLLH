@@ -101,6 +101,32 @@ import { PageHeader } from '@shared/ui/page-header';
               [buocNhay]="1"
               (giaTriChange)="soTinChi.set($event)"
             />
+            <app-form-field
+              id="so-tiet-ly-thuyet"
+              loai="number"
+              nhan="Số tiết lý thuyết"
+              goiY="Từ 0 đến 300"
+              [giaTri]="soTietLyThuyet()"
+              [loi]="loiSoTietLyThuyet()"
+              [daCham]="daCham()"
+              [min]="0"
+              [max]="300"
+              [buocNhay]="1"
+              (giaTriChange)="soTietLyThuyet.set($event)"
+            />
+            <app-form-field
+              id="so-tiet-thuc-hanh"
+              loai="number"
+              nhan="Số tiết thực hành"
+              goiY="Từ 0 đến 300"
+              [giaTri]="soTietThucHanh()"
+              [loi]="loiSoTietThucHanh()"
+              [daCham]="daCham()"
+              [min]="0"
+              [max]="300"
+              [buocNhay]="1"
+              (giaTriChange)="soTietThucHanh.set($event)"
+            />
             <label class="truong">
               <span>Trạng thái</span>
               <select [value]="trangThai() ? 'true' : 'false'" (change)="doiTrangThai($event)">
@@ -309,6 +335,8 @@ export class MonHocForm {
   readonly maMon = signal('');
   readonly tenMon = signal('');
   readonly soTinChi = signal<string | number>(3);
+  readonly soTietLyThuyet = signal<string | number>(0);
+  readonly soTietThucHanh = signal<string | number>(0);
   readonly moTa = signal('');
   readonly trangThai = signal(true);
   readonly khoaId = signal<number | null>(null);
@@ -336,6 +364,12 @@ export class MonHocForm {
         : '')
     );
   });
+  readonly loiSoTietLyThuyet = computed(() =>
+    this.kiemTraSoTiet('so_tiet_ly_thuyet', 'Số tiết lý thuyết', this.soTietLyThuyet()),
+  );
+  readonly loiSoTietThucHanh = computed(() =>
+    this.kiemTraSoTiet('so_tiet_thuc_hanh', 'Số tiết thực hành', this.soTietThucHanh()),
+  );
 
   constructor() {
     this.taiKhoa();
@@ -382,7 +416,15 @@ export class MonHocForm {
     this.daCham.set(true);
     this.loiChung.set('');
     this.loiApi.set({});
-    if (this.loiMaMon() || this.loiTenMon() || this.loiSoTinChi()) return;
+    if (
+      this.loiMaMon() ||
+      this.loiTenMon() ||
+      this.loiSoTinChi() ||
+      this.loiSoTietLyThuyet() ||
+      this.loiSoTietThucHanh()
+    ) {
+      return;
+    }
 
     this.dangGui.set(true);
     const duLieu: MonHocInput = {
@@ -390,6 +432,8 @@ export class MonHocForm {
       khoa_id: this.khoaId(),
       ten_mon: this.tenMon().trim(),
       so_tin_chi: Number(this.soTinChi()),
+      so_tiet_ly_thuyet: Number(this.soTietLyThuyet() === '' ? 0 : this.soTietLyThuyet()),
+      so_tiet_thuc_hanh: Number(this.soTietThucHanh() === '' ? 0 : this.soTietThucHanh()),
       mo_ta: this.moTa().trim() || null,
       trang_thai: this.trangThai(),
     };
@@ -419,6 +463,8 @@ export class MonHocForm {
         this.khoaId.set(monHoc.khoa_id);
         this.tenMon.set(monHoc.ten_mon);
         this.soTinChi.set(monHoc.so_tin_chi);
+        this.soTietLyThuyet.set(monHoc.so_tiet_ly_thuyet ?? 0);
+        this.soTietThucHanh.set(monHoc.so_tiet_thuc_hanh ?? 0);
         this.moTa.set(monHoc.mo_ta ?? '');
         this.trangThai.set(monHoc.trang_thai);
         if (monHoc.khoa) this.themKhoaKhongHoatDong(monHoc.khoa);
@@ -466,6 +512,19 @@ export class MonHocForm {
     const msg = this.thongBaoLoi(error);
     this.loiChung.set(msg);
     this.toast.hien(msg, 'danger');
+  }
+
+  private kiemTraSoTiet(field: string, nhan: string, raw: string | number): string {
+    const apiErr = this.loiTruong(field);
+    if (apiErr) return apiErr;
+    if (raw === '' || raw === null || raw === undefined) {
+      return this.daCham() ? `${nhan} là bắt buộc.` : '';
+    }
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 0 || value > 300) {
+      return `${nhan} phải là số nguyên từ 0 đến 300.`;
+    }
+    return '';
   }
 
   private thongBaoLoi(error: unknown): string {

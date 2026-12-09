@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
-import { MonHoc, TuyChonKhoa } from '@core/models/dao-tao.model';
+import { MonHoc, TuyChonKhoa, TuyChonNganh } from '@core/models/dao-tao.model';
 import { KetQuaHangLoat, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
@@ -77,7 +78,21 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
           >
             <option value="">Tất cả khoa</option>
             @for (khoa of dsKhoa(); track khoa.id) {
-              <option [value]="khoa.id">{{ khoa.label }}</option>
+              <option [value]="khoa.id" [selected]="locKhoa() === khoa.id.toString()">{{ khoa.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="loc">
+          <span>Ngành</span>
+          <select
+            id="loc-nganh-mon"
+            aria-label="Lọc môn học theo ngành"
+            [value]="locNganh()"
+            (change)="doiLocNganh($event)"
+          >
+            <option value="">Tất cả ngành</option>
+            @for (nganh of dsNganhHienThi(); track nganh.id) {
+              <option [value]="nganh.id" [selected]="locNganh() === nganh.id.toString()">{{ nganh.label }}</option>
             }
           </select>
         </label>
@@ -204,20 +219,18 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       <ng-template appOTuyChinh="so_tin_chi" let-row>
         <span class="tin-chi">{{ row.so_tin_chi }} tín chỉ</span>
       </ng-template>
+      <ng-template appOTuyChinh="so_tiet_ly_thuyet" let-row>
+        <span class="so-tiet">{{ row.so_tiet_ly_thuyet ?? 0 }}</span>
+      </ng-template>
+      <ng-template appOTuyChinh="so_tiet_thuc_hanh" let-row>
+        <span class="so-tiet">{{ row.so_tiet_thuc_hanh ?? 0 }}</span>
+      </ng-template>
       <ng-template appOTuyChinh="khoa" let-row>
-        {{ row.khoa?.ten_khoa ?? 'Chưa phân khoa' }}
+        <span class="khoa-ten" [title]="row.khoa?.ten_khoa ?? ''">{{ row.khoa?.ten_khoa ?? 'Chưa phân khoa' }}</span>
       </ng-template>
       <ng-template appOTuyChinh="mo_ta" let-row>
         <span class="mo-ta" [title]="row.mo_ta ?? ''">{{ row.mo_ta || 'Chưa có mô tả' }}</span>
       </ng-template>
-      <ng-template appOTuyChinh="so_tiet_ly_thuyet" let-row>
-        <span class="so-tiet">{{ row.so_tiet_ly_thuyet ?? 0 }}</span>
-      </ng-template>
-
-      <ng-template appOTuyChinh="so_tiet_thuc_hanh" let-row>
-        <span class="so-tiet">{{ row.so_tiet_thuc_hanh ?? 0 }}</span>
-      </ng-template>
-
       <ng-template appOTuyChinh="trang_thai" let-row>
         <app-status-badge
           [value]="row.trang_thai ? 'ACTIVE' : 'INACTIVE'"
@@ -340,21 +353,20 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
     }
 
     .thanh-loc {
-      display: flex;
-      align-items: flex-end;
+      display: grid;
+      grid-template-columns: minmax(220px, 1.5fr) repeat(4, minmax(155px, 1fr)) auto;
+      align-items: end;
       gap: 10px;
-      flex-wrap: wrap;
     }
 
     app-search-input {
-      flex: 1 1 260px;
-      min-width: 190px;
-      max-width: 400px;
+      min-width: 0;
+      width: 100%;
     }
 
     .loc {
       display: flex;
-      flex: 0 1 190px;
+      min-width: 0;
       flex-direction: column;
       gap: 5px;
       color: var(--color-ink-muted);
@@ -364,6 +376,7 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
 
     .loc select {
       width: 100%;
+      min-width: 0;
       min-height: 38px;
       padding: 8px 10px;
       border: 1.5px solid var(--color-border);
@@ -371,6 +384,7 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       background: var(--color-surface);
       color: var(--color-ink);
       font: 400 var(--text-small) var(--font-body);
+      text-overflow: ellipsis;
     }
 
     .loc select:focus {
@@ -474,21 +488,30 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       white-space: nowrap;
     }
 
+    .so-tiet {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .khoa-ten,
     .mo-ta {
       display: block;
-      max-width: 280px;
+      max-width: 240px;
       overflow: hidden;
       color: var(--color-ink-muted);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
+    .khoa-ten {
+      color: var(--color-ink);
+    }
+
     .nhom-thao-tac {
       display: flex;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
-      min-width: 310px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
     }
 
     .nut-sua:focus-visible,
@@ -521,6 +544,21 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       text-decoration: none;
     }
 
+    @media (max-width: 1120px) {
+      .thanh-loc {
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      }
+
+      app-search-input {
+        grid-column: 1 / -1;
+      }
+
+      .cum-nut {
+        margin-left: 0;
+        justify-content: flex-end;
+      }
+    }
+
     @media (max-width: 700px) {
       .bang-dieu-khien {
         padding: 14px;
@@ -528,17 +566,16 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
 
       .dau-bang {
         align-items: flex-start;
+        flex-wrap: wrap;
       }
 
-      app-search-input,
-      .loc {
-        flex: 1 1 100%;
-        max-width: none;
+      .thanh-loc {
+        grid-template-columns: 1fr;
       }
 
       .cum-nut {
         width: 100%;
-        margin-left: 0;
+        justify-content: flex-start;
       }
 
       .thanh-hang-loat {
@@ -555,6 +592,7 @@ export class MonHocDanhSach {
   private readonly service = inject(MonHocService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
@@ -562,12 +600,18 @@ export class MonHocDanhSach {
   readonly loi = signal<string | null>(null);
   readonly rows = signal<MonHoc[]>([]);
   readonly dsKhoa = signal<TuyChonKhoa[]>([]);
+  readonly dsNganh = signal<TuyChonNganh[]>([]);
   readonly loiTaiKhoa = signal<string | null>(null);
   readonly meta = signal<PageMeta | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locKhoa = signal('');
-  readonly locTrangThai = signal('');
-  readonly locSoTinChi = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locKhoa = signal(docQueryString(this.route, 'khoa_id'));
+  readonly locNganh = signal(docQueryString(this.route, 'nganh_id'));
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
+  readonly locSoTinChi = signal(docQueryString(this.route, 'so_tin_chi'));
+  readonly dsNganhHienThi = computed(() => {
+    const khoaId = this.locKhoa() === '' ? null : Number(this.locKhoa());
+    return khoaId === null ? this.dsNganh() : this.dsNganh().filter((n) => n.khoa_id === khoaId);
+  });
   readonly daChon = signal<Array<string | number>>([]);
   readonly ketQuaHangLoat = signal<KetQuaHangLoat | null>(null);
   readonly monChoXoa = signal<MonHoc | null>(null);
@@ -575,16 +619,25 @@ export class MonHocDanhSach {
   readonly dangXoa = signal(false);
   readonly dangHangLoat = signal(false);
   readonly lyDoChanXoa = signal('');
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_mon', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_mon'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', khoaId: '', trangThai: '', soTinChi: '' });
-  private trang = 1;
-  private coTrang: 10 | 25 | 50 | 100 = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    khoaId: docQueryString(this.route, 'khoa_id'),
+    nganhId: docQueryString(this.route, 'nganh_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+    soTinChi: docQueryString(this.route, 'so_tin_chi'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang: 10 | 25 | 50 | 100 = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]) as 10 | 25 | 50 | 100;
 
   readonly cot = computed<CotBang<MonHoc>[]>(() => [
-    { khoa: 'ma_mon', nhan: 'Mã môn', sap_xep: true, rong: '125px' },
-    { khoa: 'ten_mon', nhan: 'Tên môn học', sap_xep: true, rong: '250px' },
-    { khoa: 'khoa', nhan: 'Khoa', rong: '220px' },
+    { khoa: 'ma_mon', nhan: 'Mã môn', sap_xep: true, rong: '115px' },
+    { khoa: 'ten_mon', nhan: 'Tên môn học', sap_xep: true, rong: '240px' },
+    { khoa: 'khoa', nhan: 'Khoa', rong: '190px' },
     {
       khoa: 'so_tin_chi',
       nhan: 'Tín chỉ',
@@ -594,9 +647,9 @@ export class MonHocDanhSach {
     },
     { khoa: 'so_tiet_ly_thuyet', nhan: 'Tiết LT', can_phai: true, rong: '80px' },
     { khoa: 'so_tiet_thuc_hanh', nhan: 'Tiết TH', can_phai: true, rong: '80px' },
-    { khoa: 'mo_ta', nhan: 'Mô tả', rong: '240px' },
-    { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '150px' },
-    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '180px' }] : []),
+    { khoa: 'mo_ta', nhan: 'Mô tả', rong: '190px' },
+    { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '140px' },
+    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '165px' }] : []),
   ]);
   readonly soDongDaChon = computed(() => this.daChon().length);
   readonly dongLoi = computed(() =>
@@ -604,11 +657,12 @@ export class MonHocDanhSach {
   );
   readonly coLoc = computed(() => {
     const filter = this.boLoc();
-    return Boolean(filter.tuKhoa || filter.khoaId || filter.trangThai || filter.soTinChi);
+    return Boolean(filter.tuKhoa || filter.khoaId || filter.nganhId || filter.trangThai || filter.soTinChi);
   });
 
   constructor() {
     this.taiKhoa();
+    this.taiNganh();
     this.tai();
   }
 
@@ -622,6 +676,14 @@ export class MonHocDanhSach {
     });
   }
 
+  taiNganh(): void {
+    if (typeof this.service.layTuyChonNganh !== 'function') return;
+    this.service.layTuyChonNganh().subscribe({
+      next: (nganh) => this.dsNganh.set(nganh),
+      error: () => this.dsNganh.set([]),
+    });
+  }
+
   tai(): void {
     this.dangTai.set(true);
     this.loi.set(null);
@@ -632,11 +694,23 @@ export class MonHocDanhSach {
       per_page: this.coTrang,
       q: filter.tuKhoa || undefined,
       khoa_id: filter.khoaId === '' ? undefined : Number(filter.khoaId),
+      nganh_id: filter.nganhId === '' ? undefined : Number(filter.nganhId),
       sort_by: sort.sort_by,
       sort_dir: sort.sort_dir,
       trang_thai: filter.trangThai === '' ? undefined : filter.trangThai === 'true',
       so_tin_chi: filter.soTinChi === '' ? undefined : Number(filter.soTinChi),
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: filter.tuKhoa,
+      khoa_id: filter.khoaId,
+      nganh_id: filter.nganhId,
+      trang_thai: filter.trangThai,
+      so_tin_chi: filter.soTinChi,
+      sort_by: sort.sort_by === 'ma_mon' ? null : sort.sort_by,
+      sort_dir: sort.sort_dir === 'asc' ? null : sort.sort_dir,
+    });
 
     this.service.layDanhSach(thamSo).subscribe({
       next: (response) => {
@@ -666,7 +740,20 @@ export class MonHocDanhSach {
   }
 
   doiLocKhoa(event: Event): void {
-    this.locKhoa.set((event.target as HTMLSelectElement).value);
+    const khoaId = (event.target as HTMLSelectElement).value;
+    this.locKhoa.set(khoaId);
+    if (
+      this.locNganh() !== '' &&
+      khoaId !== '' &&
+      this.dsNganh().some((n) => String(n.id) === this.locNganh() && n.khoa_id !== Number(khoaId))
+    ) {
+      this.locNganh.set('');
+    }
+    this.apDungLoc();
+  }
+
+  doiLocNganh(event: Event): void {
+    this.locNganh.set((event.target as HTMLSelectElement).value);
     this.apDungLoc();
   }
 
@@ -679,6 +766,7 @@ export class MonHocDanhSach {
     this.boLoc.update((filter) => ({
       ...filter,
       khoaId: this.locKhoa(),
+      nganhId: this.locNganh(),
       trangThai: this.locTrangThai(),
       soTinChi: this.locSoTinChi(),
     }));
@@ -689,9 +777,10 @@ export class MonHocDanhSach {
   xoaLoc(): void {
     this.tuKhoa.set('');
     this.locKhoa.set('');
+    this.locNganh.set('');
     this.locTrangThai.set('');
     this.locSoTinChi.set('');
-    this.boLoc.set({ tuKhoa: '', khoaId: '', trangThai: '', soTinChi: '' });
+    this.boLoc.set({ tuKhoa: '', khoaId: '', nganhId: '', trangThai: '', soTinChi: '' });
     this.trang = 1;
     this.tai();
   }

@@ -7,23 +7,29 @@ use App\Models\BuoiHoc;
 use App\Models\CauHinh;
 use App\Models\ChuongTrinhDaoTao;
 use App\Models\ChuongTrinhMon;
+use App\Models\DangKyHocPhan;
 use App\Models\Diem;
 use App\Models\GiangVien;
 use App\Models\HocKy;
+use App\Models\Khoa;
 use App\Models\LichThi;
 use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\Menu;
 use App\Models\MonHoc;
+use App\Models\Nganh;
 use App\Models\PhongHoc;
 use App\Models\SinhVien;
 use App\Models\User;
+use Database\Seeders\BuoiHocSeeder;
 use Database\Seeders\CauHinhSeeder;
 use Database\Seeders\ChuongTrinhDaoTaoSeeder;
 use Database\Seeders\DanhMucSeeder;
 use Database\Seeders\Data\HuceK71ChuongTrinhData;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\GiangVienSeeder;
 use Database\Seeders\KhoaNganhSeeder;
+use Database\Seeders\LopHocPhanSeeder;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Database\QueryException;
@@ -153,6 +159,13 @@ class NenTangTest extends TestCase
         $this->assertSame(HuceK71ChuongTrinhData::tongSoMon(), MonHoc::count());
         $this->assertSame(14, HocKy::count());
         $this->assertSame(25, PhongHoc::count());
+
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2023-1')->first()->trang_thai === HocKy::CLOSED);
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2025-2')->first()->trang_thai === HocKy::CLOSED);
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2025-3')->first()->trang_thai === HocKy::CLOSED);
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2026-1')->first()->trang_thai === HocKy::ONGOING);
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2026-2')->first()->trang_thai === HocKy::UPCOMING);
+        $this->assertTrue(HocKy::where('ma_hoc_ky', '2026-3')->first()->trang_thai === HocKy::UPCOMING);
     }
 
     public function test_seeder_chuong_trinh_huce_k71_du_6_nganh_va_mon_tu_chon_thuc_te(): void
@@ -196,6 +209,107 @@ class NenTangTest extends TestCase
         }
     }
 
+    /**
+     * Kỳ 2026-2 phải có lớp để màn đăng ký học phần có dữ liệu, và đợt đăng ký
+     * của kỳ đó phải đang mở (docs/03-data-model.md §7).
+     */
+    public function test_hoc_ky_2026_2_co_lop_va_dang_mo_dot_dang_ky(): void
+    {
+        $this->seed(UserSeeder::class);
+        $this->seed(KhoaNganhSeeder::class);
+        $this->seed(DanhMucSeeder::class);
+        // Lớp sinh theo chương trình đào tạo (2026-11-13) nên phải seed CTĐT trước.
+        $this->seed(ChuongTrinhDaoTaoSeeder::class);
+        $this->seed(GiangVienSeeder::class);
+        $this->seed(LopHocPhanSeeder::class);
+
+        $hocKy = HocKy::query()->where('ma_hoc_ky', '2026-2')->firstOrFail();
+
+        // Số lớp khớp số môn kỳ 7–10 của chương trình K67 (thay vì 30 cố định).
+        $soLop = LopHocPhan::query()->where('hoc_ky_id', $hocKy->id)->count();
+        $this->assertGreaterThan(0, $soLop, 'Kỳ 2026-2 phải có lớp để đăng ký.');
+        $this->assertSame(0, LopHocPhan::query()
+            ->where('hoc_ky_id', $hocKy->id)
+            ->where('trang_thai', '!=', LopHocPhan::OPEN)
+            ->count());
+        $this->assertSame(0, LopHocPhan::query()
+            ->where('hoc_ky_id', $hocKy->id)
+            ->where('trang_thai', '!=', LopHocPhan::OPEN)
+            ->count());
+
+        // Mã lớp học phần dạng <mã lớp HC>-<mã môn> (docs/11 V1); 30 lớp mới
+        // không đụng 120 dòng cũ của 2026-1 và 2025-2.
+        $maLop = LopHocPhan::query()->where('hoc_ky_id', $hocKy->id)->orderBy('id')->pluck('ma_lop_hp')->all();
+        $this->assertCount($soLop, $maLop);
+        foreach ($maLop as $ma) {
+            $this->assertMatchesRegularExpression('/^[0-9]{2}[A-Z]+[0-9]+-.+$/', $ma,
+                "Mã lớp '{$ma}' phải có dạng <mã lớp HC>-<mã môn>");
+        }
+        $this->assertCount($soLop, array_unique($maLop), 'Mã lớp học phần phải duy nhất trong một học kỳ');
+
+        // Đợt đăng ký đang mở tại thời điểm hiện tại (2026-12-08) và không chồng chéo 2026-1.
+        $this->assertTrue($hocKy->dangMoDangKy(), 'Kỳ 2026-2 phải đang trong đợt đăng ký để demo.');
+        $this->assertSame('2026-12-06 08:00:00', $hocKy->mo_dang_ky_luc->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-31 17:00:00', $hocKy->dong_dang_ky_luc->format('Y-m-d H:i:s'));
+
+        // Vẫn thoả quy tắc BR-25 mà `HocKyController::duLieuHopLe()` áp cho thao tác
+        // sửa qua API: đợt đăng ký ĐÓNG trước hoặc đúng ngày bắt đầu kỳ. Nếu không,
+        // dữ liệu seed sẽ là trạng thái mà chính API từ chối ghi ra.
+        $this->assertLessThanOrEqual(
+            $hocKy->ngay_bat_dau->toDateString(),
+            $hocKy->dong_dang_ky_luc->toDateString(),
+            'Đợt đăng ký phải đóng trước hoặc đúng ngày bắt đầu học kỳ (BR-25).',
+        );
+    }
+
+    /**
+     * Mục đích cuối cùng của Việc 2 + 3: sinh viên đăng ký được lớp 2026-2
+     * bằng dữ liệu seed, không phải chỉ "có bản ghi lớp trong DB".
+     */
+    public function test_sinh_vien_dang_ky_duoc_lop_cua_hoc_ky_2026_2(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $user = User::query()->where('email', 'sinhvien@example.com')->firstOrFail();
+        $hocKy = HocKy::query()->where('ma_hoc_ky', '2026-2')->firstOrFail();
+
+        // Chọn lớp của môn mà sinh viên CHƯA đạt — luật mới chặn đăng ký lại
+        // môn đã đạt (SUBJECT_ALREADY_PASSED), nên lớp đầu tiên có thể không hợp lệ.
+        $sinhVien = $user->sinhVien;
+        $monDaDat = DangKyHocPhan::query()
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->whereHas('diem', fn ($q) => $q->where('ket_qua', Diem::DAT))
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->pluck('lop_hoc_phan.mon_hoc_id')
+            ->all();
+
+        $lop = LopHocPhan::query()
+            ->where('hoc_ky_id', $hocKy->id)
+            ->where('trang_thai', LopHocPhan::OPEN)
+            ->where('ma_lop_hp', 'like', '69PM1-%')
+            ->whereNotIn('mon_hoc_id', $monDaDat)
+            ->orderBy('id')
+            ->firstOrFail();
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
+            ->assertCreated()
+            ->assertJsonPath('data.lop_hoc_phan.ma_lop_hp', $lop->ma_lop_hp)
+            ->assertJsonPath('data.lop_hoc_phan.hoc_ky.id', $hocKy->id);
+
+        // Xác nhận GET /api/sections trả sẵn lich_hoc_tom_tat cho lớp OPEN của 2026-2.
+        $sectionsRes = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/sections?hoc_ky_id='.$hocKy->id.'&trang_thai=OPEN&per_page=10')
+            ->assertOk();
+        $this->assertNotEmpty($sectionsRes->json('data.0.lich_hoc_tom_tat'));
+    }
+
+    /**
+     * Phụ thuộc chéo của khối seed: `BuoiHocSeeder` sinh 17 buổi cho MỌI lớp, kể cả
+     * lớp của kỳ UPCOMING. Số lớp giờ suy từ chương trình đào tạo (mỗi kỳ có bao
+     * nhiêu môn thì bấy nhiêu lớp), nên test khoá QUAN HỆ thay vì con số cố định.
+     */
     public function test_them_lop_2026_2_khong_lam_hong_buoi_hoc_va_lich_thi(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -212,6 +326,29 @@ class NenTangTest extends TestCase
         // 2026-2 vẫn có ca thi dù trước đây chưa có lớp nào (LichThiSeeder lấy toàn
         // bộ môn đang hoạt động khi kỳ chưa có lớp) — giờ có lớp thì lấy môn của lớp.
         $this->assertGreaterThan(0, LichThi::query()->where('hoc_ky_id', $hocKy2026_2->id)->count());
+
+        // Chạy lại BuoiHocSeeder cho một lớp OPEN mới bổ sung khi bảng buoi_hoc đã có dữ liệu:
+        // lớp mới vẫn phải được sinh đủ 17 buổi thay vì bị bỏ qua.
+        $lopMoi = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKy2026_2->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+        $this->seed(BuoiHocSeeder::class);
+        $this->assertSame(17, $lopMoi->buoiHoc()->count());
+    }
+
+    public function test_database_seeder_don_sach_du_lieu_cu_khong_trung_lap(): void
+    {
+        $khoaCu = Khoa::factory()->create(['ma_khoa' => 'CU_TEST', 'ten_khoa' => 'Khoa cũ']);
+        Nganh::factory()->thuocKhoa($khoaCu)->create(['ma_nganh' => 'NGANH_CU']);
+        MonHoc::factory()->create(['ma_mon' => 'MON_CU_999', 'khoa_id' => $khoaCu->id]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseMissing('khoa', ['ma_khoa' => 'CU_TEST']);
+        $this->assertDatabaseMissing('nganh', ['ma_nganh' => 'NGANH_CU']);
+        $this->assertDatabaseMissing('mon_hoc', ['ma_mon' => 'MON_CU_999']);
+        $this->assertSame(6, Nganh::query()->count());
     }
 
     /**
@@ -320,7 +457,7 @@ class NenTangTest extends TestCase
                 'data' => [['id', 'label', 'so_tin_chi']],
             ]);
 
-        $this->assertCount(count(HuceK71ChuongTrinhData::danhMucMonHoc()), $phanHoi->json('data'));
+        $this->assertCount(HuceK71ChuongTrinhData::tongSoMon(), $phanHoi->json('data'));
     }
 
     public function test_endpoint_options_yeu_cau_dang_nhap(): void
@@ -350,6 +487,34 @@ class NenTangTest extends TestCase
             ->getJson('/api/options/sections')
             ->assertOk()
             ->assertJsonPath('data.0.con_cho', 40);
+    }
+
+    public function test_endpoint_options_semesters_loc_theo_nam_nhap_hoc_cho_sinh_vien(): void
+    {
+        $this->seed(KhoaNganhSeeder::class);
+        $this->seed(DanhMucSeeder::class);
+
+        $lop69 = LopHanhChinh::query()->where('ma_lop', '69PM1')->firstOrFail();
+        $svUser = User::factory()->sinhVien()->create(['must_change_password' => false]);
+        SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lop69->id,
+        ]);
+
+        $svRes = $this->actingAs($svUser, 'sanctum')
+            ->getJson('/api/options/semesters')
+            ->assertOk();
+
+        $maHocKySv = collect($svRes->json('data'))->pluck('ma_hoc_ky')->all();
+        // K69 nhập học 2024: không hiện 2021-1..2023-2, chỉ hiện từ 2024-1 trở đi.
+        $this->assertNotContains('2023-2', $maHocKySv);
+        $this->assertContains('2024-1', $maHocKySv);
+        $this->assertContains('2026-3', $maHocKySv);
+
+        $adminRes = $this->actingAs(User::factory()->admin()->create(), 'sanctum')
+            ->getJson('/api/options/semesters')
+            ->assertOk();
+        $this->assertCount(14, $adminRes->json('data'));
     }
 
     public function test_route_khong_ton_tai_tra_envelope_404(): void
