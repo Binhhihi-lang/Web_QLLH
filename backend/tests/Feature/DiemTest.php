@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\ChuongTrinhDaoTao;
+use App\Models\ChuongTrinhMon;
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
 use App\Models\GiangVien;
 use App\Models\HocKy;
 use App\Models\LichSuDiem;
+use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\MonHoc;
+use App\Models\Nganh;
 use App\Models\SinhVien;
 use App\Models\User;
 use Database\Seeders\CauHinhSeeder;
@@ -322,5 +326,167 @@ class DiemTest extends TestCase
             ->assertJsonPath('data.tich_luy.tong_tin_chi', 3)
             ->assertJsonPath('data.tich_luy.tin_chi_dat', 3)
             ->assertJsonPath('data.tich_luy.so_hoc_ky_da_tinh', 1);
+    }
+
+    public function test_mon_tu_chon_khong_tinh_vao_gpa_cpa_nhung_van_tinh_tin_chi_dat(): void
+    {
+        [, $giangVien] = $this->giangVienCoTaiKhoan();
+
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K68',
+            'nam_nhap_hoc' => 2025,
+        ]);
+        $svUser = User::factory()->sinhVien()->create(['must_change_password' => false]);
+        $sinhVien = SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+            'trang_thai' => true,
+        ]);
+
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K68',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K68',
+            'ten' => 'CTĐT K68',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+
+        $monBatBuocCu = MonHoc::factory()->create(['so_tin_chi' => 3]);
+        $monTuChonCu = MonHoc::factory()->create(['so_tin_chi' => 2]);
+        $monBatBuocHienTai = MonHoc::factory()->create(['so_tin_chi' => 3]);
+        $monTuChonHienTai = MonHoc::factory()->create(['so_tin_chi' => 2]);
+
+        foreach ([
+            [$monBatBuocCu, 1, true],
+            [$monTuChonCu, 1, false],
+            [$monBatBuocHienTai, 2, true],
+            [$monTuChonHienTai, 2, false],
+        ] as [$mon, $kyThu, $batBuoc]) {
+            ChuongTrinhMon::query()->create([
+                'chuong_trinh_id' => $chuongTrinh->id,
+                'mon_hoc_id' => $mon->id,
+                'ky_thu' => $kyThu,
+                'bat_buoc' => $batBuoc,
+            ]);
+        }
+
+        // Kỳ CLOSED: bắt buộc 8.0 (3.5) + tự chọn 5.0 (1.5)
+        $kyClosed = HocKy::factory()->daDong()->create();
+        $lopBbCu = LopHocPhan::factory()->create(['mon_hoc_id' => $monBatBuocCu->id, 'hoc_ky_id' => $kyClosed->id, 'giang_vien_id' => $giangVien->id]);
+        $lopTcCu = LopHocPhan::factory()->create(['mon_hoc_id' => $monTuChonCu->id, 'hoc_ky_id' => $kyClosed->id, 'giang_vien_id' => $giangVien->id]);
+        $dkBbCu = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopBbCu->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+        $dkTcCu = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopTcCu->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkBbCu->id, 'diem_tong_ket' => 8.0, 'diem_he_4' => 3.5, 'ket_qua' => Diem::DAT]);
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkTcCu->id, 'diem_tong_ket' => 5.0, 'diem_he_4' => 1.5, 'ket_qua' => Diem::DAT]);
+
+        // Kỳ ONGOING hiện tại: bắt buộc 9.0 (4.0) + tự chọn 4.5 (1.0)
+        $lopBbHt = LopHocPhan::factory()->create(['mon_hoc_id' => $monBatBuocHienTai->id, 'hoc_ky_id' => $this->hocKy->id, 'giang_vien_id' => $giangVien->id]);
+        $lopTcHt = LopHocPhan::factory()->create(['mon_hoc_id' => $monTuChonHienTai->id, 'hoc_ky_id' => $this->hocKy->id, 'giang_vien_id' => $giangVien->id]);
+        $dkBbHt = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopBbHt->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+        $dkTcHt = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopTcHt->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkBbHt->id, 'diem_tong_ket' => 9.0, 'diem_he_4' => 4.0, 'ket_qua' => Diem::DAT]);
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkTcHt->id, 'diem_tong_ket' => 4.5, 'diem_he_4' => 1.0, 'ket_qua' => Diem::DAT]);
+
+        $gradesRes = $this->actingAs($svUser, 'sanctum')
+            ->getJson("/api/me/grades?hoc_ky_id={$this->hocKy->id}")
+            ->assertOk()
+            ->assertJsonPath('data.tong_tin_chi', 5)
+            ->assertJsonPath('data.gpa_he_10', 9)
+            ->assertJsonPath('data.gpa_he_4', 4);
+
+        $monTheoMa = collect($gradesRes->json('data.mon_hoc'))->keyBy('ma_mon');
+        $this->assertTrue($monTheoMa[$monBatBuocHienTai->ma_mon]['bat_buoc']);
+        $this->assertTrue($monTheoMa[$monBatBuocHienTai->ma_mon]['tinh_gpa']);
+        $this->assertFalse($monTheoMa[$monTuChonHienTai->ma_mon]['bat_buoc']);
+        $this->assertFalse($monTheoMa[$monTuChonHienTai->ma_mon]['tinh_gpa']);
+
+        $this->getJson('/api/me/gpa')
+            ->assertOk()
+            ->assertJsonPath('data.hoc_ky_hien_tai.gpa_he_10', 9)
+            ->assertJsonPath('data.hoc_ky_hien_tai.gpa_he_4', 4)
+            ->assertJsonPath('data.hoc_ky_hien_tai.tong_tin_chi', 5)
+            ->assertJsonPath('data.tich_luy.gpa_he_10', 8)
+            ->assertJsonPath('data.tich_luy.gpa_he_4', 3.5)
+            ->assertJsonPath('data.tich_luy.tong_tin_chi', 5)
+            ->assertJsonPath('data.tich_luy.tin_chi_dat', 5);
+    }
+
+    public function test_mon_dieu_kien_khong_tinh_gpa_va_khong_tinh_tin_chi_tich_luy(): void
+    {
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K69',
+            'nam_nhap_hoc' => 2024,
+        ]);
+        $svUser = User::factory()->sinhVien()->create(['must_change_password' => false]);
+        $sinhVien = SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+            'trang_thai' => true,
+        ]);
+
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K69',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K69',
+            'ten' => 'CTĐT K69',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+
+        $monBatBuoc = MonHoc::factory()->create(['so_tin_chi' => 3]);
+        $monDieuKien = MonHoc::factory()->create(['so_tin_chi' => 8]);
+
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $monBatBuoc->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+            'loai_mon' => ChuongTrinhMon::BAT_BUOC,
+        ]);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $monDieuKien->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+            'loai_mon' => ChuongTrinhMon::DIEU_KIEN,
+        ]);
+
+        $kyClosed = HocKy::factory()->daDong()->create();
+        $giangVien = GiangVien::factory()->create();
+
+        $lopBb = LopHocPhan::factory()->create(['mon_hoc_id' => $monBatBuoc->id, 'hoc_ky_id' => $kyClosed->id, 'giang_vien_id' => $giangVien->id]);
+        $lopDk = LopHocPhan::factory()->create(['mon_hoc_id' => $monDieuKien->id, 'hoc_ky_id' => $kyClosed->id, 'giang_vien_id' => $giangVien->id]);
+
+        $dkBb = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopBb->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+        $dkDk = DangKyHocPhan::factory()->create(['lop_hoc_phan_id' => $lopDk->id, 'sinh_vien_id' => $sinhVien->id, 'trang_thai' => DangKyHocPhan::ACTIVE]);
+
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkBb->id, 'diem_tong_ket' => 8.0, 'diem_he_4' => 3.5, 'ket_qua' => Diem::DAT]);
+        Diem::factory()->create(['dang_ky_hoc_phan_id' => $dkDk->id, 'diem_tong_ket' => 5.0, 'diem_he_4' => 1.5, 'ket_qua' => Diem::DAT]);
+
+        $gradesRes = $this->actingAs($svUser, 'sanctum')
+            ->getJson("/api/me/grades?hoc_ky_id={$kyClosed->id}")
+            ->assertOk()
+            ->assertJsonPath('data.tong_tin_chi', 3)
+            ->assertJsonPath('data.gpa_he_10', 8)
+            ->assertJsonPath('data.gpa_he_4', 3.5);
+
+        $monTheoMa = collect($gradesRes->json('data.mon_hoc'))->keyBy('ma_mon');
+        $this->assertSame('DIEU_KIEN', $monTheoMa[$monDieuKien->ma_mon]['loai_mon']);
+        $this->assertFalse($monTheoMa[$monDieuKien->ma_mon]['tinh_gpa']);
+        $this->assertFalse($monTheoMa[$monDieuKien->ma_mon]['tinh_tin_chi_tich_luy']);
+
+        $this->getJson('/api/me/gpa')
+            ->assertOk()
+            ->assertJsonPath('data.tich_luy.gpa_he_10', 8)
+            ->assertJsonPath('data.tich_luy.gpa_he_4', 3.5)
+            ->assertJsonPath('data.tich_luy.tong_tin_chi', 3)
+            ->assertJsonPath('data.tich_luy.tin_chi_dat', 3);
     }
 }
