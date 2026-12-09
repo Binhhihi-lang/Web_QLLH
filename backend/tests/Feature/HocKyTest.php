@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\CauHinh;
 use App\Models\HocKy;
+use App\Models\LopHanhChinh;
 use App\Models\QuyDoiDiem;
+use App\Models\SinhVien;
 use App\Models\User;
 use Database\Seeders\CauHinhSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -330,5 +332,84 @@ class HocKyTest extends TestCase
             ])
             ->assertCreated()
             ->assertJsonPath('data.ma_hoc_ky', '2026-3');
+    }
+
+    public function test_danh_sach_hoc_ky_mac_dinh_moi_nhat_truoc_va_loc_theo_nam_nhap_hoc_sv(): void
+    {
+        HocKy::factory()->create([
+            'ma_hoc_ky' => '2022-1',
+            'nam_hoc' => '2022-2023',
+            'ky_thu' => 1,
+            'ngay_bat_dau' => '2022-09-05',
+            'ngay_ket_thuc' => '2023-01-14',
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        HocKy::factory()->create([
+            'ma_hoc_ky' => '2024-1',
+            'nam_hoc' => '2024-2025',
+            'ky_thu' => 1,
+            'ngay_bat_dau' => '2024-09-09',
+            'ngay_ket_thuc' => '2025-01-18',
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        HocKy::factory()->create([
+            'ma_hoc_ky' => '2026-2',
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 2,
+            'ngay_bat_dau' => '2027-01-25',
+            'ngay_ket_thuc' => '2027-05-28',
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+
+        // Admin thấy đủ 3 kỳ, sắp xếp mới nhất trước theo mặc định.
+        $adminData = $this->actingAs(User::factory()->admin()->create(), 'sanctum')
+            ->getJson('/api/semesters?per_page=10')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(['2026-2', '2024-1', '2022-1'], array_column($adminData, 'ma_hoc_ky'));
+
+        // Sinh viên K69 (nhập học 2024) chỉ thấy từ 2024-1 trở đi, mới nhất trước.
+        $lop69 = LopHanhChinh::factory()->create(['khoa_hoc' => 'K69', 'nam_nhap_hoc' => 2024]);
+        $svUser = User::factory()->sinhVien()->create(['must_change_password' => false]);
+        SinhVien::factory()->create(['user_id' => $svUser->id, 'lop_hanh_chinh_id' => $lop69->id]);
+
+        $svData = $this->actingAs($svUser, 'sanctum')
+            ->getJson('/api/semesters?per_page=10')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame(['2026-2', '2024-1'], array_column($svData, 'ma_hoc_ky'));
+    }
+
+    public function test_chan_chong_cheo_thoi_gian_dang_ky_voi_thoi_gian_hoc_va_dang_ky_hoc_ky_khac(): void
+    {
+        HocKy::factory()->create([
+            'ma_hoc_ky' => '2026-1',
+            'ten_hoc_ky' => 'Học kỳ 1 năm học 2026-2027',
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 1,
+            'ngay_bat_dau' => '2026-09-07',
+            'ngay_ket_thuc' => '2027-01-16',
+            'mo_dang_ky_luc' => '2026-08-10 08:00:00',
+            'dong_dang_ky_luc' => '2026-09-05 17:00:00',
+            'trang_thai' => HocKy::ONGOING,
+        ]);
+
+        // Tạo 2026-2 có khoảng học không trùng, nhưng đợt đăng ký (2026-12-01..2026-12-31) chồng vào thời gian học của 2026-1 → phải báo SEMESTER_OVERLAP.
+        $this->actingAs(User::factory()->admin()->create(), 'sanctum')
+            ->postJson('/api/semesters', [
+                'ma_hoc_ky' => '2026-2',
+                'ten_hoc_ky' => 'Học kỳ 2 năm học 2026-2027',
+                'nam_hoc' => '2026-2027',
+                'ky_thu' => 2,
+                'ngay_bat_dau' => '2027-01-25',
+                'ngay_ket_thuc' => '2027-05-28',
+                'ngay_bat_dau_nhap_diem' => '2027-05-10',
+                'mo_dang_ky_luc' => '2026-12-01 08:00:00',
+                'dong_dang_ky_luc' => '2026-12-31 17:00:00',
+            ])
+            ->assertConflict()
+            ->assertJsonPath('ma_loi', 'SEMESTER_OVERLAP');
     }
 }

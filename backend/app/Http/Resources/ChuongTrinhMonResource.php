@@ -23,10 +23,17 @@ class ChuongTrinhMonResource extends JsonResource
                 'ma_mon' => $this->monHoc->ma_mon,
                 'ten_mon' => $this->monHoc->ten_mon,
                 'so_tin_chi' => $this->monHoc->so_tin_chi,
+                'so_tiet_ly_thuyet' => (int) ($this->monHoc->so_tiet_ly_thuyet ?? 0),
+                'so_tiet_thuc_hanh' => (int) ($this->monHoc->so_tiet_thuc_hanh ?? 0),
             ]),
             // null = chưa gán kỳ, sinh viên không thấy môn này khi đăng ký.
             'ky_thu' => $this->ky_thu,
             'bat_buoc' => $this->bat_buoc,
+            'loai_mon' => $this->loai_mon ?? ($this->bat_buoc ? ChuongTrinhMon::BAT_BUOC : ChuongTrinhMon::TU_CHON),
+            // Cụm tự chọn + phương án trong cụm; null với môn bắt buộc/điều kiện.
+            // Sinh viên chọn một phương án mỗi cụm (xem `TongTinChiToiThieu`).
+            'nhom_tu_chon' => $this->nhom_tu_chon,
+            'to_hop_tu_chon' => $this->to_hop_tu_chon,
         ];
     }
 }

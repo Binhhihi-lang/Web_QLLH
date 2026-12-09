@@ -20,6 +20,8 @@ class MonHoc extends Model
         'khoa_id',
         'ten_mon',
         'so_tin_chi',
+        'so_tiet_ly_thuyet',
+        'so_tiet_thuc_hanh',
         'mo_ta',
         'trang_thai',
     ];
@@ -28,6 +30,8 @@ class MonHoc extends Model
     {
         return [
             'so_tin_chi' => 'integer',
+            'so_tiet_ly_thuyet' => 'integer',
+            'so_tiet_thuc_hanh' => 'integer',
             'trang_thai' => 'boolean',
         ];
     }
@@ -35,6 +39,11 @@ class MonHoc extends Model
     public function lopHocPhan(): HasMany
     {
         return $this->hasMany(LopHocPhan::class);
+    }
+
+    public function chuongTrinhMon(): HasMany
+    {
+        return $this->hasMany(ChuongTrinhMon::class, 'mon_hoc_id');
     }
 
     public function khoa(): BelongsTo

@@ -104,6 +104,10 @@ export class AuthService {
     );
   }
 
+  dongBoNguoiDungHienTai(capNhat: Partial<NguoiDung>): void {
+    this.nguoiDung.update((hienTai) => (hienTai ? { ...hienTai, ...capNhat } : hienTai));
+  }
+
   doiMatKhau(matKhauCu: string, password: string, passwordConfirmation: string): Observable<void> {
     return this.http
       .post<PhanHoi<null>>(`${this.goc}/auth/change-password`, {

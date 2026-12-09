@@ -708,6 +708,7 @@ class LopHocPhanTest extends TestCase
 
     public function test_phan_quyen_theo_ma_tran_hop_dong(): void
     {
+        $this->seed(CauHinhSeeder::class);
         [$taiKhoanGv, $giangVien] = $this->giangVienCoTaiKhoan();
         $sinhVien = User::factory()->sinhVien()->create(['must_change_password' => false]);
         $lop = LopHocPhan::factory()->create([
@@ -735,9 +736,29 @@ class LopHocPhanTest extends TestCase
         $this->actingAs($sinhVien, 'sanctum')->putJson("/api/sections/{$lop->id}", $duLieu)->assertForbidden();
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/sections/{$lop->id}", $duLieu)->assertOk();
 
-        // POST /sections/{id}/finalize: permission matrix with an eligible ACTIVE enrollment
+        // POST /sections/{id}/finalize & PUT /sections/{id}/grades: ADMIN + TEACHER phụ trách đều có quyền, STUDENT và GV ngoài lớp 403.
         $this->actingAs($sinhVien, 'sanctum')->postJson("/api/sections/{$lop->id}/finalize")->assertForbidden();
-        $this->actingAs($this->admin, 'sanctum')->postJson("/api/sections/{$lop->id}/finalize")->assertForbidden();
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/sections/{$lop->id}/grades", [
+                'diem' => [[
+                    'dang_ky_hoc_phan_id' => $dangKy->id,
+                    'diem_chuyen_can' => 8.5,
+                    'diem_giua_ky' => 8.0,
+                    'diem_cuoi_ky' => 8.2,
+                ]],
+            ])
+            ->assertOk();
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/sections/{$lop->id}/finalize")
+            ->assertOk()
+            ->assertJsonPath('data.da_chot_diem', true);
+
+        // Sau khi Admin mở khóa điểm, cả Giảng viên phụ trách và Admin đều lưu và chốt lại được.
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson("/api/sections/{$lop->id}/unlock", ['ly_do' => 'Mở khóa kiểm thử quyền chốt lại'])
+            ->assertOk()
+            ->assertJsonPath('data.da_chot_diem', false);
+
         $this->actingAs($taiKhoanGv, 'sanctum')->postJson("/api/sections/{$lop->id}/finalize")->assertOk();
 
         // Sinh viên xem được lớp OPEN nhưng không xem được sinh viên/bảng điểm của lớp.
@@ -874,5 +895,73 @@ class LopHocPhanTest extends TestCase
             ->assertJsonPath('data.sinh_vien.0.ty_le', 1)
             // Toàn EXCUSED → mẫu số 0 → tỷ lệ null, không chia cho 0.
             ->assertJsonPath('data.sinh_vien.1.ty_le', null);
+    }
+
+    public function test_danh_sach_va_chi_tiet_tra_lich_hoc_tom_tat_khong_gom_buoi_cancelled(): void
+    {
+        $phong = PhongHoc::factory()->create(['ma_phong' => 'A201', 'ten_phong' => 'Phòng A201']);
+        $lop = LopHocPhan::factory()->create(['hoc_ky_id' => $this->hocKy->id, 'trang_thai' => LopHocPhan::OPEN]);
+
+        // Thứ 2 (2026-11-02 và 2026-11-09) cùng khung giờ & phòng -> gom 1 nhóm so_buoi = 2
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'phong_hoc_id' => $phong->id,
+            'ngay_hoc' => '2026-11-02',
+            'tiet_bat_dau' => 1,
+            'tiet_ket_thuc' => 3,
+            'gio_bat_dau' => '07:00:00',
+            'gio_ket_thuc' => '09:30:00',
+            'trang_thai' => BuoiHoc::SCHEDULED,
+        ]);
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'phong_hoc_id' => $phong->id,
+            'ngay_hoc' => '2026-11-09',
+            'tiet_bat_dau' => 1,
+            'tiet_ket_thuc' => 3,
+            'gio_bat_dau' => '07:00:00',
+            'gio_ket_thuc' => '09:30:00',
+            'trang_thai' => BuoiHoc::DONE,
+        ]);
+        // Thứ 4 (2026-11-04) -> nhóm thứ 2 so_buoi = 1
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'phong_hoc_id' => $phong->id,
+            'ngay_hoc' => '2026-11-04',
+            'tiet_bat_dau' => 4,
+            'tiet_ket_thuc' => 6,
+            'gio_bat_dau' => '09:45:00',
+            'gio_ket_thuc' => '12:15:00',
+            'trang_thai' => BuoiHoc::SCHEDULED,
+        ]);
+        // Thứ 6 (2026-11-06) CANCELLED -> bị loại khỏi lịch tóm tắt
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'phong_hoc_id' => $phong->id,
+            'ngay_hoc' => '2026-11-06',
+            'tiet_bat_dau' => 7,
+            'tiet_ket_thuc' => 9,
+            'gio_bat_dau' => '13:00:00',
+            'gio_ket_thuc' => '15:30:00',
+            'trang_thai' => BuoiHoc::CANCELLED,
+        ]);
+
+        $svUser = User::factory()->sinhVien()->create(['must_change_password' => false]);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->getJson('/api/sections')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.0.lich_hoc_tom_tat')
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.0.thu', 2)
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.0.so_buoi', 2)
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.0.ngay_dau', '2026-11-02')
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.0.ngay_cuoi', '2026-11-09')
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.0.phong_hoc.ma_phong', 'A201')
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.1.thu', 4)
+            ->assertJsonPath('data.0.lich_hoc_tom_tat.1.so_buoi', 1);
+
+        $this->getJson("/api/sections/{$lop->id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data.lich_hoc_tom_tat');
     }
 }

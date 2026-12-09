@@ -22,9 +22,10 @@ class DangKyHocPhanController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'in:10,25,50,100'],
+            'q' => ['nullable', 'string', 'max:100'],
             'hoc_ky_id' => ['sometimes', 'integer', 'exists:hoc_ky,id'],
             'lop_hoc_phan_id' => ['sometimes', 'integer', 'exists:lop_hoc_phan,id'],
             'sinh_vien_id' => ['sometimes', 'integer', 'exists:sinh_vien,id'],
@@ -40,7 +41,22 @@ class DangKyHocPhanController extends Controller
             $query->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId));
         }
 
+        $q = trim((string) ($validated['q'] ?? ''));
+
         $query
+            ->when($q !== '', function ($truyVan) use ($q) {
+                $tuKhoa = '%'.$q.'%';
+                $truyVan->where(function ($tim) use ($tuKhoa) {
+                    $tim->whereHas('sinhVien', fn ($sv) => $sv
+                        ->where('ma_sv', 'like', $tuKhoa)
+                        ->orWhere('ho_ten', 'like', $tuKhoa))
+                        ->orWhereHas('lopHocPhan', fn ($lop) => $lop
+                            ->where('ma_lop_hp', 'like', $tuKhoa)
+                            ->orWhereHas('monHoc', fn ($mon) => $mon
+                                ->where('ma_mon', 'like', $tuKhoa)
+                                ->orWhere('ten_mon', 'like', $tuKhoa)));
+                });
+            })
             ->when($request->filled('hoc_ky_id'), fn ($q) => $q->whereHas('lopHocPhan', fn ($lop) => $lop->where('hoc_ky_id', $request->integer('hoc_ky_id'))))
             ->when($request->filled('lop_hoc_phan_id'), fn ($q) => $q->where('lop_hoc_phan_id', $request->integer('lop_hoc_phan_id')))
             ->when($request->filled('sinh_vien_id'), fn ($q) => $q->where('sinh_vien_id', $request->integer('sinh_vien_id')))

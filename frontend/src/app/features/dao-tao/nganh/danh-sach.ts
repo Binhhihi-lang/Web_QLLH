@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
 import { Nganh, TuyChonKhoa } from '@core/models/dao-tao.model';
 import { PageMeta } from '@core/mock/mock-response';
@@ -76,7 +77,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
           <select aria-label="Lọc ngành theo khoa" [value]="locKhoa()" (change)="doiLocKhoa($event)">
             <option value="">Tất cả khoa</option>
             @for (khoa of dsKhoa(); track khoa.id) {
-              <option [value]="khoa.id">{{ khoa.label }}</option>
+              <option [value]="khoa.id" [selected]="locKhoa() === khoa.id.toString()">{{ khoa.label }}</option>
             }
           </select>
         </label>
@@ -215,6 +216,7 @@ export class NganhDanhSach {
   private readonly service = inject(KhoaNganhService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
@@ -225,17 +227,24 @@ export class NganhDanhSach {
   readonly rows = signal<Nganh[]>([]);
   readonly dsKhoa = signal<TuyChonKhoa[]>([]);
   readonly meta = signal<PageMeta | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locKhoa = signal('');
-  readonly locTrangThai = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locKhoa = signal(docQueryString(this.route, 'khoa_id'));
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly nganhChoXoa = signal<Nganh | null>(null);
   readonly dangXoa = signal(false);
   readonly lyDoChanXoa = signal('');
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_nganh', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_nganh'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', khoaId: '', trangThai: '' });
-  private trang = 1;
-  private coTrang: 10 | 25 | 50 | 100 = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    khoaId: docQueryString(this.route, 'khoa_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang: 10 | 25 | 50 | 100 = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]) as 10 | 25 | 50 | 100;
 
   readonly cot = computed<CotBang<Nganh>[]>(() => [
     { khoa: 'ma_nganh', nhan: 'Mã ngành', sap_xep: true, rong: '140px' },
@@ -287,6 +296,15 @@ export class NganhDanhSach {
       khoa_id: filter.khoaId === '' ? undefined : Number(filter.khoaId),
       trang_thai: filter.trangThai === '' ? undefined : filter.trangThai === 'true',
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: filter.tuKhoa,
+      khoa_id: filter.khoaId,
+      trang_thai: filter.trangThai,
+      sort_by: sort.sort_by === 'ma_nganh' ? null : sort.sort_by,
+      sort_dir: sort.sort_dir === 'asc' ? null : sort.sort_dir,
+    });
     this.service.layDanhSachNganh(params).subscribe({
       next: (response) => {
         this.rows.set(response.data);

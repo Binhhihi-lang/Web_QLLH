@@ -84,6 +84,11 @@
 | `/api/curriculums/{chuongTrinh}/subjects` | `POST` | Thêm môn học & kỳ thứ vào CTĐT | `ADMIN` |
 | `/api/curriculums/{chuongTrinh}/subjects/{mon}` | `PUT`, `DELETE` | Cập nhật kỳ thứ / Gỡ môn khỏi CTĐT | `ADMIN` |
 | `/api/curriculums/{chuongTrinh}/import` | `POST` | Nhập hàng loạt môn vào CTĐT | `ADMIN` |
+
+> **Tổng tín chỉ:** response CTĐT trả cả `tong_tin_chi` (tổng thô mọi dòng trong khung) và
+> `tong_tin_chi_toi_thieu` (tối thiểu để tốt nghiệp: bắt buộc + một phương án mỗi cụm tự chọn,
+> không tính môn điều kiện — KTPM 180, CNDPT 130). Môn tự chọn khai cụm/phương án qua
+> `nhom_tu_chon` / `to_hop_tu_chon` ở `/subjects` và `/import`.
 | `/api/semesters` | `GET`, `POST` | Danh sách / Tạo Học kỳ | Xem: Mọi vai trò · Tạo: `ADMIN` |
 | `/api/semesters/{hocKy}` | `GET`, `PUT`, `DELETE` | Chi tiết / Cập nhật / Xóa mềm Học kỳ | Xem: Mọi vai trò · Ghi: `ADMIN` |
 | `/api/semesters/{hocKy}/status` | `PATCH` | Chuyển trạng thái 1 chiều `UPCOMING → ONGOING → CLOSED` | `ADMIN` |

@@ -568,15 +568,23 @@ export class LopHocPhanDiem {
     });
   }
 
+  private chuanHoaSo(score: unknown): number | null {
+    if (score === null || score === undefined || score === '') return null;
+    const so = typeof score === 'number' ? score : Number(score);
+    return Number.isFinite(so) ? so : Number.NaN;
+  }
+
   private diemHopLe(row: DongDiem): boolean {
-    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every(
-      (score) =>
-        score === null ||
-        (Number.isFinite(score) &&
-          score >= 0 &&
-          score <= 10 &&
-          Math.round(score * 100) === score * 100),
-    );
+    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every((raw) => {
+      const score = this.chuanHoaSo(raw);
+      if (score === null) return true;
+      return (
+        Number.isFinite(score) &&
+        score >= 0 &&
+        score <= 10 &&
+        Math.abs(score * 100 - Math.round(score * 100)) < 1e-6
+      );
+    });
   }
 
   private diemDayDu(row: DongDiem): row is DongDiem & {
@@ -584,25 +592,33 @@ export class LopHocPhanDiem {
     diem_giua_ky: number;
     diem_cuoi_ky: number;
   } {
-    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every(
-      (score) => score !== null && Number.isFinite(score),
-    );
+    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every((raw) => {
+      const score = this.chuanHoaSo(raw);
+      return score !== null && Number.isFinite(score);
+    });
   }
 
   private tinhTong(row: DongDiem): number | null {
     if (!this.diemDayDu(row)) return null;
     const weights = this.cauHinh()?.['diem.trong_so'];
     if (!weights) return null;
-    const total =
-      row.diem_chuyen_can * weights.chuyen_can +
-      row.diem_giua_ky * weights.giua_ky +
-      row.diem_cuoi_ky * weights.cuoi_ky;
+    const cc = this.chuanHoaSo(row.diem_chuyen_can)!;
+    const gk = this.chuanHoaSo(row.diem_giua_ky)!;
+    const ck = this.chuanHoaSo(row.diem_cuoi_ky)!;
+    const total = cc * weights.chuyen_can + gk * weights.giua_ky + ck * weights.cuoi_ky;
     return Math.round((total + Number.EPSILON) * 100) / 100;
   }
 
   private cacDongDaSua(): DongDiem[] {
     const changed = this.dongDaSua();
-    return this.diem().filter((row) => changed.has(row.dang_ky_hoc_phan_id));
+    return this.diem()
+      .filter((row) => changed.has(row.dang_ky_hoc_phan_id))
+      .map((row) => ({
+        ...row,
+        diem_chuyen_can: this.chuanHoaSo(row.diem_chuyen_can),
+        diem_giua_ky: this.chuanHoaSo(row.diem_giua_ky),
+        diem_cuoi_ky: this.chuanHoaSo(row.diem_cuoi_ky),
+      }));
   }
 
   private luuAnhDiemGoc(rows: DongDiem[]): void {

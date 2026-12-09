@@ -94,4 +94,53 @@ describe('Header', () => {
     expect(css).toContain('min-width: 0');
     expect(css).toMatch(/@media \(max-width: 480px\)/);
   });
+
+  it('hiển thị ảnh đại diện khi avatarUrl hợp lệ', () => {
+    fixture.componentRef.setInput('hoTen', 'Nguyễn Văn An');
+    fixture.componentRef.setInput('avatarUrl', 'https://example.com/avatar.jpg');
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('.avatar img') as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe('https://example.com/avatar.jpg');
+    expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(img?.getAttribute('alt')).toBe('Nguyễn Văn An');
+    expect(fixture.nativeElement.querySelector('.avatar')?.textContent?.trim()).toBe('');
+  });
+
+  it('hiển thị ảnh đại diện dạng data URL và bỏ qua chuỗi chỉ có khoảng trắng', () => {
+    fixture.componentRef.setInput('hoTen', 'Nguyễn Văn An');
+    fixture.componentRef.setInput('avatarUrl', '   ');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.avatar img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.avatar')?.textContent?.trim()).toBe('VA');
+
+    const dataUri = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    fixture.componentRef.setInput('avatarUrl', dataUri);
+    fixture.detectChanges();
+    const img = fixture.nativeElement.querySelector('.avatar img') as HTMLImageElement | null;
+    expect(img?.getAttribute('src')).toBe(dataUri);
+  });
+
+  it('hiển thị chữ viết tắt khi avatarUrl là null', () => {
+    fixture.componentRef.setInput('hoTen', 'Nguyễn Văn An');
+    fixture.componentRef.setInput('avatarUrl', null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.avatar img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.avatar')?.textContent?.trim()).toBe('VA');
+  });
+
+  it('chuyển về chữ viết tắt khi ảnh đại diện bị lỗi tải', () => {
+    fixture.componentRef.setInput('hoTen', 'Nguyễn Văn An');
+    fixture.componentRef.setInput('avatarUrl', 'https://example.com/broken.jpg');
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('.avatar img') as HTMLImageElement;
+    img.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.avatar img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.avatar')?.textContent?.trim()).toBe('VA');
+  });
 });

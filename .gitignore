@@ -29,6 +29,9 @@ out-tsc/
 .DS_Store
 Thumbs.db
 
+# Bàn làm việc nội bộ của agent AI (không đưa lên repo)
+.agents/workspace/
+
 # Logs & cache
 *.log
 .phpunit.result.cache

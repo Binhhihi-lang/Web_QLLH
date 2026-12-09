@@ -14,6 +14,10 @@ export interface DiemMonHoc {
   diem_chu: string | null;
   diem_he_4: number | null;
   ket_qua: 'DAT' | 'KHONG_DAT' | null;
+  loai_mon?: 'BAT_BUOC' | 'TU_CHON' | 'DIEU_KIEN';
+  bat_buoc?: boolean;
+  tinh_gpa?: boolean;
+  tinh_tin_chi_tich_luy?: boolean;
   /**
    * Trung bình `diem_tong_ket` của mọi đăng ký ACTIVE trong lớp học phần, làm
    * tròn 2 chữ số (hợp đồng §14c). `null` = chưa ai được chấm.

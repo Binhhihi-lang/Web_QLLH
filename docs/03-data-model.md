@@ -617,9 +617,18 @@ Một môn trong chương trình, kèm kỳ thứ và loại bắt buộc/tự c
 | mon_hoc_id | bigint unsigned | no | FK `mon_hoc.id`, `restrictOnDelete` |
 | ky_thu | tinyint unsigned | yes | Kỳ thứ 1–10 trong chương trình. **`null` = chưa gán kỳ** — sinh viên không thấy môn này khi đăng ký |
 | bat_buoc | boolean | no | `true` = bắt buộc, `false` = tự chọn |
+| loai_mon | varchar(20) | no | `BAT_BUOC` / `TU_CHON` / `DIEU_KIEN`. Môn `DIEU_KIEN` (GDQP, GDTC) phải qua nhưng **không cộng vào tổng tín chỉ** và không tính GPA |
+| nhom_tu_chon | varchar(40) | yes | Cụm tự chọn — một "điểm chọn" độc lập (vd `HK8`). `null` với môn bắt buộc/điều kiện |
+| to_hop_tu_chon | varchar(40) | yes | Phương án trong cụm (vd `TC1`, `TC2`, `A`, `B`). Sinh viên chọn **đúng một** phương án mỗi cụm |
 | created_at, updated_at | timestamp | yes | |
 
-**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`.
+**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`, `index(chuong_trinh_id, nhom_tu_chon, to_hop_tu_chon)` (`ctm_nhom_tohop_idx`).
+
+> **Tổng tín chỉ tối thiểu để tốt nghiệp** (`tong_tin_chi_toi_thieu`): bắt buộc + tự chọn lẻ
+> + mỗi cụm tự chọn lấy phương án nhỏ nhất; **bỏ môn điều kiện**. Cài đặt ở
+> `App\Support\TongTinChiToiThieu` (chi tiết) và truy vấn phụ trong
+> `QuanLyChuongTrinhService::ganTongToiThieu` (danh sách). Khác với `tong_tin_chi`
+> là tổng thô mọi dòng trong khung (KTPM: thô 197, tối thiểu 180).
 
 > Không có xóa mềm: gỡ môn khỏi chương trình là xóa cứng dòng này, lịch sử nằm ở `nhat_ky`.
 > Không có cột nối `lop_hoc_phan` với CTĐT — quan hệ suy qua `(nganh_id, khoa_hoc)`.

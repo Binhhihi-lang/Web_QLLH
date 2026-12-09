@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '@core/auth/auth.service';
 import {
   NguoiDungInput,
   NguoiDungService,
@@ -323,6 +324,7 @@ export class NguoiDungForm {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(NguoiDungService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
 
   private readonly idParam = this.route.snapshot.paramMap.get('id');
@@ -404,7 +406,14 @@ export class NguoiDungForm {
     this.dangLuu.set(true);
     if (this.id) {
       this.service.capNhat(this.id, duLieu).subscribe({
-        next: () => {
+        next: (user) => {
+          if (this.auth.nguoiDung()?.id === this.id) {
+            this.auth.dongBoNguoiDungHienTai({
+              name: user.name,
+              email: user.email,
+              avatar_url: user.avatar_url ?? null,
+            });
+          }
           this.dangLuu.set(false);
           this.toast.hien('Cập nhật tài khoản thành công.', 'success');
           void this.router.navigate(['/nguoi-dung']);

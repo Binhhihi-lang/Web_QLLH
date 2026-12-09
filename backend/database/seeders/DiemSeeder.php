@@ -4,59 +4,96 @@ namespace Database\Seeders;
 
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
+use App\Models\GiangVien;
 use App\Models\HocKy;
 use App\Models\LopHocPhan;
+use App\Models\SinhVien;
 use App\Services\QuanLyCauHinhService;
 use Illuminate\Database\Seeder;
 use LogicException;
 
 class DiemSeeder extends Seeder
 {
+    /** Môn cố định F (KHONG_DAT) cho SV000000 để kiểm chứng tab Học lại. */
+    private const DEMO_MON_HOC_LAI = ['428801', '461762'];
+
+    /** Môn cố định điểm D / D+ (DAT < C) cho SV000000 để kiểm chứng tab Học cải thiện. */
+    private const DEMO_MON_CAI_THIEN = [
+        '396602' => [5.0, 4.5, 4.0], // ~4.38 -> D (1.0)
+        '471754' => [5.0, 5.0, 5.0], // 5.00 -> D+ (1.5)
+    ];
+
     /**
-     * Sinh điểm cho hai học kỳ:
-     * - 2025-2 (đã đóng): toàn bộ lớp học phần đều có đủ điểm và đã chốt điểm.
-     * - 2026-1 (đang chạy): chỉ một số môn đã học xong mới có điểm và đã chốt điểm;
-     *   các môn còn lại đang học nên chưa có điểm và chưa chốt điểm.
-     * - 2026-2 (sắp tới): chưa học nên không có điểm và chưa chốt điểm.
+     * Sinh điểm cho tất cả học kỳ:
+     * - Toàn bộ các kỳ CLOSED (2021-1 .. 2025-3): sinh đủ điểm & chốt điểm.
+     * - Kỳ đang chạy (2026-1): chốt ~50% lớp có sinh viên để biểu đồ & lịch sử hoạt động.
+     * - Kỳ sắp tới (2026-2, 2026-3): chưa chốt điểm.
      */
     public function run(): void
     {
-        $hocKyDaDong = HocKy::query()->where('ma_hoc_ky', '2025-2')->firstOrFail();
+        $hocKyDaDongs = HocKy::query()
+            ->where('trang_thai', HocKy::CLOSED)
+            ->orderBy('ngay_bat_dau')
+            ->get();
         $hocKyDangChay = HocKy::query()->where('ma_hoc_ky', '2026-1')->firstOrFail();
-        $hocKySapToi = HocKy::query()->where('ma_hoc_ky', '2026-2')->first();
+        $hocKySapTois = HocKy::query()->where('trang_thai', HocKy::UPCOMING)->pluck('id')->all();
 
-        // 1. Học kỳ đã học (2025-2): mọi môn đăng ký đều có đủ điểm và toàn bộ lớp đã chốt điểm
-        $this->sinhDiemChoKy($hocKyDaDong);
-        LopHocPhan::query()
-            ->where('hoc_ky_id', $hocKyDaDong->id)
-            ->update(['chot_diem_luc' => now()]);
+        $demoSvId = SinhVien::query()->where('ma_sv', 'SV000000')->value('id');
+        $gvDemoId = GiangVien::query()->where('email', 'giangvien@example.com')->value('id');
 
-        // 2. Học kỳ đang học (2026-1): chỉ một vài môn đã học xong mới có điểm và chốt điểm.
-        //    - GV demo phụ trách lớp ở vị trí 1, 2, 61, 62, 63 -> chốt 3 lớp (1, 61, 62), 2 lớp chưa có điểm (2, 63).
-        //    - SV demo học lớp ở vị trí 61..68 -> chốt 4 môn (61, 62, 64, 65), 4 môn chưa có điểm (63, 66, 67, 68).
-        $lopKyDangChay = LopHocPhan::query()
+        // 1. Toàn bộ học kỳ đã đóng: sinh điểm đủ và chốt điểm toàn bộ lớp.
+        foreach ($hocKyDaDongs as $hocKyDaDong) {
+            $this->sinhDiemChoKy($hocKyDaDong, null, $demoSvId);
+        }
+        if ($hocKyDaDongs->isNotEmpty()) {
+            LopHocPhan::query()
+                ->whereIn('hoc_ky_id', $hocKyDaDongs->pluck('id')->all())
+                ->update(['chot_diem_luc' => now()]);
+        }
+
+        // 2. Học kỳ đang chạy (2026-1): chỉ chốt một phần lớp đã học xong (có sinh viên đăng ký),
+        //    đảm bảo cả giảng viên demo và sinh viên demo đều có lớp đã chốt & lớp chưa chốt.
+        $lopCoDangKy = LopHocPhan::query()
             ->where('hoc_ky_id', $hocKyDangChay->id)
+            ->whereHas('dangKyHocPhan', fn ($q) => $q->where('trang_thai', DangKyHocPhan::ACTIVE))
             ->orderBy('id')
-            ->pluck('id');
+            ->get(['id', 'giang_vien_id', 'ma_lop_hp']);
 
-        $viTriCoDiem = [1, 61, 62, 64, 65];
-        $viTriChuaCoDiem = [2, 63, 66, 67, 68];
+        $lopHocXongDangChay = [];
+        $demGv = 0;
+        $demDemo = 0;
 
-        $lopHocXongDangChay = $lopKyDangChay->filter(function ($id, $key) use ($viTriCoDiem, $viTriChuaCoDiem) {
-            $thuTu = $key + 1;
-            if (in_array($thuTu, $viTriCoDiem, true)) {
-                return true;
+        foreach ($lopCoDangKy as $idx => $lop) {
+            if ($gvDemoId !== null && $lop->giang_vien_id === $gvDemoId) {
+                $demGv++;
+                if ($demGv % 2 === 1) {
+                    $lopHocXongDangChay[] = $lop->id;
+                }
+
+                continue;
             }
-            if (in_array($thuTu, $viTriChuaCoDiem, true)) {
-                return false;
+
+            if (str_starts_with((string) $lop->ma_lop_hp, '69PM1-')) {
+                $demDemo++;
+                if ($demDemo % 2 === 1) {
+                    $lopHocXongDangChay[] = $lop->id;
+                }
+
+                continue;
             }
 
-            return $key % 4 === 0;
-        })->values()->all();
+            if ($idx % 3 === 0) {
+                $lopHocXongDangChay[] = $lop->id;
+            }
+        }
 
-        $lopChuaXongDangChay = $lopKyDangChay->diff($lopHocXongDangChay)->values()->all();
+        $lopChuaXongDangChay = LopHocPhan::query()
+            ->where('hoc_ky_id', $hocKyDangChay->id)
+            ->whereNotIn('id', $lopHocXongDangChay)
+            ->pluck('id')
+            ->all();
 
-        if (! empty($lopChuaXongDangChay)) {
+        if ($lopChuaXongDangChay !== []) {
             $dangKyChuaXongIds = DangKyHocPhan::query()
                 ->whereIn('lop_hoc_phan_id', $lopChuaXongDangChay)
                 ->pluck('id');
@@ -68,24 +105,25 @@ class DiemSeeder extends Seeder
                 ->update(['chot_diem_luc' => null]);
         }
 
-        $this->sinhDiemChoKy($hocKyDangChay, $lopHocXongDangChay);
-        LopHocPhan::query()
-            ->whereIn('id', $lopHocXongDangChay)
-            ->update(['chot_diem_luc' => now()]);
-
-        // 3. Học kỳ sắp tới (2026-2): đảm bảo chưa chốt điểm
-        if ($hocKySapToi !== null) {
+        if ($lopHocXongDangChay !== []) {
+            $this->sinhDiemChoKy($hocKyDangChay, $lopHocXongDangChay, $demoSvId);
             LopHocPhan::query()
-                ->where('hoc_ky_id', $hocKySapToi->id)
+                ->whereIn('id', $lopHocXongDangChay)
+                ->update(['chot_diem_luc' => now()]);
+        }
+
+        // 3. Học kỳ sắp tới (2026-2, 2026-3): chưa chốt điểm.
+        if ($hocKySapTois !== []) {
+            LopHocPhan::query()
+                ->whereIn('hoc_ky_id', $hocKySapTois)
                 ->update(['chot_diem_luc' => null]);
         }
     }
 
     /**
-     * Sinh điểm cho các đăng ký ACTIVE chưa có điểm thuộc lớp của một học kỳ.
-     * Nếu truyền $chiDinhLopIds, chỉ sinh cho các lớp đó (dùng cho môn đã học xong).
+     * @param  array<int, int>|null  $chiDinhLopIds
      */
-    private function sinhDiemChoKy(HocKy $hocKy, ?array $chiDinhLopIds = null): void
+    private function sinhDiemChoKy(HocKy $hocKy, ?array $chiDinhLopIds, ?int $demoSvId): void
     {
         $phienBanQuyDoi = app(QuanLyCauHinhService::class)->layApDungChoHocKy($hocKy);
         $trongSo = $phienBanQuyDoi->trong_so;
@@ -93,6 +131,7 @@ class DiemSeeder extends Seeder
 
         $truyVan = DangKyHocPhan::query()
             ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->join('mon_hoc', 'mon_hoc.id', '=', 'lop_hoc_phan.mon_hoc_id')
             ->leftJoin('diem', 'diem.dang_ky_hoc_phan_id', '=', 'dang_ky_hoc_phan.id')
             ->where('lop_hoc_phan.hoc_ky_id', $hocKy->id)
             ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
@@ -102,15 +141,23 @@ class DiemSeeder extends Seeder
             $truyVan->whereIn('lop_hoc_phan.id', $chiDinhLopIds);
         }
 
-        $dangKys = $truyVan->get(['dang_ky_hoc_phan.id']);
+        $dangKys = $truyVan->get([
+            'dang_ky_hoc_phan.id',
+            'dang_ky_hoc_phan.sinh_vien_id',
+            'mon_hoc.ma_mon',
+        ]);
 
         $bayGio = now();
         $rows = [];
 
         foreach ($dangKys as $dangKy) {
-            $cc = random_int(400, 1000) / 100;
-            $gk = random_int(350, 1000) / 100;
-            $ck = random_int(300, 1000) / 100;
+            [$cc, $gk, $ck] = $this->diemThanhPhanChoDangKy(
+                (int) $dangKy->id,
+                (int) $dangKy->sinh_vien_id,
+                (string) $dangKy->ma_mon,
+                $demoSvId,
+            );
+
             $tongKet = round(
                 $cc * $trongSo['chuyen_can'] + $gk * $trongSo['giua_ky'] + $ck * $trongSo['cuoi_ky'],
                 2,
@@ -135,9 +182,39 @@ class DiemSeeder extends Seeder
             ];
         }
 
-        foreach (array_chunk($rows, 200) as $chunk) {
+        foreach (array_chunk($rows, 500) as $chunk) {
             Diem::query()->insert($chunk);
         }
+    }
+
+    /**
+     * @return array{0: float, 1: float, 2: float}
+     */
+    private function diemThanhPhanChoDangKy(
+        int $dangKyId,
+        int $sinhVienId,
+        string $maMon,
+        ?int $demoSvId,
+    ): array {
+        if ($demoSvId !== null && $sinhVienId === $demoSvId) {
+            if (in_array($maMon, self::DEMO_MON_HOC_LAI, true)) {
+                return [2.0, 2.0, 2.5];
+            }
+            if (isset(self::DEMO_MON_CAI_THIEN[$maMon])) {
+                return self::DEMO_MON_CAI_THIEN[$maMon];
+            }
+
+            // Các môn khác của SV000000 đạt từ C trở lên để dữ liệu test Học lại / Cải thiện sạch.
+            $offset = ($dangKyId % 6) * 0.4;
+
+            return [8.0 + ($dangKyId % 3) * 0.5, 7.0 + $offset, 7.0 + $offset];
+        }
+
+        $cc = random_int(400, 1000) / 100;
+        $gk = random_int(350, 1000) / 100;
+        $ck = random_int(300, 1000) / 100;
+
+        return [$cc, $gk, $ck];
     }
 
     /**

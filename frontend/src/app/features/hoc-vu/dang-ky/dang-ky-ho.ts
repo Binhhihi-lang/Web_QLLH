@@ -78,7 +78,7 @@ import {
           <app-chon-tim-kiem
             id="dang-ky-lop-don"
             placeholder="Tìm theo mã lớp, tên môn, giảng viên…"
-            [nguon]="nguonLopHocPhan"
+            [nguon]="nguonLopHocPhan()"
             [giaTri]="lopHocPhanId()"
             [nhanDaChon]="nhanLopDon()"
             (giaTriChange)="chonLopDon($event)"
@@ -107,7 +107,7 @@ import {
           <app-chon-tim-kiem
             id="dang-ky-lop-hang-loat"
             placeholder="Tìm theo mã lớp, tên môn, giảng viên…"
-            [nguon]="nguonLopHocPhan"
+            [nguon]="nguonLopHocPhan()"
             [giaTri]="lopHangLoatId()"
             [nhanDaChon]="nhanLopHangLoat()"
             (giaTriChange)="chonLopHangLoat($event)"
@@ -338,28 +338,29 @@ export class DangKyHo {
         }),
       );
 
-  readonly nguonLopHocPhan = (tuKhoa: string): Observable<LuaChonTimKiem[]> => {
+  readonly nguonLopHocPhan = computed(() => {
     const hkId = this.hocKyId() ?? undefined;
-    return this.lopHocPhanService
-      .layDanhSach({
-        page: 1,
-        per_page: 50,
-        trang_thai: 'OPEN',
-        ...(hkId ? { hoc_ky_id: hkId } : {}),
-        ...(tuKhoa.trim() ? { q: tuKhoa.trim() } : {}),
-      })
-      .pipe(
-        map((res) => {
-          this.tronLopHocPhan(res.data);
-          return res.data.map((l) => ({
-            id: l.id,
-            label: `${l.mon_hoc.ten_mon}${l.giang_vien ? ' · ' + l.giang_vien.ho_ten : ''}`,
-            ma: l.ma_lop_hp,
-            phu: `Còn ${Math.max(0, l.si_so_toi_da - l.si_so_hien_tai)} chỗ`,
-          }));
-        }),
-      );
-  };
+    return (tuKhoa: string): Observable<LuaChonTimKiem[]> =>
+      this.lopHocPhanService
+        .layDanhSach({
+          page: 1,
+          per_page: 50,
+          trang_thai: 'OPEN',
+          ...(hkId ? { hoc_ky_id: hkId } : {}),
+          ...(tuKhoa.trim() ? { q: tuKhoa.trim() } : {}),
+        })
+        .pipe(
+          map((res) => {
+            this.tronLopHocPhan(res.data);
+            return res.data.map((l) => ({
+              id: l.id,
+              label: `${l.mon_hoc.ten_mon}${l.giang_vien ? ' · ' + l.giang_vien.ho_ten : ''}`,
+              ma: l.ma_lop_hp,
+              phu: `Còn ${Math.max(0, l.si_so_toi_da - l.si_so_hien_tai)} chỗ`,
+            }));
+          }),
+        );
+  });
 
   readonly nguonLopHanhChinh = (tuKhoa: string): Observable<LuaChonTimKiem[]> => {
     const kim = chuanHoaTimKiem(tuKhoa);

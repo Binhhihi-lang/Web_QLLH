@@ -243,28 +243,46 @@ class DangKyHocPhanService
     }
 
     /**
-     * Chặn đăng ký lại môn đã ĐẠT. Môn CHƯA ĐẠT thì được đăng ký học lại —
-     * đó là toàn bộ mục đích của tab Học lại.
+     * Chặn đăng ký lại môn đã ĐẠT từ điểm C trở lên (`diem_he_4 >= 2.0`).
+     * Môn CHƯA ĐẠT (`F`) được phép học lại; môn ĐẠT dưới C (`D`, `D+`) được
+     * phép đăng ký học cải thiện điểm.
      *
-     * Kiểm trên mọi đăng ký của sinh viên (mọi học kỳ), không chỉ đăng ký cùng
-     * lớp: học lại ở kỳ sau dùng lớp khác nên `dangKy` theo `lop_hoc_phan_id`
-     * không bắt được.
-     *
-     * `Diem::ket_qua` null (chưa chấm) coi như chưa đạt — chưa có kết luận thì
-     * không có lý do chặn.
+     * Kiểm trên mọi đăng ký ACTIVE của sinh viên (mọi học kỳ), không chỉ cùng lớp.
+     * `Diem::ket_qua` null (chưa chấm) coi như chưa có kết luận nên không chặn.
      */
     private function kiemTraMonDaDat(SinhVien $sinhVien, LopHocPhan $lop): void
     {
-        $daDat = DangKyHocPhan::query()
-            ->where('sinh_vien_id', $sinhVien->id)
-            ->where('trang_thai', DangKyHocPhan::ACTIVE)
-            ->whereHas('lopHocPhan', fn ($query) => $query->where('mon_hoc_id', $lop->mon_hoc_id))
-            ->whereHas('diem', fn ($query) => $query->where('ket_qua', Diem::DAT))
-            ->exists();
+        $cacDiemDat = Diem::query()
+            ->join('dang_ky_hoc_phan', 'dang_ky_hoc_phan.id', '=', 'diem.dang_ky_hoc_phan_id')
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('lop_hoc_phan.mon_hoc_id', $lop->mon_hoc_id)
+            ->where('diem.ket_qua', Diem::DAT)
+            ->get(['diem.diem_he_4', 'diem.diem_chu', 'diem.diem_tong_ket']);
 
-        if ($daDat) {
-            throw new LoiNghiepVu('SUBJECT_ALREADY_PASSED', 'Sinh viên đã đạt môn này, không thể đăng ký lại.');
+        $daDatTuCMuonChan = $cacDiemDat->contains(fn (Diem $d): bool => $this->diemDatTuCMuonChan($d));
+
+        if ($daDatTuCMuonChan) {
+            throw new LoiNghiepVu('SUBJECT_ALREADY_PASSED', 'Sinh viên đã đạt môn này từ điểm C trở lên, không thể đăng ký lại.');
         }
+    }
+
+    private function diemDatTuCMuonChan(Diem $diem): bool
+    {
+        if ($diem->diem_he_4 !== null) {
+            return (float) $diem->diem_he_4 >= 2.0;
+        }
+
+        if ($diem->diem_chu !== null) {
+            return ! in_array($diem->diem_chu, ['D', 'D+', 'F'], true);
+        }
+
+        if ($diem->diem_tong_ket !== null) {
+            return (float) $diem->diem_tong_ket >= 5.5;
+        }
+
+        return true;
     }
 
     private function kiemTraMonThuocChuongTrinhTrongKy(SinhVien $sinhVien, LopHocPhan $lop): void
@@ -298,17 +316,23 @@ class DangKyHocPhanService
         $kyThuTinh = (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu;
 
         // Cho phép đăng ký linh hoạt mọi môn thuộc CTĐT (không khóa vào ky_thu hiện tại)
-        // nếu: học kỳ hè (kỳ 3), sinh viên đã vượt qua số kỳ chính khóa (khóa cuối
-        // trả nợ môn), môn học lại từ kết quả KHÔNG_DAT, hoặc lớp mở theo nguyện vọng.
+        // nếu: học kỳ 3, sinh viên đã vượt qua số kỳ chính khóa (khóa cuối trả nợ môn),
+        // môn học lại (`KHONG_DAT`), môn học cải thiện (đã `DAT` nhưng dưới C), hoặc lớp nguyện vọng.
         $laHocLai = DangKyHocPhan::query()
             ->where('sinh_vien_id', $sinhVien->id)
             ->where('trang_thai', DangKyHocPhan::ACTIVE)
             ->whereHas('lopHocPhan', fn ($query) => $query->where('mon_hoc_id', $lop->mon_hoc_id))
             ->whereHas('diem', fn ($query) => $query->where('ket_qua', Diem::KHONG_DAT))
             ->exists();
+        $laCaiThien = DangKyHocPhan::query()
+            ->where('sinh_vien_id', $sinhVien->id)
+            ->where('trang_thai', DangKyHocPhan::ACTIVE)
+            ->whereHas('lopHocPhan', fn ($query) => $query->where('mon_hoc_id', $lop->mon_hoc_id))
+            ->whereHas('diem', fn ($query) => $query->where('ket_qua', Diem::DAT))
+            ->exists();
         $laLopNguyenVong = str_starts_with(strtoupper((string) $lop->ma_lop_hp), 'LOPNV');
 
-        $kyThuChuongTrinh = ((int) $hocKy->ky_thu === 3 || $kyThuTinh > $soKyToiDa || $laHocLai || $laLopNguyenVong)
+        $kyThuChuongTrinh = ((int) $hocKy->ky_thu === 3 || $kyThuTinh > $soKyToiDa || $laHocLai || $laCaiThien || $laLopNguyenVong)
             ? null
             : $kyThuTinh;
 

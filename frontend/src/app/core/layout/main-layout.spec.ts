@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
+import { NguoiDung } from '@core/models/dao-tao.model';
 import { MenuService } from '@core/services/menu.service';
 import { MainLayout } from './main-layout';
 
@@ -30,7 +31,17 @@ describe('MainLayout', () => {
       .replace(/\[_ng(content|host)-[^\]]*\]/g, '')
       .replace(/\s+/g, ' '));
 
-  function tao() {
+  function tao(nguoiDungBanDau: NguoiDung = {
+    id: 1,
+    name: 'Test User',
+    email: 't@e.vn',
+    avatar_url: null,
+    vai_tro: 'ADMIN',
+    trang_thai: true,
+    must_change_password: false,
+    ho_so: null,
+  }) {
+    const nguoiDungSignal = signal<NguoiDung | null>(nguoiDungBanDau);
     TestBed.configureTestingModule({
       imports: [MainLayout],
       providers: [
@@ -46,7 +57,7 @@ describe('MainLayout', () => {
         {
           provide: AuthService,
           useValue: {
-            nguoiDung: () => ({ id: 1, name: 'Test', email: 't@e.vn', vai_tro: 'ADMIN' }),
+            nguoiDung: nguoiDungSignal,
             dangXuat: vi.fn(() => of(null)),
           },
         },
@@ -54,7 +65,7 @@ describe('MainLayout', () => {
     });
     const fixture = TestBed.createComponent(MainLayout);
     fixture.detectChanges();
-    return fixture;
+    return { fixture, nguoiDungSignal };
   }
 
   it('khung có position relative để vùng cuộn của main không đẩy document', () => {
@@ -76,5 +87,27 @@ describe('MainLayout', () => {
     const khoi = khongChuThich.match(/\.noi-dung \{[^}]*\}/)?.[0] ?? '';
     expect(khoi).toContain('overflow-y: auto');
     expect(khoi).toContain('flex: 1');
+  });
+
+  it('hiển thị ảnh avatar trên header ngay khi AuthService.nguoiDung có avatar_url hoặc được cập nhật', () => {
+    const { fixture, nguoiDungSignal } = tao();
+    expect(fixture.nativeElement.querySelector('app-header .avatar img')).toBeNull();
+
+    nguoiDungSignal.update((u) =>
+      u ? { ...u, avatar_url: 'https://example.com/u1.jpg' } : u,
+    );
+    fixture.detectChanges();
+
+    const img = fixture.nativeElement.querySelector('app-header .avatar img') as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe('https://example.com/u1.jpg');
+    expect(img?.getAttribute('referrerpolicy')).toBe('no-referrer');
+
+    const dataUri = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    nguoiDungSignal.update((u) => (u ? { ...u, avatar_url: dataUri } : u));
+    fixture.detectChanges();
+
+    const img2 = fixture.nativeElement.querySelector('app-header .avatar img') as HTMLImageElement | null;
+    expect(img2?.getAttribute('src')).toBe(dataUri);
   });
 });

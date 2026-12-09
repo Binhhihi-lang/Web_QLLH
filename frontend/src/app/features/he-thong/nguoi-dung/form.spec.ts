@@ -1,6 +1,9 @@
 import { ActivatedRoute, Router } from '@angular/router';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
+import { NguoiDung } from '@core/models/dao-tao.model';
 import { NguoiDungService } from '@core/services/nguoi-dung.service';
 import { NguoiDungForm } from './form';
 
@@ -13,6 +16,10 @@ describe('NguoiDungForm', () => {
     capNhat: ReturnType<typeof vi.fn>;
   };
   let router: { navigate: ReturnType<typeof vi.fn> };
+  let auth: {
+    nguoiDung: ReturnType<typeof signal<NguoiDung | null>>;
+    dongBoNguoiDungHienTai: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     routeId = null;
@@ -22,12 +29,26 @@ describe('NguoiDungForm', () => {
       capNhat: vi.fn(),
     };
     router = { navigate: vi.fn().mockResolvedValue(true) };
+    auth = {
+      nguoiDung: signal<NguoiDung | null>({
+        id: 4,
+        name: 'Người dùng hiện tại',
+        email: 'user@example.edu.vn',
+        avatar_url: null,
+        vai_tro: 'ADMIN',
+        trang_thai: true,
+        must_change_password: false,
+        ho_so: null,
+      }),
+      dongBoNguoiDungHienTai: vi.fn(),
+    };
     TestBed.configureTestingModule({
       imports: [NguoiDungForm],
       providers: [
         { provide: Router, useValue: router },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
         { provide: NguoiDungService, useValue: service },
+        { provide: AuthService, useValue: auth },
       ],
     });
     fixture = TestBed.createComponent(NguoiDungForm);
@@ -86,7 +107,7 @@ describe('NguoiDungForm', () => {
       ho_so: null,
     };
     service.layMot.mockReturnValue(of(user));
-    service.capNhat.mockReturnValue(of(user));
+    service.capNhat.mockReturnValue(of({ ...user, avatar_url: 'https://example.com/new.jpg' }));
     fixture.destroy();
     routeId = '4';
     fixture = TestBed.createComponent(NguoiDungForm);
@@ -94,11 +115,19 @@ describe('NguoiDungForm', () => {
 
     expect(service.layMot).toHaveBeenCalledWith(4);
     fixture.componentInstance.name.set('Người dùng đã sửa');
+    fixture.componentInstance.avatarUrl.set('https://example.com/new.jpg');
     fixture.componentInstance.luu(new Event('submit'));
 
     expect(service.capNhat).toHaveBeenCalledWith(
       4,
-      expect.objectContaining({ name: 'Người dùng đã sửa', vai_tro: 'ADMIN' }),
+      expect.objectContaining({
+        name: 'Người dùng đã sửa',
+        vai_tro: 'ADMIN',
+        avatar_url: 'https://example.com/new.jpg',
+      }),
+    );
+    expect(auth.dongBoNguoiDungHienTai).toHaveBeenCalledWith(
+      expect.objectContaining({ avatar_url: 'https://example.com/new.jpg' }),
     );
     expect(router.navigate).toHaveBeenCalledWith(['/nguoi-dung']);
   });

@@ -31,10 +31,18 @@ import { FormsModule } from '@angular/forms';
     </div>
   `,
   styles: `
+    :host {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
     .o-tim {
       display: flex;
       align-items: center;
       gap: 9px;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       background: var(--color-surface);
       border: 1.5px solid var(--color-border);
       border-radius: var(--radius);
@@ -58,7 +66,8 @@ import { FormsModule } from '@angular/forms';
     }
 
     input {
-      flex: 1;
+      flex: 1 1 0;
+      width: 0;
       min-width: 0;
       border: none;
       outline: none;

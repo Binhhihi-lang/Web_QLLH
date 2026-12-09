@@ -22,6 +22,8 @@ class MonHocResource extends JsonResource
             ]),
             'ten_mon' => $this->ten_mon,
             'so_tin_chi' => $this->so_tin_chi,
+            'so_tiet_ly_thuyet' => (int) ($this->so_tiet_ly_thuyet ?? 0),
+            'so_tiet_thuc_hanh' => (int) ($this->so_tiet_thuc_hanh ?? 0),
             'mo_ta' => $this->mo_ta,
             'trang_thai' => $this->trang_thai,
             'da_xoa' => $this->trashed(),

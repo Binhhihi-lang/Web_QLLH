@@ -6,52 +6,54 @@ use App\Models\ChuongTrinhDaoTao;
 use App\Models\ChuongTrinhMon;
 use App\Models\MonHoc;
 use App\Models\Nganh;
+use Database\Seeders\Data\HuceK71ChuongTrinhData;
 use Illuminate\Database\Seeder;
 
 /**
- * Chương trình đào tạo mẫu: mỗi ngành × mỗi khóa đang áp dụng có một chương trình
- * chuẩn 4 năm (8 học kỳ), gồm đủ 30 môn của khoa CNTT chia theo kỳ thứ 1–8.
+ * Chương trình đào tạo chuẩn Khóa K71 Khoa CNTT — HUCE cho cả 6 ngành × 6 khóa (K66..K71).
  *
- * Chạy SAU `DanhMucSeeder` (cần ngành + môn có sẵn).
- *
- * Chia kỳ: 28 môn đầu rải đều Kỳ 1–7 (4 môn/kỳ); Kỳ 8 (kỳ cuối) gồm 2 môn
- * Thực tập tốt nghiệp (`MH029`) và Đồ án tốt nghiệp (`MH030`).
+ * Chạy SAU `DanhMucSeeder` (cần ngành + môn học có sẵn).
  */
 class ChuongTrinhDaoTaoSeeder extends Seeder
 {
     public function run(): void
     {
-        $monIds = MonHoc::query()->orderBy('id')->pluck('id')->all();
+        $monIdTheoMa = MonHoc::query()->pluck('id', 'ma_mon')->all();
+        $metaTheoMaNganh = [];
+        foreach (HuceK71ChuongTrinhData::nganh() as $item) {
+            $metaTheoMaNganh[$item['ma_nganh']] = $item;
+        }
 
         if (ChuongTrinhDaoTao::query()->exists()) {
-            $this->dongBoChuongTrinhHienCo($monIds);
+            $this->dongBoChuongTrinhHienCo($monIdTheoMa, $metaTheoMaNganh);
 
             return;
         }
 
-        $nganh = Nganh::query()->orderBy('id')->get(['id', 'ma_nganh', 'ten_nganh']);
-
-        if ($nganh->isEmpty() || $monIds === []) {
+        $nganhs = Nganh::query()->orderBy('id')->get(['id', 'ma_nganh', 'ten_nganh']);
+        if ($nganhs->isEmpty() || $monIdTheoMa === []) {
             return;
         }
 
         // Khóa đang áp dụng — trùng `lop_hanh_chinh.khoa_hoc`.
-        $khoaHocs = ['K63', 'K64', 'K65', 'K66', 'K67'];
-
+        $khoaHocs = ['K66', 'K67', 'K68', 'K69', 'K70', 'K71'];
         $bayGio = now();
         $rowsCt = [];
-        $rowsMon = [];
 
-        foreach ($nganh as $n) {
+        foreach ($nganhs as $n) {
+            $meta = $metaTheoMaNganh[$n->ma_nganh] ?? null;
+            $soNam = $meta['so_nam'] ?? 4.5;
+            $soKy = $meta['so_ky'] ?? 9;
+
             foreach ($khoaHocs as $khoa) {
                 $rowsCt[] = [
                     'ma_ctdt' => sprintf('CT-%s-%s', $n->ma_nganh, $khoa),
                     'nganh_id' => $n->id,
                     'khoa_hoc' => $khoa,
                     'ten' => sprintf('%s — Khóa %s', $n->ten_nganh, $khoa),
-                    'so_nam' => 4.0,
-                    'so_ky' => 8,
-                    'mo_ta' => null,
+                    'so_nam' => $soNam,
+                    'so_ky' => $soKy,
+                    'mo_ta' => $meta['mo_ta'] ?? null,
                     'trang_thai' => true,
                     'created_at' => $bayGio,
                     'updated_at' => $bayGio,
@@ -61,18 +63,32 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
 
         ChuongTrinhDaoTao::query()->insert($rowsCt);
 
-        // Sinh môn cho từng chương trình vừa tạo theo chuẩn 8 kỳ.
-        $chuongTrinhs = ChuongTrinhDaoTao::query()->orderBy('id')->get(['id']);
+        $chuongTrinhs = ChuongTrinhDaoTao::query()
+            ->with('nganh:id,ma_nganh')
+            ->orderBy('id')
+            ->get(['id', 'nganh_id']);
 
+        $rowsMon = [];
         foreach ($chuongTrinhs as $ct) {
-            foreach ($monIds as $viTri => $monId) {
-                [$kyThu, $batBuoc] = $this->phanBoMonTheoKy($viTri);
+            $maNganh = $ct->nganh?->ma_nganh;
+            if ($maNganh === null) {
+                continue;
+            }
+
+            foreach (HuceK71ChuongTrinhData::chuongTrinhTheoNganh($maNganh) as $dong) {
+                $monId = $monIdTheoMa[$dong['ma_mon']] ?? null;
+                if ($monId === null) {
+                    continue;
+                }
 
                 $rowsMon[] = [
                     'chuong_trinh_id' => $ct->id,
                     'mon_hoc_id' => $monId,
-                    'ky_thu' => $kyThu,
-                    'bat_buoc' => $batBuoc,
+                    'ky_thu' => $dong['ky_thu'],
+                    'bat_buoc' => $dong['bat_buoc'],
+                    'loai_mon' => $dong['loai_mon'],
+                    'nhom_tu_chon' => $dong['nhom_tu_chon'],
+                    'to_hop_tu_chon' => $dong['to_hop_tu_chon'],
                     'created_at' => $bayGio,
                     'updated_at' => $bayGio,
                 ];
@@ -85,46 +101,52 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
     }
 
     /**
-     * Đồng bộ cấu hình 4 năm / 8 kỳ và phân bổ lại kỳ 1–8 cho dữ liệu hiện có.
+     * Đồng bộ cấu hình năm/kỳ và danh sách môn cho CTĐT đã tồn tại.
      *
-     * @param  array<int, int>  $monIds
+     * @param  array<string, int>  $monIdTheoMa
+     * @param  array<string, array{ma_nganh: string, ten_nganh: string, viet_tat: string, so_nam: float, so_ky: int, mo_ta: string}>  $metaTheoMaNganh
      */
-    private function dongBoChuongTrinhHienCo(array $monIds): void
+    private function dongBoChuongTrinhHienCo(array $monIdTheoMa, array $metaTheoMaNganh): void
     {
-        if ($monIds === []) {
-            return;
-        }
+        $chuongTrinhs = ChuongTrinhDaoTao::query()
+            ->with('nganh:id,ma_nganh')
+            ->get(['id', 'nganh_id']);
 
-        ChuongTrinhDaoTao::query()->update([
-            'so_nam' => 4.0,
-            'so_ky' => 8,
-            'updated_at' => now(),
-        ]);
+        foreach ($chuongTrinhs as $ct) {
+            $maNganh = $ct->nganh?->ma_nganh;
+            if ($maNganh === null || ! isset($metaTheoMaNganh[$maNganh])) {
+                continue;
+            }
 
-        foreach ($monIds as $viTri => $monId) {
-            [$kyThu, $batBuoc] = $this->phanBoMonTheoKy($viTri);
-
-            ChuongTrinhMon::query()
-                ->where('mon_hoc_id', $monId)
+            $meta = $metaTheoMaNganh[$maNganh];
+            ChuongTrinhDaoTao::query()
+                ->where('id', $ct->id)
                 ->update([
-                    'ky_thu' => $kyThu,
-                    'bat_buoc' => $batBuoc,
+                    'so_nam' => $meta['so_nam'],
+                    'so_ky' => $meta['so_ky'],
                     'updated_at' => now(),
                 ]);
-        }
-    }
 
-    /**
-     * @return array{0: int, 1: bool}
-     */
-    private function phanBoMonTheoKy(int $viTri): array
-    {
-        // Kỳ 8 (kỳ cuối): 2 môn Thực tập tốt nghiệp và Đồ án tốt nghiệp (bắt buộc).
-        if ($viTri >= 28) {
-            return [8, true];
-        }
+            foreach (HuceK71ChuongTrinhData::chuongTrinhTheoNganh($maNganh) as $dong) {
+                $monId = $monIdTheoMa[$dong['ma_mon']] ?? null;
+                if ($monId === null) {
+                    continue;
+                }
 
-        // Kỳ 1–7: mỗi kỳ 4 môn; 4 môn kỳ 7 đánh dấu tự chọn định hướng.
-        return [intdiv($viTri, 4) + 1, $viTri < 24];
+                ChuongTrinhMon::query()->updateOrCreate(
+                    [
+                        'chuong_trinh_id' => $ct->id,
+                        'mon_hoc_id' => $monId,
+                    ],
+                    [
+                        'ky_thu' => $dong['ky_thu'],
+                        'bat_buoc' => $dong['bat_buoc'],
+                        'loai_mon' => $dong['loai_mon'],
+                        'nhom_tu_chon' => $dong['nhom_tu_chon'],
+                        'to_hop_tu_chon' => $dong['to_hop_tu_chon'],
+                    ],
+                );
+            }
+        }
     }
 }
