@@ -15,6 +15,26 @@ try {
     Write-Host "=== QLLH CONTEXT SNAPSHOT ===" -ForegroundColor Cyan
     Write-Host "Nhanh hien tai : $branch"
     Write-Host "Module muc tieu: $Module"
+
+    $handoffPath = Join-Path $RepoRoot ".agents/workspace/HANDOFF.md"
+    $roadmapPath = Join-Path $RepoRoot ".agents/workspace/ROADMAP.json"
+    if ((Test-Path $handoffPath) -or (Test-Path $roadmapPath)) {
+        Write-Host "--- Bo nho lien phien (.agents/workspace) ---" -ForegroundColor Cyan
+        if (Test-Path $handoffPath) {
+            Write-Host "  - .agents/workspace/HANDOFF.md (doc dau phien)"
+        }
+        if (Test-Path $roadmapPath) {
+            try {
+                $rm = Get-Content $roadmapPath -Raw | ConvertFrom-Json
+                $total = @($rm.items).Count
+                $passed = @($rm.items | Where-Object { $_.passes -eq $true }).Count
+                Write-Host "  - .agents/workspace/ROADMAP.json ($passed/$total hang muc PASS)"
+            }
+            catch {
+                Write-Host "  - .agents/workspace/ROADMAP.json (can kiem tra cu phap JSON)" -ForegroundColor Yellow
+            }
+        }
+    }
     Write-Host ""
 
     $ownersTouched = New-Object System.Collections.Generic.HashSet[string]
@@ -58,7 +78,7 @@ try {
         "dang-ky"   = @("docs/01-requirements.md", "docs/03-data-model.md", "docs/04-api-contract.md")
         "diem"      = @("docs/01-requirements.md", "docs/04-api-contract.md", "docs/06-test-plan.md")
         "thong-bao" = @("docs/12-chuc-nang-thong-bao.md", "docs/04-api-contract.md", "docs/05-screens.md")
-        "all"       = @("docs/00-index.md", "docs/04-api-contract.md", "docs/05-screens.md", "docs/10-quy-trinh-lam-viec.md")
+        "all"       = @("docs/00-index.md", "docs/04-api-contract.md", "docs/05-screens.md", "docs/10-quy-trinh-lam-viec.md", "docs/tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md", "docs/tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md")
     }
 
     Write-Host "--- Tai lieu nen doc cho '$Module' ---" -ForegroundColor Cyan
