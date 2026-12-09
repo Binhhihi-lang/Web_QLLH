@@ -210,6 +210,14 @@ type HanhDongHangLoat = { loai: 'trang-thai'; trangThai: boolean } | { loai: 'xo
       <ng-template appOTuyChinh="mo_ta" let-row>
         <span class="mo-ta" [title]="row.mo_ta ?? ''">{{ row.mo_ta || 'Chưa có mô tả' }}</span>
       </ng-template>
+      <ng-template appOTuyChinh="so_tiet_ly_thuyet" let-row>
+        <span class="so-tiet">{{ row.so_tiet_ly_thuyet ?? 0 }}</span>
+      </ng-template>
+
+      <ng-template appOTuyChinh="so_tiet_thuc_hanh" let-row>
+        <span class="so-tiet">{{ row.so_tiet_thuc_hanh ?? 0 }}</span>
+      </ng-template>
+
       <ng-template appOTuyChinh="trang_thai" let-row>
         <app-status-badge
           [value]="row.trang_thai ? 'ACTIVE' : 'INACTIVE'"
@@ -584,6 +592,8 @@ export class MonHocDanhSach {
       can_phai: true,
       rong: '100px',
     },
+    { khoa: 'so_tiet_ly_thuyet', nhan: 'Tiết LT', can_phai: true, rong: '80px' },
+    { khoa: 'so_tiet_thuc_hanh', nhan: 'Tiết TH', can_phai: true, rong: '80px' },
     { khoa: 'mo_ta', nhan: 'Mô tả', rong: '240px' },
     { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '150px' },
     ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '180px' }] : []),

@@ -23,6 +23,8 @@ class MonHocRequest extends FormRequest
             'khoa_id' => ['nullable', 'integer', Rule::exists('khoa', 'id')->whereNull('deleted_at')],
             'ten_mon' => ['required', 'string', 'max:255', Rule::unique('mon_hoc', 'ten_mon')->ignore($monHoc?->id)],
             'so_tin_chi' => ['required', 'integer', 'between:1,10'],
+            'so_tiet_ly_thuyet' => ['sometimes', 'integer', 'between:0,300'],
+            'so_tiet_thuc_hanh' => ['sometimes', 'integer', 'between:0,300'],
             'mo_ta' => ['nullable', 'string'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];

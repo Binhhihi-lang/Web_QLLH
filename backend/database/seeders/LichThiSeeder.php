@@ -14,7 +14,7 @@ class LichThiSeeder extends Seeder
     // Ca thi 2 tiết liền nhau, gọn trong một ca (sáng/chiều/tối).
     private const CAP_TIET = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14]];
 
-    private const CAC_HOC_KY = ['2025-2', '2026-1', '2026-2'];
+    private const CAC_HOC_KY = ['2025-2', '2026-1', '2026-2', '2026-3'];
 
     /**
      * Ca thi demo cho cả 3 học kỳ. Ngày thi rơi vào 2 tuần cuối kỳ (giai đoạn thi)

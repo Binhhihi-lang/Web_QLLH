@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\DangKyHocPhan;
 use App\Models\HocKy;
+use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\SinhVien;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Support\Carbon;
 class DangKyHocPhanSeeder extends Seeder
 {
     /**
-     * Đăng ký cho cả hai học kỳ: 2026-1 (đang chạy, 8 lớp/SV) và 2025-2 (đã đóng, 6 lớp/SV).
+     * Đăng ký học phần lịch sử theo đúng lớp hành chính & khóa học cho K66–K71
+     * từ 2021-1 đến 2026-1 (cùng một số đăng ký mẫu ở Học kỳ 3 2025-3).
      */
     public function run(): void
     {
@@ -22,9 +24,6 @@ class DangKyHocPhanSeeder extends Seeder
         $demoSvUserId = User::query()->where('email', 'sinhvien@example.com')->value('id');
         $bayGio = now();
 
-        // BR-21/BR-27: danh sách điểm danh chỉ tính sinh viên có dang_ky_luc
-        // trước buổi học. Dữ liệu demo phải đăng ký trước ngày bắt đầu học kỳ
-        // sớm nhất, nếu không mọi buổi đã qua đều rỗng.
         $mocDangKy = HocKy::query()->min('ngay_bat_dau');
         $dangKyLuc = $mocDangKy === null ? $bayGio : Carbon::parse($mocDangKy)->subDays(14);
 
@@ -34,79 +33,109 @@ class DangKyHocPhanSeeder extends Seeder
             return;
         }
 
-        // Môn đã đăng ký của từng sinh viên, tích luỹ qua các học kỳ — để không
-        // sinh ra hai lớp cùng môn ở hai kỳ khác nhau (trái luật đăng ký hiện tại).
+        $hocKys = HocKy::query()
+            ->whereIn('trang_thai', [HocKy::CLOSED, HocKy::ONGOING])
+            ->orderBy('ngay_bat_dau')
+            ->get(['id', 'ma_hoc_ky', 'ky_thu']);
+
+        $maLopHcTheoId = LopHanhChinh::query()->pluck('ma_lop', 'id')->all();
+        $sinhViens = SinhVien::query()
+            ->orderBy('id')
+            ->get(['id', 'lop_hanh_chinh_id']);
+
+        $lopsTheoKyVaPrefix = [];
+        $tatCaLopDaChay = LopHocPhan::query()
+            ->whereIn('hoc_ky_id', $hocKys->pluck('id'))
+            ->orderBy('id')
+            ->get(['id', 'hoc_ky_id', 'mon_hoc_id', 'ma_lop_hp', 'si_so_toi_da']);
+
+        foreach ($tatCaLopDaChay as $lop) {
+            $phan = explode('-', (string) $lop->ma_lop_hp, 2);
+            $prefix = $phan[0] ?? '';
+            $lopsTheoKyVaPrefix[$lop->hoc_ky_id][$prefix][] = $lop;
+        }
+
         $monDaHocTheoSv = [];
+        $rows = [];
+        $lopDauTien2026_1 = null;
 
-        foreach ([['2026-1', 8], ['2025-2', 6]] as [$maHocKy, $soLopMoiSv]) {
-            $hocKy = HocKy::query()->where('ma_hoc_ky', $maHocKy)->firstOrFail();
+        foreach ($hocKys as $hocKy) {
+            if ((int) $hocKy->ky_thu === 3) {
+                // Học kỳ 3 đã đóng (2025-3): chọn một vài sinh viên K68 (không gồm SV000000) vào các lớp LOPNV.
+                $lopNv = $lopsTheoKyVaPrefix[$hocKy->id]['LOPNV'] ?? [];
+                $svKy3 = $sinhViens
+                    ->filter(fn (SinhVien $sv) => $sv->id !== $demoSvId && str_starts_with((string) ($maLopHcTheoId[$sv->lop_hanh_chinh_id] ?? ''), '68'))
+                    ->take(10)
+                    ->values();
 
-            $lopTheoMon = LopHocPhan::query()
-                ->where('hoc_ky_id', $hocKy->id)
-                ->whereIn('trang_thai', [LopHocPhan::OPEN, LopHocPhan::CLOSED])
-                ->orderBy('id')
-                ->get(['id', 'mon_hoc_id', 'si_so_toi_da']);
+                foreach ($lopNv as $lop) {
+                    foreach ($svKy3->take(5) as $sv) {
+                        if (isset($monDaHocTheoSv[$sv->id][$lop->mon_hoc_id])) {
+                            continue;
+                        }
+                        $monDaHocTheoSv[$sv->id][$lop->mon_hoc_id] = true;
+                        $rows[] = [
+                            'sinh_vien_id' => $sv->id,
+                            'lop_hoc_phan_id' => $lop->id,
+                            'trang_thai' => DangKyHocPhan::ACTIVE,
+                            'dang_ky_boi' => $adminId,
+                            'dang_ky_luc' => $dangKyLuc,
+                            'created_at' => $bayGio,
+                            'updated_at' => $bayGio,
+                        ];
+                    }
+                }
 
-            if ($lopTheoMon->isEmpty()) {
                 continue;
             }
 
-            $siSo = [];
-            foreach ($lopTheoMon as $lop) {
-                $siSo[$lop->id] = $lop->si_so_toi_da;
+            if ($hocKy->ma_hoc_ky === '2026-1' && $lopDauTien2026_1 === null) {
+                $lopDauTien2026_1 = LopHocPhan::query()
+                    ->where('hoc_ky_id', $hocKy->id)
+                    ->orderBy('id')
+                    ->first();
             }
 
-            $sinhVienIds = SinhVien::query()->orderBy('id')->pluck('id')->all();
-            $rows = [];
-            $soDangKy = [];
+            foreach ($sinhViens as $sv) {
+                $maLopHc = $maLopHcTheoId[$sv->lop_hanh_chinh_id] ?? null;
+                if ($maLopHc === null) {
+                    continue;
+                }
 
-            foreach ($sinhVienIds as $viTri => $sinhVienId) {
-                $monDaChon = [];
-                // Môn đã học ở KỲ KHÁC: không đăng ký lại — trừ khi đó là học
-                // lại có chủ đích (HocLaiSeeder lo riêng). Luật SUBJECT_ALREADY_PASSED
-                // chặn đăng ký lại môn đã đạt, nên seeder phải tôn trọng.
-                $monDaHoc = $monDaHocTheoSv[$sinhVienId] ?? [];
-                $batDau = ($viTri * 3) % $lopTheoMon->count();
+                $cacLopCuaLopHc = $lopsTheoKyVaPrefix[$hocKy->id][$maLopHc] ?? [];
+                if ($cacLopCuaLopHc === []) {
+                    continue;
+                }
 
-                for ($buoc = 0; $buoc < $lopTheoMon->count() && count($monDaChon) < $soLopMoiSv; $buoc++) {
-                    $lop = $lopTheoMon[($batDau + $buoc) % $lopTheoMon->count()];
+                $laDemo = $sv->id === $demoSvId;
 
-                    if (isset($monDaChon[$lop->mon_hoc_id]) || isset($monDaHoc[$lop->mon_hoc_id])) {
+                foreach ($cacLopCuaLopHc as $lop) {
+                    if (isset($monDaHocTheoSv[$sv->id][$lop->mon_hoc_id])) {
                         continue;
                     }
 
-                    $daCo = $soDangKy[$lop->id] ?? 0;
-                    if ($daCo >= $siSo[$lop->id]) {
-                        continue;
-                    }
-
-                    $monDaChon[$lop->mon_hoc_id] = true;
-                    $monDaHocTheoSv[$sinhVienId][$lop->mon_hoc_id] = true;
-                    $soDangKy[$lop->id] = $daCo + 1;
-
-                    $laDemo = $sinhVienId === $demoSvId;
-
+                    $monDaHocTheoSv[$sv->id][$lop->mon_hoc_id] = true;
                     $rows[] = [
-                        'sinh_vien_id' => $sinhVienId,
+                        'sinh_vien_id' => $sv->id,
                         'lop_hoc_phan_id' => $lop->id,
                         'trang_thai' => DangKyHocPhan::ACTIVE,
-                        'dang_ky_boi' => $laDemo ? $demoSvUserId : $adminId,
+                        'dang_ky_boi' => $laDemo ? ($demoSvUserId ?? $adminId) : $adminId,
                         'dang_ky_luc' => $dangKyLuc,
                         'created_at' => $bayGio,
                         'updated_at' => $bayGio,
                     ];
                 }
             }
+        }
 
-            foreach (array_chunk($rows, 200) as $chunk) {
-                DangKyHocPhan::query()->insert($chunk);
-            }
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DangKyHocPhan::query()->insert($chunk);
+        }
 
-            // Dồn lớp đầu tiên của học kỳ đang chạy cho đầy, để có sẵn
-            // một ca kiểm chứng SECTION_FULL khi demo.
-            if ($maHocKy === '2026-1') {
-                $this->lamDayLop($lopTheoMon->first(), $sinhVienIds, $rows, $adminId, $bayGio, $dangKyLuc);
-            }
+        // Dồn lớp đầu tiên của học kỳ đang chạy cho đầy để có sẵn ca kiểm chứng SECTION_FULL.
+        if ($lopDauTien2026_1 !== null) {
+            $sinhVienIds = $sinhViens->pluck('id')->all();
+            $this->lamDayLop($lopDauTien2026_1, $sinhVienIds, $adminId, $bayGio, $dangKyLuc);
         }
 
         $this->boSungDangKyChoSinhVienDemo($demoSvId, $demoSvUserId ?? $adminId, $dangKyLuc, $bayGio);
@@ -122,83 +151,76 @@ class DangKyHocPhanSeeder extends Seeder
             return;
         }
 
-        foreach ([['2026-1', 8], ['2025-2', 6]] as [$maHocKy, $soLopCanCo]) {
-            $hocKy = HocKy::query()->where('ma_hoc_ky', $maHocKy)->first();
-            if ($hocKy === null) {
+        $svDemo = SinhVien::query()->with('lopHanhChinh:id,ma_lop')->find($demoSvId);
+        $maLopDemo = $svDemo?->lopHanhChinh?->ma_lop;
+        if (! $maLopDemo) {
+            return;
+        }
+
+        $hocKys = HocKy::query()
+            ->whereIn('trang_thai', [HocKy::CLOSED, HocKy::ONGOING])
+            ->where('ky_thu', '!=', 3)
+            ->orderBy('ngay_bat_dau')
+            ->get(['id']);
+
+        $monDaCo = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $demoSvId)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->pluck('lop_hoc_phan.mon_hoc_id')
+            ->flip()
+            ->all();
+
+        $dsLopDemo = LopHocPhan::query()
+            ->whereIn('hoc_ky_id', $hocKys->pluck('id'))
+            ->where('ma_lop_hp', 'like', $maLopDemo.'-%')
+            ->orderBy('id')
+            ->get(['id', 'mon_hoc_id']);
+
+        foreach ($dsLopDemo as $lop) {
+            if (isset($monDaCo[$lop->mon_hoc_id])) {
                 continue;
             }
 
-            $dangKyHienCo = DangKyHocPhan::query()
-                ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
-                ->where('dang_ky_hoc_phan.sinh_vien_id', $demoSvId)
-                ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
-                ->where('lop_hoc_phan.hoc_ky_id', $hocKy->id)
-                ->get(['lop_hoc_phan.id as lop_id', 'lop_hoc_phan.mon_hoc_id']);
+            DangKyHocPhan::query()->updateOrCreate(
+                [
+                    'sinh_vien_id' => $demoSvId,
+                    'lop_hoc_phan_id' => $lop->id,
+                ],
+                [
+                    'trang_thai' => DangKyHocPhan::ACTIVE,
+                    'dang_ky_boi' => $nguoiDangKyId,
+                    'dang_ky_luc' => $dangKyLuc,
+                    'created_at' => $bayGio,
+                    'updated_at' => $bayGio,
+                ],
+            );
 
-            if ($dangKyHienCo->count() >= $soLopCanCo) {
-                continue;
-            }
-
-            $monDaCo = $dangKyHienCo->pluck('mon_hoc_id')->flip()->all();
-            $lopDaCo = $dangKyHienCo->pluck('lop_id')->flip()->all();
-
-            $dsLop = LopHocPhan::query()
-                ->where('hoc_ky_id', $hocKy->id)
-                ->orderBy('id')
-                ->get(['id', 'mon_hoc_id']);
-
-            foreach ($dsLop as $lop) {
-                if (count($monDaCo) >= $soLopCanCo) {
-                    break;
-                }
-                if (isset($monDaCo[$lop->mon_hoc_id]) || isset($lopDaCo[$lop->id])) {
-                    continue;
-                }
-
-                DangKyHocPhan::query()->updateOrCreate(
-                    [
-                        'sinh_vien_id' => $demoSvId,
-                        'lop_hoc_phan_id' => $lop->id,
-                    ],
-                    [
-                        'trang_thai' => DangKyHocPhan::ACTIVE,
-                        'dang_ky_boi' => $nguoiDangKyId,
-                        'dang_ky_luc' => $dangKyLuc,
-                        'created_at' => $bayGio,
-                        'updated_at' => $bayGio,
-                    ],
-                );
-
-                $monDaCo[$lop->mon_hoc_id] = true;
-            }
+            $monDaCo[$lop->mon_hoc_id] = true;
         }
     }
 
     /**
      * Thêm đăng ký cho tới khi lớp đạt sĩ số tối đa.
+     *
+     * @param  list<int>  $sinhVienIds
      */
     private function lamDayLop(
         LopHocPhan $lop,
         array $sinhVienIds,
-        array $daDangKy,
         int $adminId,
         Carbon $bayGio,
         Carbon $dangKyLuc,
     ): void {
-        $daCo = DangKyHocPhan::query()
+        $sinhVienDaTrongLop = DangKyHocPhan::query()
             ->where('lop_hoc_phan_id', $lop->id)
-            ->count();
+            ->pluck('sinh_vien_id')
+            ->all();
 
-        $canThem = $lop->si_so_toi_da - $daCo;
-
+        $canThem = $lop->si_so_toi_da - count($sinhVienDaTrongLop);
         if ($canThem <= 0) {
             return;
         }
-
-        $sinhVienDaTrongLop = array_column(
-            array_filter($daDangKy, fn (array $r) => $r['lop_hoc_phan_id'] === $lop->id),
-            'sinh_vien_id',
-        );
 
         $conLai = array_values(array_diff($sinhVienIds, $sinhVienDaTrongLop));
         $rows = [];
@@ -215,6 +237,8 @@ class DangKyHocPhanSeeder extends Seeder
             ];
         }
 
-        DangKyHocPhan::query()->insert($rows);
+        if ($rows !== []) {
+            DangKyHocPhan::query()->insert($rows);
+        }
     }
 }

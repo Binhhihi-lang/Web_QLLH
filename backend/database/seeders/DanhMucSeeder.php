@@ -8,27 +8,11 @@ use App\Models\LopHanhChinh;
 use App\Models\MonHoc;
 use App\Models\Nganh;
 use App\Models\PhongHoc;
+use Database\Seeders\Data\HuceK71ChuongTrinhData;
 use Illuminate\Database\Seeder;
 
 class DanhMucSeeder extends Seeder
 {
-    /**
-     * Viết tắt ngành dùng trong mã lớp: KTPM → PM, ATTT → ATTT...
-     *
-     * Không thêm cột `viet_tat` vào bảng `nganh` chỉ để phục vụ seeder —
-     * đây là quy ước hiển thị, giữ trong code. Nếu sau này ADMIN cần tự
-     * cấu hình thì mới đáng thêm cột.
-     *
-     * @var array<string, string>
-     */
-    private const VIET_TAT_NGANH = [
-        'KTPM' => 'PM',
-        'HTTT' => 'HTTT',
-        'KHMT' => 'KHMT',
-        'MTTT' => 'MTTT',
-        'ATTT' => 'ATTT',
-    ];
-
     public function run(): void
     {
         $this->seedLopHanhChinh();
@@ -43,39 +27,37 @@ class DanhMucSeeder extends Seeder
             return;
         }
 
-        // Dùng mã ngành thật để mã lớp và ngành khớp nhau; trước đây danh sách này
-        // có cả 'CNTT' — vốn là khoa chứ không phải ngành (ADR-020).
-        $nganh = ['KTPM', 'HTTT', 'KHMT', 'MTTT', 'ATTT'];
+        // Mỗi khóa × mỗi ngành có 3 lớp hành chính, đánh số 1..3. Một khóa = 6 ngành × 3 lớp
+        // = 18 lớp; sáu khóa = 108 lớp. K66 (nhập học 2021) đã ra trường ở kỳ 2026-2;
+        // K67..K71 đang học/làm đồ án.
+        $nganhs = HuceK71ChuongTrinhData::nganh();
         $idTheoMa = Nganh::query()->pluck('id', 'ma_nganh');
+        $khoaSos = [66, 67, 68, 69, 70, 71];
+        $bayGio = now();
         $rows = [];
 
-        // Đếm số lớp đã sinh cho mỗi cặp (ngành, khóa) để đánh số 1, 2, 3...
-        $demTheoKhoaNganh = [];
-
-        for ($i = 1; $i <= 20; $i++) {
-            $khoaSo = 63 + intdiv($i, 5);
+        foreach ($khoaSos as $khoaSo) {
             $khoaHoc = 'K'.$khoaSo;
-            $nganhCuaLop = $nganh[($i - 1) % count($nganh)];
+            $namNhapHoc = 1955 + $khoaSo;
 
-            // Mã lớp hành chính: <2 số cuối khóa><viết tắt ngành><số thứ tự>
-            // trong cùng (khóa, ngành) — vd 68PM2 = khóa 68, Phần mềm, lớp 2.
-            $vietTat = self::VIET_TAT_NGANH[$nganhCuaLop] ?? $nganhCuaLop;
-            $khoaNganh = $khoaSo.'-'.$nganhCuaLop;
-            $demTheoKhoaNganh[$khoaNganh] = ($demTheoKhoaNganh[$khoaNganh] ?? 0) + 1;
+            foreach ($nganhs as $nganh) {
+                $maNganh = $nganh['ma_nganh'];
 
-            $ma = sprintf('%d%s%d', $khoaSo, $vietTat, $demTheoKhoaNganh[$khoaNganh]);
-            $rows[] = [
-                'ma_lop' => $ma,
-                'ten_lop' => 'Lớp '.$ma,
-                'khoa_hoc' => $khoaHoc,
-                'nganh_id' => $idTheoMa[$nganhCuaLop] ?? null,
-                // K63 nhập học 2021, K64 → 2022, ...
-                'nam_nhap_hoc' => 2000 + (int) substr($khoaHoc, 1) - 42,
-                'mo_ta' => null,
-                'trang_thai' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
+                for ($soLop = 1; $soLop <= 3; $soLop++) {
+                    $ma = sprintf('%d%s%d', $khoaSo, $nganh['viet_tat'], $soLop);
+                    $rows[] = [
+                        'ma_lop' => $ma,
+                        'ten_lop' => 'Lớp '.$ma,
+                        'khoa_hoc' => $khoaHoc,
+                        'nganh_id' => $idTheoMa[$maNganh] ?? null,
+                        'nam_nhap_hoc' => $namNhapHoc,
+                        'mo_ta' => null,
+                        'trang_thai' => true,
+                        'created_at' => $bayGio,
+                        'updated_at' => $bayGio,
+                    ];
+                }
+            }
         }
 
         LopHanhChinh::query()->insert($rows);
@@ -83,131 +65,234 @@ class DanhMucSeeder extends Seeder
 
     private function seedMonHoc(): void
     {
-        $tenMon = [
-            // Kỳ 1 (4 môn đại cương & nhập môn)
-            'Lập trình cơ bản', 'Toán rời rạc', 'Xác suất thống kê', 'Kỹ thuật lập trình',
-            // Kỳ 2 (4 môn cơ sở)
-            'Lập trình hướng đối tượng', 'Cấu trúc dữ liệu và giải thuật', 'Kiến trúc máy tính', 'Kinh tế học đại cương',
-            // Kỳ 3 (4 môn nền tảng)
-            'Cơ sở dữ liệu', 'Hệ điều hành', 'Mạng máy tính', 'Pháp luật đại cương',
-            // Kỳ 4 (4 môn cốt lõi)
-            'Hệ quản trị cơ sở dữ liệu', 'Phân tích thiết kế hệ thống', 'Nhập môn công nghệ phần mềm', 'Tiếng Anh chuyên ngành',
-            // Kỳ 5 (4 môn phát triển ứng dụng)
-            'Lập trình web', 'Lập trình di động', 'Thiết kế giao diện người dùng', 'An toàn thông tin',
-            // Kỳ 6 (4 môn chuyên sâu)
-            'Kiểm thử phần mềm', 'Quản lý dự án phần mềm', 'Trí tuệ nhân tạo', 'Mật mã học',
-            // Kỳ 7 (4 môn tự chọn định hướng)
-            'Học máy', 'Khai phá dữ liệu', 'Điện toán đám mây', 'Đồ án chuyên ngành',
-            // Kỳ 8 — kỳ cuối: Thực tập và Đồ án tốt nghiệp
-            'Thực tập tốt nghiệp', 'Đồ án tốt nghiệp',
-        ];
-
         $khoaId = Khoa::query()->where('ma_khoa', 'CNTT')->value('id');
+        $danhMuc = HuceK71ChuongTrinhData::danhMucMonHoc();
 
         if (MonHoc::query()->exists()) {
-            $this->dongBoMonHoc($tenMon, $khoaId);
+            $this->dongBoMonHoc($danhMuc, $khoaId);
 
             return;
         }
 
+        $bayGio = now();
         $rows = [];
-        foreach ($tenMon as $i => $ten) {
+        foreach ($danhMuc as $mon) {
             $rows[] = [
-                'ma_mon' => sprintf('MH%03d', $i + 1),
-                // Toàn bộ môn trong dữ liệu mẫu thuộc khoa CNTT — đây là khoa duy nhất được seed.
+                'ma_mon' => $mon['ma_mon'],
                 'khoa_id' => $khoaId,
-                'ten_mon' => $ten,
-                'so_tin_chi' => $this->soTinChiMacDinh($i),
+                'ten_mon' => $mon['ten_mon'],
+                'so_tin_chi' => $mon['so_tin_chi'],
+                'so_tiet_ly_thuyet' => $mon['so_tiet_ly_thuyet'],
+                'so_tiet_thuc_hanh' => $mon['so_tiet_thuc_hanh'],
                 'mo_ta' => null,
                 'trang_thai' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $bayGio,
+                'updated_at' => $bayGio,
             ];
         }
 
-        MonHoc::query()->insert($rows);
+        foreach (array_chunk($rows, 100) as $chunk) {
+            MonHoc::query()->insert($chunk);
+        }
     }
 
     /**
-     * Đồng bộ tên môn và số tín chỉ cho 30 môn mẫu (`MH001`..`MH030`) trên DB sẵn có.
+     * Đồng bộ danh mục học phần K71 HUCE (tín chỉ, tiết LT/TH, khoa) theo mã môn.
      *
-     * @param  array<int, string>  $tenMon
+     * @param  list<array{ma_mon: string, ten_mon: string, so_tin_chi: int, so_tiet_ly_thuyet: int, so_tiet_thuc_hanh: int}>  $danhMuc
      */
-    private function dongBoMonHoc(array $tenMon, mixed $khoaId): void
+    private function dongBoMonHoc(array $danhMuc, mixed $khoaId): void
     {
-        foreach ($tenMon as $i => $ten) {
-            MonHoc::query()
-                ->where('ma_mon', sprintf('MH%03d', $i + 1))
-                ->update([
-                    'ten_mon' => $ten,
-                    'so_tin_chi' => $this->soTinChiMacDinh($i),
+        foreach ($danhMuc as $mon) {
+            MonHoc::query()->updateOrCreate(
+                ['ma_mon' => $mon['ma_mon']],
+                [
+                    'ten_mon' => $mon['ten_mon'],
+                    'so_tin_chi' => $mon['so_tin_chi'],
+                    'so_tiet_ly_thuyet' => $mon['so_tiet_ly_thuyet'],
+                    'so_tiet_thuc_hanh' => $mon['so_tiet_thuc_hanh'],
                     'khoa_id' => $khoaId,
-                    'updated_at' => now(),
-                ]);
+                    'trang_thai' => true,
+                ],
+            );
         }
-    }
-
-    private function soTinChiMacDinh(int $viTri): int
-    {
-        if ($viTri === 28) {
-            return 4; // Thực tập tốt nghiệp
-        }
-        if ($viTri === 29) {
-            return 6; // Đồ án tốt nghiệp
-        }
-
-        return $viTri % 5 === 0 ? 4 : ($viTri % 3 === 0 ? 2 : 3);
     }
 
     private function seedHocKy(): void
     {
-        if (HocKy::query()->exists()) {
-            return;
-        }
-
-        HocKy::query()->insert([
+        $cacHocKy = [
+            [
+                'ma_hoc_ky' => '2021-1',
+                'ten_hoc_ky' => 'Học kỳ 1 năm học 2021-2022',
+                'nam_hoc' => '2021-2022',
+                'ky_thu' => 1,
+                'ngay_bat_dau' => '2021-09-06',
+                'ngay_ket_thuc' => '2022-01-15',
+                'mo_dang_ky_luc' => '2021-08-15 08:00:00',
+                'dong_dang_ky_luc' => '2021-09-04 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2021-2',
+                'ten_hoc_ky' => 'Học kỳ 2 năm học 2021-2022',
+                'nam_hoc' => '2021-2022',
+                'ky_thu' => 2,
+                'ngay_bat_dau' => '2022-02-07',
+                'ngay_ket_thuc' => '2022-06-18',
+                'mo_dang_ky_luc' => '2022-01-18 08:00:00',
+                'dong_dang_ky_luc' => '2022-02-05 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2022-1',
+                'ten_hoc_ky' => 'Học kỳ 1 năm học 2022-2023',
+                'nam_hoc' => '2022-2023',
+                'ky_thu' => 1,
+                'ngay_bat_dau' => '2022-09-05',
+                'ngay_ket_thuc' => '2023-01-14',
+                'mo_dang_ky_luc' => '2022-08-15 08:00:00',
+                'dong_dang_ky_luc' => '2022-09-03 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2022-2',
+                'ten_hoc_ky' => 'Học kỳ 2 năm học 2022-2023',
+                'nam_hoc' => '2022-2023',
+                'ky_thu' => 2,
+                'ngay_bat_dau' => '2023-02-06',
+                'ngay_ket_thuc' => '2023-06-17',
+                'mo_dang_ky_luc' => '2023-01-16 08:00:00',
+                'dong_dang_ky_luc' => '2023-02-04 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2023-1',
+                'ten_hoc_ky' => 'Học kỳ 1 năm học 2023-2024',
+                'nam_hoc' => '2023-2024',
+                'ky_thu' => 1,
+                'ngay_bat_dau' => '2023-09-04',
+                'ngay_ket_thuc' => '2024-01-13',
+                'mo_dang_ky_luc' => '2023-08-14 08:00:00',
+                'dong_dang_ky_luc' => '2023-09-02 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2023-2',
+                'ten_hoc_ky' => 'Học kỳ 2 năm học 2023-2024',
+                'nam_hoc' => '2023-2024',
+                'ky_thu' => 2,
+                'ngay_bat_dau' => '2024-01-29',
+                'ngay_ket_thuc' => '2024-06-08',
+                'mo_dang_ky_luc' => '2024-01-15 08:00:00',
+                'dong_dang_ky_luc' => '2024-01-27 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2024-1',
+                'ten_hoc_ky' => 'Học kỳ 1 năm học 2024-2025',
+                'nam_hoc' => '2024-2025',
+                'ky_thu' => 1,
+                'ngay_bat_dau' => '2024-09-09',
+                'ngay_ket_thuc' => '2025-01-18',
+                'mo_dang_ky_luc' => '2024-08-12 08:00:00',
+                'dong_dang_ky_luc' => '2024-09-07 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2024-2',
+                'ten_hoc_ky' => 'Học kỳ 2 năm học 2024-2025',
+                'nam_hoc' => '2024-2025',
+                'ky_thu' => 2,
+                'ngay_bat_dau' => '2025-02-10',
+                'ngay_ket_thuc' => '2025-06-14',
+                'mo_dang_ky_luc' => '2025-01-20 08:00:00',
+                'dong_dang_ky_luc' => '2025-02-08 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
+            [
+                'ma_hoc_ky' => '2025-1',
+                'ten_hoc_ky' => 'Học kỳ 1 năm học 2025-2026',
+                'nam_hoc' => '2025-2026',
+                'ky_thu' => 1,
+                'ngay_bat_dau' => '2025-09-08',
+                'ngay_ket_thuc' => '2026-01-17',
+                'mo_dang_ky_luc' => '2025-08-11 08:00:00',
+                'dong_dang_ky_luc' => '2025-09-06 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
+            ],
             [
                 'ma_hoc_ky' => '2025-2',
                 'ten_hoc_ky' => 'Học kỳ 2 năm học 2025-2026',
                 'nam_hoc' => '2025-2026',
                 'ky_thu' => 2,
-                'ngay_bat_dau' => '2026-01-05',
-                'ngay_ket_thuc' => '2026-05-15',
-                'mo_dang_ky_luc' => '2025-12-15 08:00:00',
-                'dong_dang_ky_luc' => '2026-01-02 17:00:00',
+                'ngay_bat_dau' => '2026-01-26',
+                'ngay_ket_thuc' => '2026-05-30',
+                'mo_dang_ky_luc' => '2026-01-19 08:00:00',
+                'dong_dang_ky_luc' => '2026-01-24 17:00:00',
                 'trang_thai' => HocKy::CLOSED,
-                'created_at' => now(),
-                'updated_at' => now(),
+            ],
+            [
+                'ma_hoc_ky' => '2025-3',
+                'ten_hoc_ky' => 'Học kỳ 3 năm học 2025-2026',
+                'nam_hoc' => '2025-2026',
+                'ky_thu' => 3,
+                'ngay_bat_dau' => '2026-06-08',
+                'ngay_ket_thuc' => '2026-08-01',
+                'mo_dang_ky_luc' => '2026-06-01 08:00:00',
+                'dong_dang_ky_luc' => '2026-06-06 17:00:00',
+                'trang_thai' => HocKy::CLOSED,
             ],
             [
                 'ma_hoc_ky' => '2026-1',
                 'ten_hoc_ky' => 'Học kỳ 1 năm học 2026-2027',
                 'nam_hoc' => '2026-2027',
                 'ky_thu' => 1,
-                'ngay_bat_dau' => '2026-09-07',
-                'ngay_ket_thuc' => '2027-01-16',
-                'mo_dang_ky_luc' => '2026-08-10 08:00:00',
-                'dong_dang_ky_luc' => '2026-09-05 17:00:00',
+                'ngay_bat_dau' => '2026-08-17',
+                'ngay_ket_thuc' => '2026-12-04',
+                'mo_dang_ky_luc' => '2026-08-03 08:00:00',
+                'dong_dang_ky_luc' => '2026-08-15 17:00:00',
                 'trang_thai' => HocKy::ONGOING,
-                'created_at' => now(),
-                'updated_at' => now(),
             ],
             [
                 'ma_hoc_ky' => '2026-2',
                 'ten_hoc_ky' => 'Học kỳ 2 năm học 2026-2027',
                 'nam_hoc' => '2026-2027',
                 'ky_thu' => 2,
-                'ngay_bat_dau' => '2027-01-25',
-                'ngay_ket_thuc' => '2027-05-28',
-                // Đợt đăng ký mở sẵn để demo luồng đăng ký (học kỳ vẫn UPCOMING):
-                // chỉ có lớp mới nhận đăng ký thật, và chỉ trong khung này.
-                'mo_dang_ky_luc' => '2026-11-01 08:00:00',
+                'ngay_bat_dau' => '2027-01-11',
+                'ngay_ket_thuc' => '2027-05-15',
+                // Đợt đăng ký mở sẵn để demo (sau khi 2026-1 kết thúc 2026-12-04, không chồng chéo).
+                'mo_dang_ky_luc' => '2026-12-06 08:00:00',
                 'dong_dang_ky_luc' => '2026-12-31 17:00:00',
                 'trang_thai' => HocKy::UPCOMING,
-                'created_at' => now(),
-                'updated_at' => now(),
             ],
-        ]);
+            [
+                'ma_hoc_ky' => '2026-3',
+                'ten_hoc_ky' => 'Học kỳ 3 năm học 2026-2027',
+                'nam_hoc' => '2026-2027',
+                'ky_thu' => 3,
+                'ngay_bat_dau' => '2027-06-14',
+                'ngay_ket_thuc' => '2027-08-08',
+                'mo_dang_ky_luc' => '2027-05-20 08:00:00',
+                'dong_dang_ky_luc' => '2027-06-05 17:00:00',
+                'trang_thai' => HocKy::UPCOMING,
+            ],
+        ];
+
+        $bayGio = now();
+
+        if (! HocKy::query()->exists()) {
+            $rows = array_map(fn (array $hk) => $hk + ['created_at' => $bayGio, 'updated_at' => $bayGio], $cacHocKy);
+            HocKy::query()->insert($rows);
+
+            return;
+        }
+
+        foreach ($cacHocKy as $hk) {
+            HocKy::query()->updateOrCreate(
+                ['ma_hoc_ky' => $hk['ma_hoc_ky']],
+                $hk,
+            );
+        }
     }
 
     private function seedPhongHoc(): void

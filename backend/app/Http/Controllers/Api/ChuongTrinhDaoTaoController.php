@@ -89,6 +89,9 @@ class ChuongTrinhDaoTaoController extends Controller
             $duLieu['ky_thu'] ?? null,
             (bool) ($duLieu['bat_buoc'] ?? true),
             $request->user()->id,
+            $duLieu['loai_mon'] ?? null,
+            $duLieu['nhom_tu_chon'] ?? null,
+            $duLieu['to_hop_tu_chon'] ?? null,
         );
 
         return $this->success(
