@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
 import { PhongHoc } from '@core/models/dao-tao.model';
 import { KetQuaHangLoat, PageMeta } from '@core/mock/mock-response';
@@ -497,6 +498,7 @@ export class PhongHocDanhSach {
   private readonly service = inject(PhongHocService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
@@ -504,8 +506,8 @@ export class PhongHocDanhSach {
   readonly loi = signal<string | null>(null);
   readonly rows = signal<PhongHoc[]>([]);
   readonly meta = signal<PageMeta | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locTrangThai = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly daChon = signal<Array<string | number>>([]);
   readonly ketQuaHangLoat = signal<KetQuaHangLoat | null>(null);
   readonly phongChoXoa = signal<PhongHoc | null>(null);
@@ -513,11 +515,17 @@ export class PhongHocDanhSach {
   readonly dangXoa = signal(false);
   readonly dangHangLoat = signal(false);
   readonly lyDoChanXoa = signal('');
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_phong', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_phong'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', trangThai: '' });
-  private trang = 1;
-  private coTrang: 10 | 25 | 50 | 100 = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang: 10 | 25 | 50 | 100 = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]) as 10 | 25 | 50 | 100;
 
   readonly cot = computed<CotBang<PhongHoc>[]>(() => [
     { khoa: 'ma_phong', nhan: 'Mã phòng', sap_xep: true, rong: '130px' },
@@ -544,6 +552,14 @@ export class PhongHocDanhSach {
     this.loi.set(null);
     const sort = this.sapXepHienTai();
     const filter = this.boLoc();
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: filter.tuKhoa,
+      trang_thai: filter.trangThai,
+      sort_by: sort.sort_by === 'ma_phong' ? null : sort.sort_by,
+      sort_dir: sort.sort_dir === 'asc' ? null : sort.sort_dir,
+    });
     this.service
       .layDanhSach({
         page: this.trang,

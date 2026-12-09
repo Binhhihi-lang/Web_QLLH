@@ -336,6 +336,35 @@ class DangKyHocPhanTest extends TestCase
             ->assertJsonPath('ma_loi', 'SUBJECT_ALREADY_PASSED');
     }
 
+    public function test_cho_phep_hoc_cai_thien_khi_diem_duoi_c(): void
+    {
+        $hocKyCu = HocKy::factory()->create(['trang_thai' => HocKy::CLOSED]);
+        $hocKyMoi = $this->hocKyTrongDot();
+        $mon = MonHoc::factory()->create();
+        $sinhVien = SinhVien::factory()->create();
+
+        // Lần học trước đạt điểm D (hệ 4 = 1.0 < 2.0) -> được phép đăng ký học cải thiện.
+        $lopCu = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyCu->id, 'mon_hoc_id' => $mon->id]);
+        $dangKyCu = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopCu->id,
+        ]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dangKyCu->id,
+            'ket_qua' => Diem::DAT,
+            'diem_chu' => 'D',
+            'diem_he_4' => 1.0,
+            'diem_tong_ket' => 4.5,
+        ]);
+
+        $lopMoi = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyMoi->id, 'mon_hoc_id' => $mon->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopMoi);
+
+        $this->actingAs($sinhVien->user, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopMoi->id])
+            ->assertCreated();
+    }
+
     public function test_dang_ky_lai_sau_huy_dung_lai_ban_ghi_cu(): void
     {
         $hocKy = $this->hocKyTrongDot();
@@ -457,6 +486,34 @@ class DangKyHocPhanTest extends TestCase
         $this->actingAs($svUser, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
             ->assertCreated();
+    }
+
+    public function test_loc_dang_ky_theo_tu_khoa_q(): void
+    {
+        $hocKy = $this->hocKyTrongDot();
+        $monA = MonHoc::factory()->create(['ma_mon' => 'INT3306', 'ten_mon' => 'Lập trình Web']);
+        $monB = MonHoc::factory()->create(['ma_mon' => 'INT2204', 'ten_mon' => 'Cơ sở dữ liệu']);
+        $lopA = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id, 'mon_hoc_id' => $monA->id, 'ma_lop_hp' => 'LHP-WEB-01']);
+        $lopB = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id, 'mon_hoc_id' => $monB->id, 'ma_lop_hp' => 'LHP-CSDL-02']);
+
+        $svA = SinhVien::factory()->create(['ma_sv' => 'SV2026001', 'ho_ten' => 'Nguyễn Văn An']);
+        $svB = SinhVien::factory()->create(['ma_sv' => 'SV2026002', 'ho_ten' => 'Trần Thị Bình']);
+
+        $dkA = DangKyHocPhan::factory()->create(['sinh_vien_id' => $svA->id, 'lop_hoc_phan_id' => $lopA->id]);
+        DangKyHocPhan::factory()->create(['sinh_vien_id' => $svB->id, 'lop_hoc_phan_id' => $lopB->id]);
+
+        $this->actingAs($this->admin, 'sanctum');
+
+        foreach (['SV2026001', 'Văn An', 'LHP-WEB-01', 'INT3306', 'Lập trình Web'] as $tuKhoa) {
+            $this->getJson('/api/enrollments?q='.urlencode($tuKhoa))
+                ->assertOk()
+                ->assertJsonPath('meta.total', 1)
+                ->assertJsonPath('data.0.id', $dkA->id);
+        }
+
+        $this->getJson('/api/enrollments?q=KHONG_TON_TAI')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
     }
 
     private function ganMonVaoChuongTrinh(SinhVien $sinhVien, LopHocPhan $lop): void

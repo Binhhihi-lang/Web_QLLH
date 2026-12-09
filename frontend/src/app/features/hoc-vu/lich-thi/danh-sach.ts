@@ -10,7 +10,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
+import { docQuerySo, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { LichThi, LichThiInput, LichThiService } from '@core/services/lich-thi.service';
 import { LopHocPhanService, TuyChon } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
@@ -630,9 +632,11 @@ export class LichThiTrang {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly hocKy = signal<TuyChon[]>([]);
-  readonly hocKyId = signal(0);
+  readonly hocKyId = signal(docQuerySo(this.route, 'hoc_ky_id', 0));
   readonly danhSach = signal<LichThi[]>([]);
   readonly phong = signal<TuyChon[]>([]);
   readonly tiet = signal<{ id: number; so_tiet: number; label: string }[]>([]);
@@ -668,9 +672,9 @@ export class LichThiTrang {
     this.lopHocPhan.layTuyChon('semesters').subscribe({
       next: (rows) => {
         this.hocKy.set(rows);
-        // Kỳ đang diễn ra thay vì kỳ mới nhất — học kỳ tương lai thường chưa
-        // có ca thi nên mặc định vào đó sẽ ra bảng rỗng.
+        const daChonTuUrl = this.hocKyId();
         const macDinh =
+          (daChonTuUrl > 0 ? rows.find((k) => k.id === daChonTuUrl) : undefined) ??
           rows.find((k) => (k as TuyChon & { trang_thai?: string }).trang_thai === 'ONGOING') ??
           rows[0];
         if (macDinh) {
@@ -702,6 +706,7 @@ export class LichThiTrang {
 
   chonHocKy(id: number): void {
     this.hocKyId.set(id);
+    dongBoQueryUrl(this.router, this.route, { hoc_ky_id: id > 0 ? id : null });
     this.tai();
   }
 

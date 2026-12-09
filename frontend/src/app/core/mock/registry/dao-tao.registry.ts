@@ -588,7 +588,10 @@ export class DaoTaoRegistry {
       let rows = this.hocKy.filter((row) => !this.hocKyDaXoa.has(row.id));
       rows = searchBy(rows, params.get('q'), ['ma_hoc_ky', 'ten_hoc_ky']);
       rows = filterBy(rows, params, ['trang_thai', 'nam_hoc', 'ky_thu']);
-      rows = sortBy(rows, params, 'ma_hoc_ky');
+      const sortParams = params.has('sort_by')
+        ? params
+        : params.set('sort_by', 'ngay_bat_dau').set('sort_dir', 'desc');
+      rows = sortBy(rows, sortParams, 'ngay_bat_dau');
       return paginate(rows, params, '/api/semesters');
     }
     if (path === '/semesters' && method === 'POST') {
@@ -701,6 +704,8 @@ export class DaoTaoRegistry {
       return ok(
         this.hocKy
           .filter((row) => !this.hocKyDaXoa.has(row.id))
+          .slice()
+          .sort((a, b) => b.ngay_bat_dau.localeCompare(a.ngay_bat_dau))
           .map((r) => ({
             id: r.id,
             label: r.ten_hoc_ky,

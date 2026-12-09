@@ -8,7 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import {
   BoLocNguoiDung,
   NguoiDungQuanTri,
@@ -401,16 +402,34 @@ import { StatusBadge } from '@shared/ui/status-badge';
 export class NguoiDungDanhSach {
   private readonly service = inject(NguoiDungService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
   private readonly hopMatKhau = viewChild<ElementRef<HTMLElement>>('hopMatKhau');
   private readonly tieuDeMatKhau = viewChild<ElementRef<HTMLHeadingElement>>('tieuDeMatKhau');
 
+  private readonly vaiTroQuery = docQueryString(this.route, 'vai_tro');
+  private readonly trangThaiQuery = docQueryString(this.route, 'trang_thai');
+  private readonly sortByQuery = docQueryString(this.route, 'sort_by', 'id');
+
   readonly boLoc = signal<BoLocNguoiDung>({
-    page: 1,
-    per_page: 10,
-    sort_by: 'id',
-    sort_dir: 'asc',
+    page: docQuerySo(this.route, 'page', 1),
+    per_page: docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]),
+    q: docQueryString(this.route, 'q') || undefined,
+    vai_tro:
+      this.vaiTroQuery === 'ADMIN' || this.vaiTroQuery === 'GIANG_VIEN' || this.vaiTroQuery === 'SINH_VIEN'
+        ? this.vaiTroQuery
+        : undefined,
+    trang_thai:
+      this.trangThaiQuery === 'true' ? true : this.trangThaiQuery === 'false' ? false : undefined,
+    sort_by:
+      this.sortByQuery === 'name' ||
+      this.sortByQuery === 'email' ||
+      this.sortByQuery === 'vai_tro' ||
+      this.sortByQuery === 'trang_thai'
+        ? this.sortByQuery
+        : 'id',
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
   });
   readonly danhSach = signal<NguoiDungQuanTri[]>([]);
   readonly meta = signal<PageMeta | null>(null);
@@ -501,7 +520,17 @@ export class NguoiDungDanhSach {
   taiDanhSach(): void {
     this.dangTai.set(true);
     this.loi.set(null);
-    this.service.layDanhSach(this.boLoc()).subscribe({
+    const f = this.boLoc();
+    dongBoQueryUrl(this.router, this.route, {
+      page: f.page,
+      per_page: f.per_page,
+      q: f.q,
+      vai_tro: f.vai_tro,
+      trang_thai: f.trang_thai === undefined ? null : String(f.trang_thai),
+      sort_by: f.sort_by === 'id' ? null : f.sort_by,
+      sort_dir: f.sort_dir === 'asc' ? null : f.sort_dir,
+    });
+    this.service.layDanhSach(f).subscribe({
       next: (response) => {
         this.danhSach.set(response.data);
         this.meta.set(response.meta);

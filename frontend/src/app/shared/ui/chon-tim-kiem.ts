@@ -106,14 +106,21 @@ export interface LuaChonTimKiem {
   styles: `
     :host {
       display: block;
+      width: 100%;
+      min-width: 0;
     }
     .khung {
       position: relative;
+      width: 100%;
+      min-width: 0;
     }
     .hop {
       display: flex;
       align-items: center;
       gap: 9px;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       padding: 0 10px;
       border: 1.5px solid var(--color-border);
       border-radius: var(--radius);
@@ -133,7 +140,8 @@ export interface LuaChonTimKiem {
       user-select: none;
     }
     input {
-      flex: 1;
+      flex: 1 1 0;
+      width: 0;
       min-width: 0;
       border: none;
       outline: none;
@@ -147,11 +155,13 @@ export interface LuaChonTimKiem {
       color: var(--color-ink-subtle);
     }
     .da-chon {
-      flex: 1;
+      flex: 1 1 0;
       min-width: 0;
       font-size: var(--text-body);
       color: var(--color-ink);
-      overflow-wrap: anywhere;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       padding: 10px 0;
     }
     .da-chon b {
@@ -273,6 +283,11 @@ export class ChonTimKiem {
         const co = this.ketQua().find((m) => m.id === id);
         this.daChon.set(co ?? { id, label: this.nhanDaChon() || `#${id}`, ma: null, phu: null });
       }
+    });
+
+    effect(() => {
+      this.nguon();
+      this.ketQua.set([]);
     });
 
     document.addEventListener('click', this.dongKhiBamRa);
