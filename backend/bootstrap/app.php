@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Backend không còn trang đăng nhập (ADR-001) — khách vào api/* phải
         // nhận 401 JSON thay vì bị redirect tới route login không tồn tại.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
+        $middleware->throttleApi();
         $middleware->appendToGroup('api', SetApiLocale::class);
 
         $middleware->alias([

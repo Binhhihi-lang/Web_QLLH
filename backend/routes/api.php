@@ -40,10 +40,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'dangNhap'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:dang-nhap')
         ->name('api/auth/login');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong'])->group(function () {
         Route::post('logout', [AuthController::class, 'dangXuat'])->name('api/auth/logout');
         Route::get('me', [AuthController::class, 'toi'])->name('api/auth/me');
         Route::post('change-password', [AuthController::class, 'doiMatKhau'])
@@ -54,7 +54,7 @@ Route::prefix('auth')->group(function () {
 /*
 | Toàn bộ endpoint còn lại yêu cầu đăng nhập và đã đổi mật khẩu lần đầu.
 */
-Route::middleware(['auth:sanctum', 'doi.mat.khau'])->group(function () {
+Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->group(function () {
     Route::get('/notifications', [ThongBaoController::class, 'index'])->name('api/notifications');
     Route::get('/notifications/unread-count', [ThongBaoController::class, 'soChuaDoc'])->name('api/notifications/unread-count');
     Route::patch('/notifications/{notification}/read', [ThongBaoController::class, 'danhDauDaDoc'])->name('api/notifications/read');
