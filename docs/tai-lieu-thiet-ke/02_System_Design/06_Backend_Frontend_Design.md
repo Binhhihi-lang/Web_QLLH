@@ -133,6 +133,15 @@ Tầng `Service` tuân thủ 3 nguyên tắc đảm bảo an toàn dữ liệu t
 - **Chuẩn hóa phản hồi:** Controller không trả dữ liệu thô từ bảng CSDL mà biến đổi qua lớp `API Resource` và bọc trong phong bì JSON thống nhất (`success`, `message`, `data`, `meta`).
 - **Tập trung hóa xử lý ngoại lệ:** Khi phát hiện vi phạm quy tắc nghiệp vụ (ví dụ: học kỳ đã đóng, lớp đã đầy, trùng lịch học, quá thời hạn điểm danh, điểm đã khóa), tầng Service chủ động ném ngoại lệ nghiệp vụ **`LoiNghiepVu`** kèm mã lỗi định danh (`ma_loi`) và mã trạng thái HTTP (`409 Conflict` / `400 Bad Request` / `403 Forbidden`). Bộ xử lý ngoại lệ trung tâm tại `bootstrap/app.php` sẽ tự động bắt và định dạng thành JSON lỗi chuẩn trả về cho Frontend.
 
+### 2.7. Hiệu năng & hạ tầng (đo 2026-12-13)
+
+- **Số đo hiện tại:** `GET /api/me/grades?hoc_ky_id=9` dùng **10 query**, ~**459 ms** với MySQL Docker local và ~**2,1 s** khi DB Aiven ở xa. Cảnh báo cấm thi đã gộp 1 query `WHERE IN + SUM`; không có N+1 theo từng dòng.
+- **Nghiệp vụ liên quan:** `mon_hoc.loai_hoc_phan` quyết định cách nhập điểm (Đồ án/Thực tập chỉ nhập `diem_tong_ket`); cảnh báo dự thi đọc ngưỡng `diem.ty_le_vang_cam_thi` (mặc định 20%); đăng ký bị chặn bởi `SUBJECT_IN_PROGRESS`, `SUBJECT_ALREADY_PASSED`, `UNRESOLVED_DEBT_FOR_THESIS`.
+- **Nút thắt:** số round-trip × độ trễ DB. Docker Desktop cộng ~30 ms/query do port-forward; Aiven ~285 ms/query. Tối ưu code chỉ tiết kiệm ~10 ms khi DB cùng vùng với app.
+- **Khuyến nghị production:** đặt DB cùng region với backend, chạy **PHP-FPM + nginx** thay `php artisan serve` (server đơn luồng), bỏ `migrate --force` khỏi mỗi lần boot, tránh gói free bị spin-down. Có thể cache `CauHinh::lay()` và map chương trình khi cần giảm thêm round-trip.
+- **Rate limit:** hiện chỉ login có `throttle:5,1`; chưa có limiter toàn cục cho API — cần bổ sung trước deploy.
+- **Seed local:** `php artisan migrate:fresh --seed` cần `php -d memory_limit=512M` (seeder vượt 128 MB mặc định ở bước cuối).
+
 ---
 
 ## Chương 3. Thiết kế Frontend – Angular
@@ -226,6 +235,18 @@ frontend/
 │       │   └── he-thong/        # Các màn hình Quản trị tài khoản, Menu, Cấu hình, Thùng rác, Nhật ký
 │       └── routes/              # Các tệp khai báo định tuyến con theo từng phân hệ
 ```
+
+### 3.7. Thông báo trong ứng dụng & polling
+
+- **Backend:** dùng Laravel Notification, `via()` chỉ trả `['database']` để sau này thêm broadcast không phải viết lại. Endpoint nhẹ `GET /api/notifications/unread-count` phục vụ polling.
+- **Frontend:** `NotificationService` tách riêng; chu kỳ polling cấu hình được (mặc định **30 giây**); **dừng khi tab ẩn** (`document.visibilityState === 'hidden'`) và chạy lại khi tab hiện; hiện toast khi số chưa đọc **tăng** so với lần trước.
+- Không dùng WebSocket; badge trên header và trang `/thong-bao` (phân trang tới 100 dòng) dùng chung nguồn dữ liệu.
+
+### 3.8. Tiện ích dùng chung mới
+
+- `shared/utils/bo-loc-url.ts`: giữ bộ lọc danh sách trên URL, dùng thống nhất cho các màn danh sách.
+- `shared/utils/tong-tin-chi.ts`: tính tổng tín chỉ/tín chỉ tối thiểu ở FE khớp `App\Support\TongTinChiToiThieu`.
+- `shared/ui/chon-tim-kiem.ts`, `search-input.ts`, `pagination`: bộ lọc tìm kiếm không dấu và phân trang dùng chung.
 
 ---
 

@@ -131,7 +131,8 @@ Lưu trữ qllh_access_token, user profile &amp; Canvas nén ảnh" style="shape
         <mxCell id="a_cl1" value="Tải lên / Xóa file ảnh đại diện qua HTTPS REST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;dashed=1;dashPattern=6 4;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;strokeColor=#0284c7;strokeWidth=1.6;fontSize=10;fontStyle=1;fontColor=#0f172a;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="c_svc" target="cloud_api">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-      </root>
+      <mxCell id="note_cap_nhat_2026_12" value="Cập nhật 2026-12: (1) Thông báo dùng DB + FE polling 30 giây, dừng khi tab ẩn, toast khi số chưa đọc tăng. (2) POST /api/auth/login có throttle:5,1; toàn bộ API còn lại CHƯA có rate limiter. (3) /api/me/grades: 10 query, ~459ms với MySQL Docker local, ~2,1s khi DB Aiven ở xa; khuyến nghị DB cùng region + PHP-FPM thay artisan serve. (4) Nghiệp vụ mới: mon_hoc.loai_hoc_phan (LY_THUYET/THUC_HANH/DO_AN/THUC_TAP); cau_hinh.diem.ty_le_vang_cam_thi = 20; mã chặn SUBJECT_IN_PROGRESS, SUBJECT_ALREADY_PASSED, UNRESOLVED_DEBT_FOR_THESIS." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fillColor=#fff7ed;strokeColor=#c2410c;fontSize=12;fontColor=#7c2d12;" vertex="1" parent="1"><mxGeometry x="40" y="1045" width="1600" height="95" as="geometry" /></mxCell>
+</root>
     </mxGraphModel>
   </diagram>
   <diagram id="arch-pipeline" name="2. Luồng Xử lý Request &amp; Phân quyền 2 Lớp">

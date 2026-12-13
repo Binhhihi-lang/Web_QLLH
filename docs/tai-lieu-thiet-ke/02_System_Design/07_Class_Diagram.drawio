@@ -1525,7 +1525,7 @@
                     <mxGeometry y="206" width="470" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_mh" value="MonHoc&#10;(Thực thể CSDL · bảng mon_hoc)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e3f2fd;strokeColor=#1565c0;fontColor=#0d47a1;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="40" y="1360" width="380" height="322" as="geometry"/>
+                    <mxGeometry x="40" y="1360" width="380" height="454" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_mh_a0" value="# table: string = 'mon_hoc'" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="44" width="380" height="22" as="geometry"/>
@@ -1545,13 +1545,13 @@
                 <mxCell id="c3_ent_mh_a5" value="- khoa_id: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="154" width="380" height="22" as="geometry"/>
                 </mxCell>
-                <mxCell id="c3_ent_mh_a6" value="- ty_le_chuyen_can: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
+                <mxCell id="c3_ent_mh_a6" value="- so_tiet_ly_thuyet: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="176" width="380" height="22" as="geometry"/>
                 </mxCell>
-                <mxCell id="c3_ent_mh_a7" value="- ty_le_giua_ky: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
+                <mxCell id="c3_ent_mh_a7" value="- so_tiet_thuc_hanh: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="198" width="380" height="22" as="geometry"/>
                 </mxCell>
-                <mxCell id="c3_ent_mh_a8" value="- ty_le_cuoi_ky: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
+                <mxCell id="c3_ent_mh_a8" value="- loai_hoc_phan: string" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="220" width="380" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_mh_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#1565c0;" parent="c3_ent_mh" vertex="1">
@@ -1566,8 +1566,26 @@
                 <mxCell id="c3_ent_mh_m2" value="+ lopHocPhan(): HasMany" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
                     <mxGeometry y="294" width="380" height="22" as="geometry"/>
                 </mxCell>
+<mxCell id="c3_ent_mh_c0" value="+ LY_THUYET / THUC_HANH / DO_AN / THUC_TAP: string (const)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="316" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_mh_m3" value="+ laDoAn(): bool" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="338" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_mh_m4" value="+ laThucTapTotNghiep(): bool" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="360" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_mh_m5" value="+ chiNhapDiemTongKet(): bool" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="382" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_mh_m6" value="+ tongSoTiet(): int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="404" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_mh_m7" value="+ suyRaLoaiHocPhan(ten: string, lt: int, th: int): string" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_mh" vertex="1">
+                    <mxGeometry y="426" width="380" height="22" as="geometry"/>
+                </mxCell>
                 <mxCell id="c3_ent_ctdt" value="ChuongTrinhDaoTao&#10;(Thực thể CSDL · bảng chuong_trinh_dao_tao)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e3f2fd;strokeColor=#1565c0;fontColor=#0d47a1;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="470" y="1360" width="380" height="278" as="geometry"/>
+                    <mxGeometry x="470" y="1360" width="380" height="300" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_ctdt_a0" value="# table: string = 'chuong_trinh_dao_tao'" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_ctdt" vertex="1">
                     <mxGeometry y="44" width="380" height="22" as="geometry"/>
@@ -1587,7 +1605,7 @@
                 <mxCell id="c3_ent_ctdt_a5" value="- khoa_hoc: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_ctdt" vertex="1">
                     <mxGeometry y="154" width="380" height="22" as="geometry"/>
                 </mxCell>
-                <mxCell id="c3_ent_ctdt_a6" value="- tong_tin_chi: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_ctdt" vertex="1">
+                <mxCell id="c3_ent_ctdt_a6" value="- so_nam: decimal(3,1) · so_ky: int" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c3_ent_ctdt" vertex="1">
                     <mxGeometry y="176" width="380" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_ctdt_sep" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#1565c0;" parent="c3_ent_ctdt" vertex="1">
@@ -1600,6 +1618,9 @@
                     <mxGeometry y="228" width="380" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_ctdt_m2" value="+ monHoc(): BelongsToMany" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_ctdt" vertex="1">
+                    <mxGeometry y="250" width="380" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c3_ent_ctdt_m3" value="+ mon(): HasMany (chuong_trinh_mon)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c3_ent_ctdt" vertex="1">
                     <mxGeometry y="250" width="380" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c3_ent_ctm" value="ChuongTrinhMon&#10;(Thực thể CSDL · bảng chuong_trinh_mon)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e3f2fd;strokeColor=#1565c0;fontColor=#0d47a1;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
@@ -2627,7 +2648,7 @@
                     <mxGeometry y="140" width="420" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c5_svc_dk" value="DangKyHocPhanService&#10;(Xử lý nghiệp vụ - Service)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="120" y="960" width="460" height="234" as="geometry"/>
+                    <mxGeometry x="120" y="960" width="460" height="300" as="geometry"/>
                 </mxCell>
                 <mxCell id="c5_svc_dk_a0" value="- nhatKyService: QuanLyNhatKyService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c5_svc_dk" vertex="1">
                     <mxGeometry y="44" width="460" height="22" as="geometry"/>
@@ -2655,6 +2676,15 @@
                 </mxCell>
                 <mxCell id="c5_svc_dk_m5" value="- kiemTraDieuKienMonHoc(svId: int, monId: int, hkId: int): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c5_svc_dk" vertex="1">
                     <mxGeometry y="206" width="460" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c5_svc_dk_m6" value="- kiemTraDieuKienDangKy(sv: SinhVien, lop: LopHocPhan, adminOverride: bool): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c5_svc_dk" vertex="1">
+                    <mxGeometry y="228" width="460" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c5_svc_dk_m7" value="- kiemTraDieuKienDoAnTotNghiep(sv, lhp, ctdt, ky: int): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c5_svc_dk" vertex="1">
+                    <mxGeometry y="250" width="460" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c5_svc_dk_m8" value="- daHoanThanhChuongTrinh(sv: SinhVien, ctdt: ChuongTrinhDaoTao): bool" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c5_svc_dk" vertex="1">
+                    <mxGeometry y="272" width="460" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c5_svc_dd" value="QuanLyDiemDanhService&#10;(Xử lý nghiệp vụ - Service)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
                     <mxGeometry x="720" y="960" width="470" height="190" as="geometry"/>
@@ -3135,7 +3165,7 @@
                     <mxGeometry y="140" width="420" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c6_svc_diem" value="QuanLyDiemService&#10;(Xử lý nghiệp vụ - Service)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="300" y="980" width="500" height="234" as="geometry"/>
+                    <mxGeometry x="300" y="980" width="500" height="300" as="geometry"/>
                 </mxCell>
                 <mxCell id="c6_svc_diem_a0" value="- nhatKyService: QuanLyNhatKyService" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#1f2937;html=1;" parent="c6_svc_diem" vertex="1">
                     <mxGeometry y="44" width="500" height="22" as="geometry"/>
@@ -3163,6 +3193,15 @@
                 </mxCell>
                 <mxCell id="c6_svc_diem_m5" value="- ghiLichSuThayDoiDiem(diem: Diem, truoc: array, sau: array, uid: int): void" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c6_svc_diem" vertex="1">
                     <mxGeometry y="206" width="500" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c6_svc_diem_m6" value="+ diemCuaToi(user: User, hocKyId: int): array" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c6_svc_diem" vertex="1">
+                    <mxGeometry y="228" width="500" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c6_svc_diem_m7" value="+ tinhDieuKienDuThiTheoDangKy(ids: array, mon: array): array" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c6_svc_diem" vertex="1">
+                    <mxGeometry y="250" width="500" height="22" as="geometry"/>
+                </mxCell>
+<mxCell id="c6_svc_diem_m8" value="+ diemTrungBinhLop(lhpIds: array): array" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontFamily=Consolas,monospace;fontSize=11;fontColor=#111827;html=1;" parent="c6_svc_diem" vertex="1">
+                    <mxGeometry y="272" width="500" height="22" as="geometry"/>
                 </mxCell>
                 <mxCell id="c6_svc_nk" value="QuanLyNhatKyService&#10;(Xử lý nghiệp vụ - Service)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=12;html=1;" parent="1" vertex="1">
                     <mxGeometry x="940" y="980" width="400" height="102" as="geometry"/>
@@ -3482,7 +3521,8 @@
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
-            </root>
+            </root><mxCell id="note_c6_nghiep_vu_2026_12" value="Cập nhật 2026-12: mon_hoc.loai_hoc_phan; cảnh báo cấm thi theo cau_hinh.diem.ty_le_vang_cam_thi = 20; chặn đăng ký: SUBJECT_IN_PROGRESS, SUBJECT_ALREADY_PASSED, UNRESOLVED_DEBT_FOR_THESIS; QuanLyDiemService.diemCuaToi() trả duoc_du_thi/so_tiet_vang/ly_do_cam_thi." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fillColor=#fff7ed;strokeColor=#c2410c;fontSize=12;fontColor=#7c2d12;" vertex="1" parent="1"><mxGeometry x="40" y="1760" width="1800" height="110" as="geometry" /></mxCell>
+
         </mxGraphModel>
     </diagram>
     <diagram id="cls_tab7" name="7. Cụm Quản trị Hệ thống, Cấu hình, Thông báo &amp; Nhật ký">

@@ -48,18 +48,18 @@ import { SearchInput } from '@shared/ui/search-input';
     }
 
     <!-- Thanh bộ lọc -->
-    <div class="bg-surface rounded-xl border border-outline-variant p-4 mb-6 shadow-sm flex flex-wrap gap-4 items-center justify-between">
+    <div class="bg-surface rounded-xl border border-border p-4 mb-6 shadow-sm flex flex-wrap gap-4 items-center justify-between">
       <div class="flex flex-wrap items-center gap-3 flex-1">
         <!-- Chọn loại thực thể -->
         <div class="flex items-center gap-2">
-          <label for="loai-select" class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider whitespace-nowrap">
+          <label for="loai-select" class="text-xs font-semibold text-ink-muted uppercase tracking-wider whitespace-nowrap">
             Loại dữ liệu:
           </label>
           <select
             id="loai-select"
             [ngModel]="loaiHienTai()"
             (ngModelChange)="doiLoai($event)"
-            class="px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition">
+            class="px-3 py-2 rounded-lg border border-border bg-surface text-ink text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition">
             @for (item of danhSachLoai; track item.ma) {
               <option [value]="item.ma">{{ item.ten }}</option>
             }
@@ -74,17 +74,17 @@ import { SearchInput } from '@shared/ui/search-input';
             (valueChange)="timKiem($event)">
           </app-search-input>
         </div>
-        <label class="flex flex-col gap-1 text-xs text-on-surface-variant">
+        <label class="flex flex-col gap-1 text-xs text-ink-muted">
           <span>Từ ngày xóa</span>
           <input type="date" [value]="boLoc().deleted_tu ?? ''" (change)="doiNgay('deleted_tu', $event)"
-            class="px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm" />
+            class="px-3 py-2 rounded-lg border border-border bg-surface text-ink text-sm" />
         </label>
-        <label class="flex flex-col gap-1 text-xs text-on-surface-variant">
+        <label class="flex flex-col gap-1 text-xs text-ink-muted">
           <span>Đến ngày xóa</span>
           <input type="date" [value]="boLoc().deleted_den ?? ''" (change)="doiNgay('deleted_den', $event)"
-            class="px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm" />
+            class="px-3 py-2 rounded-lg border border-border bg-surface text-ink text-sm" />
         </label>
-        <label class="flex flex-col gap-1 text-xs text-on-surface-variant">
+        <label class="flex flex-col gap-1 text-xs text-ink-muted">
           <span>ID người xóa</span>
           <input
             type="number"
@@ -92,12 +92,12 @@ import { SearchInput } from '@shared/ui/search-input';
             [value]="boLoc().deleted_by ?? ''"
             (input)="doiNguoiXoaRealtime($event)"
             (change)="doiNguoiXoa($event)"
-            class="w-28 px-3 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm" />
+            class="w-28 px-3 py-2 rounded-lg border border-border bg-surface text-ink text-sm" />
         </label>
       </div>
 
-      <div class="flex items-center gap-2 text-xs text-on-surface-variant">
-        <span>Tổng số: <strong class="text-on-surface font-semibold">{{ tongSo() }}</strong> bản ghi</span>
+      <div class="flex items-center gap-2 text-xs text-ink-muted">
+        <span>Tổng số: <strong class="text-ink font-semibold">{{ tongSo() }}</strong> bản ghi</span>
         <app-button
           variant="secondary"
           size="sm"
@@ -123,10 +123,10 @@ import { SearchInput } from '@shared/ui/search-input';
       <!-- Cột Tên / Mã định danh -->
       <ng-template appOTuyChinh="thong_tin" let-row>
         <div class="flex flex-col">
-          <span class="font-medium text-on-surface text-sm">
+          <span class="font-medium text-ink text-sm">
             {{ layTieuDe(row) }}
           </span>
-          <span class="text-xs text-on-surface-variant font-mono">
+          <span class="text-xs text-ink-muted font-mono">
             {{ layMoTaPhu(row) }}
           </span>
         </div>
@@ -134,14 +134,14 @@ import { SearchInput } from '@shared/ui/search-input';
 
       <!-- Cột Thời gian xóa -->
       <ng-template appOTuyChinh="deleted_at" let-row>
-        <span class="text-xs text-on-surface-variant whitespace-nowrap">
+        <span class="text-xs text-ink-muted whitespace-nowrap">
           {{ row.deleted_at | date: 'dd/MM/yyyy HH:mm' }}
         </span>
       </ng-template>
 
       <!-- Cột Người xóa -->
       <ng-template appOTuyChinh="deleted_by" let-row>
-        <span class="text-xs text-on-surface whitespace-nowrap">
+        <span class="text-xs text-ink whitespace-nowrap">
           {{ row.xoa_boi?.name ?? '—' }}
         </span>
       </ng-template>

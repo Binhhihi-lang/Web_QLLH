@@ -303,6 +303,9 @@ erDiagram
 | khoa_id | bigint unsigned | yes | FK `khoa.id`, `nullOnDelete` (ADR-020). Khoa quản lý môn |
 | ten_mon | varchar(255) | no | |
 | so_tin_chi | tinyint unsigned | no | 1–10 (validate app) |
+| so_tiet_ly_thuyet | smallint unsigned | no | Mặc định 0. Dùng tính tổng tiết & ngưỡng cấm thi |
+| so_tiet_thuc_hanh | smallint unsigned | no | Mặc định 0 |
+| loai_hoc_phan | varchar(20) | no | `LY_THUYET` (mặc định), `THUC_HANH`, `DO_AN`, `THUC_TAP`. Quy tắc phân loại & hệ quả: [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) §1 |
 | mo_ta | text | yes | |
 | trang_thai | boolean | no | |
 | deleted_at, deleted_by, restored_by | | yes | |
@@ -514,7 +517,7 @@ legacy chưa biết nguồn gốc; không backfill suy đoán.
 được chọn, `quy_doi_diem.hoc_ky_id` là nguồn cấu hình riêng; điểm đã tính giữ
 nguyên kết quả và khóa tham chiếu của nó.
 
-### 3.15. `nhat_ky`
+### 3.15b. `nhat_ky`
 
 | Cột | Kiểu | Null | Ghi chú |
 |---|---|---|---|
@@ -634,7 +637,22 @@ Một môn trong chương trình, kèm kỳ thứ và loại bắt buộc/tự c
 > Không có cột nối `lop_hoc_phan` với CTĐT — quan hệ suy qua `(nganh_id, khoa_hoc)`.
 
 
-### 3.21. Bảng hệ thống giữ nguyên
+### 3.21. `notifications` (Laravel Notification)
+
+| Cột | Kiểu | Null | Ghi chú |
+|---|---|---|---|
+| id | uuid | PK | |
+| type | varchar(255) | no | Lớp notification |
+| notifiable_type, notifiable_id | varchar, bigint | no | Morph tới `users` |
+| data | text | no | JSON nội dung thông báo |
+| read_at | timestamp | yes | `null` = chưa đọc |
+| created_at, updated_at | timestamp | yes | |
+
+**Index:** `notifications_unread_lookup (notifiable_type, notifiable_id, read_at)`.
+
+> Nguồn thông báo duy nhất hiện tại là Laravel Notification với `via() = ['database']`; FE polling `GET /api/notifications/unread-count` (30 giây, dừng khi tab ẩn).
+
+### 3.22. Bảng hệ thống giữ nguyên
 
 `personal_access_tokens` (Sanctum), `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`.
 
@@ -664,6 +682,8 @@ diem_tong_ket = round(
 ```
 
 Sau đó tra `cau_hinh["diem.bang_quy_doi"]` để lấy `diem_chu`, `diem_he_4`, `xep_loai`, `ket_qua`.
+
+> **Ngoại lệ BR-35:** với `DO_AN` và `THUC_TAP`, **không** dùng công thức 25/25/50; `diem_tong_ket` được nhập trực tiếp, `diem_chuyen_can`/`diem_giua_ky`/`diem_cuoi_ky` = `null`, sau đó quy đổi trực tiếp sang điểm chữ/hệ 4. Cảnh báo cấm thi (BR-36) không áp dụng (`duoc_du_thi = null`). Xem `docs/14`.
 
 Bảng quy đổi mặc định (theo quy chế trường):
 
