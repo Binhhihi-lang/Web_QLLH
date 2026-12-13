@@ -15,10 +15,21 @@ import { AppToastService } from '@shared/ui/app-toast.service';
 import { EmptyState } from '@shared/ui/empty-state';
 import { LoadingState } from '@shared/ui/loading';
 import { PageHeader } from '@shared/ui/page-header';
-import { StatusBadge } from '@shared/ui/status-badge';
+import { BadgeSac, StatusBadge } from '@shared/ui/status-badge';
+import { nhanLoaiHocPhan, sacLoaiHocPhan } from '@shared/utils/loai-hoc-phan';
 
 type Tab = 'moi' | 'hoc-lai' | 'cai-thien';
 type TinhTrangTrung = 'trung' | 'khong' | 'chua-ro';
+type CaHoc = 'sang' | 'chieu' | 'toi';
+
+interface OTrongTkb {
+  id: string;
+  maLopHp: string;
+  tenMon: string;
+  tiet: string;
+  phong: string;
+  loai: 'da-dang-ky' | 'xem-truoc' | 'trung-lich';
+}
 
 interface ThongTinCaiThien {
   diemChu: string | null;
@@ -148,30 +159,32 @@ interface HocKyChon extends TuyChon {
             {{ nhanTabTienDo() }}
           </button>
         }
-        <button
-          type="button"
-          role="tab"
-          [class.chon]="tab() === 'hoc-lai'"
-          [attr.aria-selected]="tab() === 'hoc-lai'"
-          (click)="doiTab('hoc-lai')"
-        >
-          Học lại
-          @if (monHocLai().length > 0) {
-            <span class="dem-tab">{{ monHocLai().length }}</span>
-          }
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [class.chon]="tab() === 'cai-thien'"
-          [attr.aria-selected]="tab() === 'cai-thien'"
-          (click)="doiTab('cai-thien')"
-        >
-          Học cải thiện
-          @if (monCaiThien().length > 0) {
-            <span class="dem-tab">{{ monCaiThien().length }}</span>
-          }
-        </button>
+        @if (!daHoanThanhChuongTrinh()) {
+          <button
+            type="button"
+            role="tab"
+            [class.chon]="tab() === 'hoc-lai'"
+            [attr.aria-selected]="tab() === 'hoc-lai'"
+            (click)="doiTab('hoc-lai')"
+          >
+            Học lại
+            @if (monHocLai().length > 0) {
+              <span class="dem-tab">{{ monHocLai().length }}</span>
+            }
+          </button>
+          <button
+            type="button"
+            role="tab"
+            [class.chon]="tab() === 'cai-thien'"
+            [attr.aria-selected]="tab() === 'cai-thien'"
+            (click)="doiTab('cai-thien')"
+          >
+            Học cải thiện
+            @if (monCaiThien().length > 0) {
+              <span class="dem-tab">{{ monCaiThien().length }}</span>
+            }
+          </button>
+        }
       </div>
 
     @if (dangTaiCt()) {
@@ -228,6 +241,14 @@ interface HocKyChon extends TuyChon {
                     <td>
                       <span class="ma-mon">{{ m.mon_hoc.ma_mon }}</span>
                       <span class="ten-mon">{{ m.mon_hoc.ten_mon }}</span>
+                      @if (m.mon_hoc.loai_hoc_phan && m.mon_hoc.loai_hoc_phan !== 'LY_THUYET') {
+                        <span class="the-loai-inline">
+                          <app-status-badge [mau]="sacLoai(m.mon_hoc.loai_hoc_phan)" [label]="nhanLoai(m.mon_hoc.loai_hoc_phan)" />
+                        </span>
+                      }
+                      @if (m.mon_hoc.chi_nhap_diem_tong_ket) {
+                        <small class="gv-phu">Chỉ nhập điểm tổng kết</small>
+                      }
                     </td>
                     <td class="can-phai">{{ m.mon_hoc.so_tin_chi }}</td>
                   </tr>
@@ -279,6 +300,14 @@ interface HocKyChon extends TuyChon {
                   <td>
                     <span class="ma-mon">{{ item.mon.mon_hoc.ma_mon }}</span>
                     <span class="ten-mon">{{ item.mon.mon_hoc.ten_mon }}</span>
+                    @if (item.mon.mon_hoc.loai_hoc_phan && item.mon.mon_hoc.loai_hoc_phan !== 'LY_THUYET') {
+                      <span class="the-loai-inline">
+                        <app-status-badge [mau]="sacLoai(item.mon.mon_hoc.loai_hoc_phan)" [label]="nhanLoai(item.mon.mon_hoc.loai_hoc_phan)" />
+                      </span>
+                    }
+                    @if (item.mon.mon_hoc.chi_nhap_diem_tong_ket) {
+                      <small class="gv-phu">Chỉ nhập điểm tổng kết</small>
+                    }
                   </td>
                   <td>
                     <span class="ma-mon">{{ item.diem.diemChu ?? 'D' }}</span>
@@ -330,6 +359,14 @@ interface HocKyChon extends TuyChon {
                   <td>
                     <span class="ma-mon">{{ m.mon_hoc.ma_mon }}</span>
                     <span class="ten-mon">{{ m.mon_hoc.ten_mon }}</span>
+                    @if (m.mon_hoc.loai_hoc_phan && m.mon_hoc.loai_hoc_phan !== 'LY_THUYET') {
+                      <span class="the-loai-inline">
+                        <app-status-badge [mau]="sacLoai(m.mon_hoc.loai_hoc_phan)" [label]="nhanLoai(m.mon_hoc.loai_hoc_phan)" />
+                      </span>
+                    }
+                    @if (m.mon_hoc.chi_nhap_diem_tong_ket) {
+                      <small class="gv-phu">Chỉ nhập điểm tổng kết</small>
+                    }
                   </td>
                   <td class="can-phai">{{ m.mon_hoc.so_tin_chi }}</td>
                 </tr>
@@ -342,13 +379,14 @@ interface HocKyChon extends TuyChon {
   }
 
     @if (monDangChon(); as m) {
-      <section class="panel" aria-label="Các lớp của môn đang chọn">
+      <section class="panel" aria-label="Danh sách lớp học phần đang mở">
         <div class="panel-dau">
           <div>
             <b>{{ m.mon_hoc.ten_mon }}</b>
             <span class="mono">
               {{ m.mon_hoc.ma_mon }} · {{ m.mon_hoc.so_tin_chi }} tín chỉ ·
-              {{ m.bat_buoc ? 'bắt buộc' : 'tự chọn' }}
+              {{ m.bat_buoc ? 'bắt buộc' : 'tự chọn' }} · {{ nhanLoai(m.mon_hoc.loai_hoc_phan) }}
+              @if (m.mon_hoc.chi_nhap_diem_tong_ket) { · chỉ điểm tổng kết }
             </span>
           </div>
           <app-button variant="secondary" size="sm" (click)="dongPanel()">
@@ -358,7 +396,13 @@ interface HocKyChon extends TuyChon {
         </div>
 
         <div class="panel-than">
-          <h4>Các lớp của môn này trong {{ kyDangChon()?.label || 'học kỳ đã chọn' }}</h4>
+          @if (laMonDoAnTotNghiep(m) && monHocLai().length > 0) {
+            <app-alert muc="warning">
+              Bạn hiện còn <b>{{ monHocLai().length }} môn chưa đạt</b>. Theo quy định, sinh viên bắt buộc phải trả nợ hết môn trước khi đăng ký Đồ án tốt nghiệp.
+            </app-alert>
+          }
+
+          <h4>Lớp học phần đang mở trong {{ kyDangChon()?.label || 'học kỳ đã chọn' }}</h4>
 
           @if (dangTaiLop()) {
             <app-loading-state label="Đang tải lớp…" padding="20px 0" />
@@ -369,48 +413,36 @@ interface HocKyChon extends TuyChon {
               <table class="bang-lop">
                 <thead>
                   <tr>
-                    <th>Lớp</th>
-                    <th>Giảng viên</th>
-                    <th class="can-phai">Sĩ số</th>
-                    <th>Lịch</th>
-                    <th>Trùng</th>
-                    <th></th>
+                    <th class="can-giua">STT</th>
+                    <th>Mã LHP</th>
+                    <th>Tên lớp học phần</th>
+                    <th>Lớp dự kiến</th>
+                    <th class="can-phai">Sĩ số tối đa</th>
+                    <th class="can-phai">Đã đăng ký</th>
+                    <th>Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @for (l of lopCuaMon(); track l.id) {
-                    <tr>
+                  @for (l of lopCuaMon(); track l.id; let idx = $index) {
+                    @let badge = trangThaiBadge(l);
+                    <tr
+                      class="dong-chon"
+                      [class.dang-chon]="lopDangChon()?.id === l.id"
+                      tabindex="0"
+                      (click)="chonLop(l)"
+                      (keydown.enter)="chonLop(l)"
+                    >
+                      <td class="can-giua">{{ idx + 1 }}</td>
                       <td class="mono">{{ l.ma_lop_hp }}</td>
-                      <td>{{ l.giang_vien ? l.giang_vien.ho_ten : 'Chưa phân công' }}</td>
-                      <td class="can-phai">{{ l.si_so_hien_tai }}/{{ l.si_so_toi_da }}</td>
-                      <td class="mono nowrap">{{ moTaLich(l) }}</td>
                       <td>
-                        @switch (tinhTrangTrung(l)) {
-                          @case ('trung') {
-                            <app-status-badge value="CANCELLED" label="Trùng lịch" />
-                          }
-                          @case ('khong') {
-                            <app-status-badge value="ACTIVE" label="Không trùng" />
-                          }
-                          @default {
-                            <span class="chua-ro">—</span>
-                          }
-                        }
+                        <div class="ten-lhp">{{ l.mon_hoc.ten_mon }}</div>
+                        <small class="gv-phu">{{ l.giang_vien ? l.giang_vien.ho_ten : 'Chưa phân công giảng viên' }}</small>
                       </td>
-                      <td class="cuoi">
-                        @if (daDangKy(l)) {
-                          <span class="da-dang-ky">Đã đăng ký</span>
-                        } @else {
-                          <app-button
-                            size="sm"
-                            [variant]="coTheDangKy(l) ? 'primary' : 'secondary'"
-                            [disabled]="!coTheDangKy(l)"
-                            [loading]="dangGui() === l.id"
-                            (click)="dangKyLop(l)"
-                          >
-                            {{ conCho(l) > 0 ? 'Đăng ký' : 'Đã đầy' }}
-                          </app-button>
-                        }
+                      <td>{{ lopDuKien(l) }}</td>
+                      <td class="can-phai">{{ l.si_so_toi_da }}</td>
+                      <td class="can-phai">{{ l.si_so_hien_tai }}</td>
+                      <td>
+                        <app-status-badge [value]="badge.value" [mau]="badge.mau" [label]="badge.label" />
                       </td>
                     </tr>
                   }
@@ -418,12 +450,104 @@ interface HocKyChon extends TuyChon {
               </table>
             </div>
             <p class="chu-thich">
-              Cột <b>Trùng</b> so lịch lớp với các lớp bạn đã đăng ký trong học kỳ này.
-              <span class="chua-ro">—</span> nghĩa là chưa tải được lịch học.
+              Nhấp vào một dòng lớp học phần để xem chi tiết lịch học và đối chiếu thời khóa biểu bên dưới.
             </p>
           }
         </div>
       </section>
+
+      @if (lopDangChon(); as lop) {
+        <section class="panel card-lich" aria-label="Chi tiết lịch học và thời khóa biểu">
+          <div class="panel-dau">
+            <div>
+              <b>{{ lop.ma_lop_hp }} · {{ lop.mon_hoc.ten_mon }}</b>
+              <span class="mono">
+                Giảng viên: {{ lop.giang_vien ? lop.giang_vien.ho_ten : 'Chưa phân công' }} ·
+                Sĩ số: {{ lop.si_so_hien_tai }}/{{ lop.si_so_toi_da }} ·
+                Lớp dự kiến: {{ lopDuKien(lop) }}
+              </span>
+            </div>
+            <div class="hanh-dong-lop">
+              @if (daDangKy(lop)) {
+                <span class="da-dang-ky">Đã đăng ký</span>
+              } @else {
+                <app-button
+                  size="sm"
+                  [variant]="coTheDangKy(lop) ? 'primary' : 'secondary'"
+                  [disabled]="!coTheDangKy(lop)"
+                  [loading]="dangGui() === lop.id"
+                  (click)="dangKyLop(lop)"
+                >
+                  {{ conCho(lop) > 0 ? 'Đăng ký lớp này' : 'Đã đầy' }}
+                </app-button>
+              }
+            </div>
+          </div>
+
+          <div class="panel-than">
+            @if (laThucTapTotNghiep(lop)) {
+              <app-alert muc="info">
+                Học phần <b>Thực tập tốt nghiệp</b> thực hiện tại đơn vị/doanh nghiệp bên ngoài — không có lịch học cố định tại trường và không tính trùng lịch với các lớp khác.
+              </app-alert>
+            } @else {
+              @if (tinhTrangTrung(lop) === 'trung') {
+                <app-alert muc="danger">
+                  Lớp <b>{{ lop.ma_lop_hp }}</b> có buổi học trùng thời gian với lớp bạn đã đăng ký trong học kỳ này (đánh dấu đỏ trong bảng lịch bên dưới).
+                </app-alert>
+              }
+
+              <div class="tom-tat-lich">
+                <span class="nhan-lich">Lịch học lớp đang chọn:</span>
+                <span class="mono">{{ moTaLich(lop) }}</span>
+              </div>
+
+              <div class="chu-giai-tkb">
+                <span><i class="o-mau da-dk"></i> Đã đăng ký</span>
+                <span><i class="o-mau xem-truoc"></i> Lớp đang xem trước</span>
+                <span><i class="o-mau trung"></i> Trùng lịch</span>
+              </div>
+
+              <div class="tkb-cuon">
+                <table class="tkb-luoi">
+                  <thead>
+                    <tr>
+                      <th class="cot-ca">Ca học</th>
+                      @for (t of cacThuTuan; track t.thu) {
+                        <th>{{ t.nhan }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (ca of cacCaHoc; track ca.ca) {
+                      <tr>
+                        <th scope="row" class="cot-ca">
+                          <strong>{{ ca.nhan }}</strong>
+                          <small>{{ ca.khung }}</small>
+                        </th>
+                        @for (t of cacThuTuan; track t.thu) {
+                          @let items = oTkb(t.thu, ca.ca);
+                          <td class="o-tkb">
+                            @for (item of items; track item.id) {
+                              <div class="the-buoi" [class]="item.loai">
+                                <strong>{{ item.maLopHp }}</strong>
+                                <span>{{ item.tenMon }}</span>
+                                <small>{{ item.tiet }}@if (item.phong) { · {{ item.phong }} }</small>
+                                @if (item.loai === 'trung-lich') {
+                                  <em class="nhan-trung">Trùng lịch</em>
+                                }
+                              </div>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </section>
+      }
     }
   `,
   styles: `
@@ -654,6 +778,12 @@ interface HocKyChon extends TuyChon {
       color: var(--color-ink);
     }
 
+    .the-loai-inline {
+      display: inline-flex;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
     /* ---- Panel lớp của môn ---- */
     .panel {
       margin-top: 16px;
@@ -718,6 +848,185 @@ interface HocKyChon extends TuyChon {
       color: var(--color-ink-subtle);
     }
 
+    .can-giua {
+      text-align: center;
+      width: 52px;
+    }
+
+    .ten-lhp {
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+
+    .gv-phu {
+      display: block;
+      margin-top: 2px;
+      color: var(--color-ink-muted);
+      font-size: var(--text-caption);
+    }
+
+    .hanh-dong-lop {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tom-tat-lich {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      background: var(--color-surface-alt);
+      border: 1px solid var(--color-border-soft);
+      font-size: var(--text-small);
+    }
+
+    .nhan-lich {
+      font-weight: 600;
+      color: var(--color-ink-muted);
+    }
+
+    .chu-giai-tkb {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 10px;
+      font-size: var(--text-caption);
+      color: var(--color-ink-muted);
+    }
+
+    .chu-giai-tkb span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .o-mau {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    .o-mau.da-dk {
+      background: var(--color-success-soft);
+      border: 1px solid var(--color-success);
+    }
+
+    .o-mau.xem-truoc {
+      background: var(--color-primary-soft);
+      border: 1.5px dashed var(--color-primary);
+    }
+
+    .o-mau.trung {
+      background: var(--color-danger-soft);
+      border: 1.5px solid var(--color-danger);
+    }
+
+    .tkb-cuon {
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+    }
+
+    .tkb-luoi {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .tkb-luoi th,
+    .tkb-luoi td {
+      border: 1px solid var(--color-border-soft);
+      padding: 8px;
+      vertical-align: top;
+    }
+
+    .tkb-luoi thead th {
+      text-align: center;
+      background: var(--color-surface-alt);
+      font-size: var(--text-caption);
+      color: var(--color-ink-muted);
+    }
+
+    .cot-ca {
+      width: 88px;
+      text-align: left;
+      background: var(--color-surface-alt);
+      font-weight: 600;
+      font-size: var(--text-caption);
+      color: var(--color-ink);
+    }
+
+    .cot-ca small {
+      display: block;
+      margin-top: 2px;
+      font-weight: 400;
+      color: var(--color-ink-muted);
+    }
+
+    .o-tkb {
+      min-height: 68px;
+      background: var(--color-surface);
+    }
+
+    .the-buoi {
+      display: grid;
+      gap: 2px;
+      padding: 6px 7px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-caption);
+      margin-bottom: 6px;
+    }
+
+    .the-buoi:last-child {
+      margin-bottom: 0;
+    }
+
+    .the-buoi strong {
+      font-family: var(--font-mono, monospace);
+      font-size: 11px;
+    }
+
+    .the-buoi span {
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    .the-buoi small {
+      color: var(--color-ink-muted);
+      font-size: 11px;
+    }
+
+    .the-buoi.da-dang-ky {
+      background: var(--color-success-soft);
+      color: var(--color-on-success-soft);
+      border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
+    }
+
+    .the-buoi.xem-truoc {
+      background: var(--color-primary-soft);
+      color: var(--color-on-primary-soft);
+      border: 1.5px dashed var(--color-primary);
+    }
+
+    .the-buoi.trung-lich {
+      background: var(--color-danger-soft);
+      color: var(--color-on-danger-soft);
+      border: 1.5px solid var(--color-danger);
+    }
+
+    .nhan-trung {
+      font-style: normal;
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
     @media (max-width: 640px) {
       .dau-bang {
         align-items: flex-start;
@@ -754,7 +1063,24 @@ export class DangKyHocPhanSinhVien {
 
   readonly monDangChon = signal<ChuongTrinhMon | null>(null);
   readonly lopCuaMon = signal<LopHocPhan[]>([]);
+  readonly lopDangChon = signal<LopHocPhan | null>(null);
   readonly dangTaiLop = signal(false);
+
+  readonly cacThuTuan = [
+    { thu: 2, nhan: 'Thứ 2' },
+    { thu: 3, nhan: 'Thứ 3' },
+    { thu: 4, nhan: 'Thứ 4' },
+    { thu: 5, nhan: 'Thứ 5' },
+    { thu: 6, nhan: 'Thứ 6' },
+    { thu: 7, nhan: 'Thứ 7' },
+    { thu: 8, nhan: 'Chủ nhật' },
+  ];
+
+  readonly cacCaHoc: { ca: CaHoc; nhan: string; khung: string }[] = [
+    { ca: 'sang', nhan: 'Sáng', khung: 'Tiết 1–6' },
+    { ca: 'chieu', nhan: 'Chiều', khung: 'Tiết 7–12' },
+    { ca: 'toi', nhan: 'Tối', khung: 'Tiết 13–15' },
+  ];
 
   readonly dangTaiDiem = signal(false);
   /** Mã môn có kết quả DAT ở bất kỳ học kỳ nào. */
@@ -1030,13 +1356,19 @@ export class DangKyHocPhanSinhVien {
 
   chonMon(m: ChuongTrinhMon): void {
     this.monDangChon.set(m);
+    this.lopDangChon.set(null);
     this.taiLopCuaMon(m);
     this.taiLichNeuCan();
+  }
+
+  chonLop(l: LopHocPhan): void {
+    this.lopDangChon.set(l);
   }
 
   dongPanel(): void {
     this.monDangChon.set(null);
     this.lopCuaMon.set([]);
+    this.lopDangChon.set(null);
   }
 
   private taiLopCuaMon(m: ChuongTrinhMon): void {
@@ -1046,10 +1378,12 @@ export class DangKyHocPhanSinhVien {
       .subscribe({
         next: (trang) => {
           this.lopCuaMon.set(trang.data);
+          this.lopDangChon.set(trang.data[0] ?? null);
           this.dangTaiLop.set(false);
         },
         error: () => {
           this.lopCuaMon.set([]);
+          this.lopDangChon.set(null);
           this.dangTaiLop.set(false);
           this.loi.set('Không tải được danh sách lớp của môn này.');
         },
@@ -1194,9 +1528,164 @@ export class DangKyHocPhanSinhVien {
         return 'Ngoài thời gian đăng ký của học kỳ này.';
       case 'SEMESTER_CLOSED':
         return 'Học kỳ đã đóng, không đăng ký được nữa.';
+      case 'UNRESOLVED_DEBT_FOR_THESIS':
+        return 'Bạn phải trả nợ hết tất cả các môn chưa đạt trước khi đăng ký Đồ án tốt nghiệp.';
+      case 'SUBJECT_IN_PROGRESS':
+        return 'Bạn đang đăng ký học môn này ở một lớp khác chưa có kết quả điểm.';
+      case 'SUBJECT_ALREADY_PASSED':
+        return 'Bạn đã hoàn thành môn này từ mức đạt yêu cầu trở lên, không thể đăng ký lại.';
       default:
         return error?.error?.message ?? 'Không đăng ký được lớp này.';
     }
+  }
+
+  laMonDoAnTotNghiep(m: ChuongTrinhMon): boolean {
+    return m.mon_hoc.ten_mon.toLowerCase().includes('đồ án tốt nghiệp');
+  }
+
+  laThucTapTotNghiep(lop: LopHocPhan): boolean {
+    return (
+      lop.khong_co_lich_hoc === true ||
+      lop.mon_hoc.loai_hoc_phan === 'THUC_TAP' ||
+      lop.mon_hoc.ten_mon.toLowerCase().includes('thực tập tốt nghiệp')
+    );
+  }
+
+  lopDuKien(lop: LopHocPhan): string {
+    if (lop.lop_du_kien) return lop.lop_du_kien;
+    const idx = lop.ma_lop_hp.indexOf('-');
+    if (idx <= 0) return '—';
+    const prefix = lop.ma_lop_hp.slice(0, idx).trim();
+    if (!prefix) return '—';
+    return prefix.toUpperCase() === 'LOPNV' ? 'Nguyện vọng' : prefix;
+  }
+
+  trangThaiBadge(lop: LopHocPhan): { value: string; mau: BadgeSac; label: string } {
+    if (this.daDangKy(lop)) {
+      return { value: 'ACTIVE', mau: 'success', label: 'Đã đăng ký' };
+    }
+    if (lop.trang_thai === 'CANCELLED') {
+      return { value: 'CANCELLED', mau: 'danger', label: 'Đã hủy' };
+    }
+    if (lop.trang_thai === 'CLOSED') {
+      return { value: 'CLOSED', mau: 'neutral', label: 'Đã đóng' };
+    }
+    if (this.conCho(lop) <= 0) {
+      return { value: 'FULL', mau: 'warning', label: 'Đã đầy' };
+    }
+    if (!this.laThucTapTotNghiep(lop) && this.tinhTrangTrung(lop) === 'trung') {
+      return { value: 'CONFLICT', mau: 'danger', label: 'Trùng lịch' };
+    }
+    return { value: 'OPEN', mau: 'info', label: 'Đang mở' };
+  }
+
+  readonly tkbTheoO = computed(() => {
+    const bang = new Map<string, OTrongTkb[]>();
+    const them = (thu: number, ca: CaHoc, item: OTrongTkb) => {
+      const khoa = `${thu}|${ca}`;
+      const ds = bang.get(khoa) ?? [];
+      if (!ds.some((cu) => cu.id === item.id)) {
+        ds.push(item);
+        bang.set(khoa, ds);
+      }
+    };
+
+    const daDangKy = this.daDangKyIds();
+    const buoiDaDangKy: BuoiLich[] = [];
+
+    for (const [lopId, ds] of this.lichTheoLop()) {
+      if (!daDangKy.has(lopId)) continue;
+      for (const b of ds) {
+        if (b.trang_thai === 'CANCELLED') continue;
+        buoiDaDangKy.push(b);
+        const thu = this.thuSoTuNgay(b.ngay_hoc);
+        if (thu === null) continue;
+        const ca = this.xacDinhCa(b.tiet_bat_dau, b.gio_bat_dau);
+        const tiet =
+          b.tiet_bat_dau && b.tiet_ket_thuc
+            ? `Tiết ${b.tiet_bat_dau}–${b.tiet_ket_thuc}`
+            : `${this.rutGonGio(b.gio_bat_dau)}–${this.rutGonGio(b.gio_ket_thuc)}`;
+        const phong = b.phong_hoc?.ma_phong || b.phong_hoc?.ten_phong || '';
+        them(thu, ca, {
+          id: `dk-${lopId}-${thu}-${ca}-${tiet}`,
+          maLopHp: b.lop_hoc_phan?.ma_lop_hp || `LHP #${lopId}`,
+          tenMon: b.mon_hoc?.ten_mon || '',
+          tiet,
+          phong,
+          loai: 'da-dang-ky',
+        });
+      }
+    }
+
+    const lopXem = this.lopDangChon();
+    if (lopXem && !this.laThucTapTotNghiep(lopXem) && !daDangKy.has(lopXem.id)) {
+      const tomTat = lopXem.lich_hoc_tom_tat ?? [];
+      if (tomTat.length > 0) {
+        for (const slot of tomTat) {
+          const thu = this.chuanHoaThuSo(slot.thu);
+          if (thu === null) continue;
+          const ca = this.xacDinhCa(slot.tiet_bat_dau, slot.gio_bat_dau);
+          const tiet =
+            slot.tiet_bat_dau && slot.tiet_ket_thuc
+              ? `Tiết ${slot.tiet_bat_dau}–${slot.tiet_ket_thuc}`
+              : `${this.rutGonGio(slot.gio_bat_dau)}–${this.rutGonGio(slot.gio_ket_thuc)}`;
+          const biTrung = buoiDaDangKy.some((b) => this.trungSlotVoiBuoi(slot, thu, b));
+          them(thu, ca, {
+            id: `preview-${lopXem.id}-${thu}-${ca}-${tiet}`,
+            maLopHp: lopXem.ma_lop_hp,
+            tenMon: lopXem.mon_hoc.ten_mon,
+            tiet,
+            phong: this.tenPhong(slot.phong_hoc),
+            loai: biTrung ? 'trung-lich' : 'xem-truoc',
+          });
+        }
+      } else {
+        const ds = this.lichTheoLop().get(lopXem.id) ?? [];
+        for (const bMoi of ds) {
+          if (bMoi.trang_thai === 'CANCELLED') continue;
+          const thu = this.thuSoTuNgay(bMoi.ngay_hoc);
+          if (thu === null) continue;
+          const ca = this.xacDinhCa(bMoi.tiet_bat_dau, bMoi.gio_bat_dau);
+          const tiet =
+            bMoi.tiet_bat_dau && bMoi.tiet_ket_thuc
+              ? `Tiết ${bMoi.tiet_bat_dau}–${bMoi.tiet_ket_thuc}`
+              : `${this.rutGonGio(bMoi.gio_bat_dau)}–${this.rutGonGio(bMoi.gio_ket_thuc)}`;
+          const ngayMoi = bMoi.ngay_hoc.slice(0, 10);
+          const biTrung = buoiDaDangKy.some(
+            (bCu) => bCu.ngay_hoc.slice(0, 10) === ngayMoi && this.trungKhungGioHoacTiet(bMoi, bCu),
+          );
+          them(thu, ca, {
+            id: `preview-${lopXem.id}-${thu}-${ca}-${tiet}`,
+            maLopHp: lopXem.ma_lop_hp,
+            tenMon: lopXem.mon_hoc.ten_mon,
+            tiet,
+            phong: bMoi.phong_hoc?.ma_phong || bMoi.phong_hoc?.ten_phong || '',
+            loai: biTrung ? 'trung-lich' : 'xem-truoc',
+          });
+        }
+      }
+    }
+
+    return bang;
+  });
+
+  oTkb(thu: number, ca: CaHoc): OTrongTkb[] {
+    return this.tkbTheoO().get(`${thu}|${ca}`) ?? [];
+  }
+
+  private xacDinhCa(tietBatDau: number | null, gioBatDau: string | null): CaHoc {
+    if (tietBatDau !== null) {
+      if (tietBatDau <= 6) return 'sang';
+      if (tietBatDau <= 12) return 'chieu';
+      return 'toi';
+    }
+    const phut = this.phutTrongNgay(gioBatDau);
+    if (phut !== null) {
+      if (phut < 12 * 60) return 'sang';
+      if (phut < 18 * 60) return 'chieu';
+      return 'toi';
+    }
+    return 'sang';
   }
 
   // ---------------- Lịch học ----------------
@@ -1241,18 +1730,23 @@ export class DangKyHocPhanSinhVien {
         const tiet =
           item.tiet_bat_dau && item.tiet_ket_thuc
             ? `Tiết ${item.tiet_bat_dau}–${item.tiet_ket_thuc}`
-            : item.gio_bat_dau && item.gio_ket_thuc
-              ? `${this.rutGonGio(item.gio_bat_dau)}–${this.rutGonGio(item.gio_ket_thuc)}`
-              : '';
+            : '';
+        const gio =
+          item.gio_bat_dau && item.gio_ket_thuc
+            ? `${this.rutGonGio(item.gio_bat_dau)}–${this.rutGonGio(item.gio_ket_thuc)}`
+            : '';
         const phong = this.tenPhong(item.phong_hoc);
-        const chuoi = [thu, tiet, phong].filter(Boolean).join(' · ');
+        const khoangNgay = this.dinhDangKhoangNgay(item.ngay_dau, item.ngay_cuoi);
+        const chuoi = [thu, tiet || gio, phong, tiet && gio ? gio : '', khoangNgay]
+          .filter(Boolean)
+          .join(' · ');
         if (chuoi) nhom.set(chuoi, chuoi);
       }
       return [...nhom.values()].slice(0, 3).join('; ') || '—';
     }
 
     const ds = this.lichTheoLop().get(lop.id) ?? [];
-    const nhom = new Map<string, string>();
+    const nhom = new Map<string, { chuoi: string; ngayDau: string; ngayCuoi: string }>();
 
     for (const b of ds) {
       if (b.trang_thai === 'CANCELLED') continue;
@@ -1260,16 +1754,55 @@ export class DangKyHocPhanSinhVien {
       const tiet =
         b.tiet_bat_dau && b.tiet_ket_thuc
           ? `Tiết ${b.tiet_bat_dau}–${b.tiet_ket_thuc}`
-          : `${this.rutGonGio(b.gio_bat_dau)}–${this.rutGonGio(b.gio_ket_thuc)}`;
+          : '';
+      const gio =
+        b.gio_bat_dau && b.gio_ket_thuc
+          ? `${this.rutGonGio(b.gio_bat_dau)}–${this.rutGonGio(b.gio_ket_thuc)}`
+          : '';
       const phong = b.phong_hoc?.ma_phong || b.phong_hoc?.ten_phong || '';
-      const chuoi = [thu, tiet, phong].filter(Boolean).join(' · ');
-      if (chuoi) nhom.set(chuoi, chuoi);
+      const chuoi = [thu, tiet || gio, phong, tiet && gio ? gio : ''].filter(Boolean).join(' · ');
+      const ngay = b.ngay_hoc.slice(0, 10);
+      if (chuoi) {
+        const cu = nhom.get(chuoi);
+        if (!cu) {
+          nhom.set(chuoi, { chuoi, ngayDau: ngay, ngayCuoi: ngay });
+        } else {
+          if (ngay < cu.ngayDau) cu.ngayDau = ngay;
+          if (ngay > cu.ngayCuoi) cu.ngayCuoi = ngay;
+        }
+      }
     }
 
-    return [...nhom.values()].slice(0, 3).join('; ') || '—';
+    return (
+      [...nhom.values()]
+        .slice(0, 3)
+        .map((item) => {
+          const khoang = this.dinhDangKhoangNgay(item.ngayDau, item.ngayCuoi);
+          return khoang ? `${item.chuoi} · ${khoang}` : item.chuoi;
+        })
+        .join('; ') || '—'
+    );
+  }
+
+  private dinhDangKhoangNgay(
+    ngayDau: string | null | undefined,
+    ngayCuoi: string | null | undefined,
+  ): string {
+    const dau = this.dinhDangNgayVn(ngayDau);
+    const cuoi = this.dinhDangNgayVn(ngayCuoi);
+    if (dau && cuoi) return dau === cuoi ? dau : `${dau} – ${cuoi}`;
+    return dau || cuoi || '';
+  }
+
+  private dinhDangNgayVn(ngay: string | null | undefined): string {
+    if (!ngay) return '';
+    const [nam, thang, ngayTrong] = ngay.slice(0, 10).split('-');
+    if (!nam || !thang || !ngayTrong) return '';
+    return `${ngayTrong}/${thang}/${nam}`;
   }
 
   tinhTrangTrung(lop: LopHocPhan): TinhTrangTrung {
+    if (this.laThucTapTotNghiep(lop)) return 'khong';
     if (!this.daTaiLich()) return 'chua-ro';
 
     const daDangKy = this.daDangKyIds();
@@ -1413,4 +1946,7 @@ export class DangKyHocPhanSinhVien {
     const nganh = ct.nganh?.ten_nganh ?? ct.ten;
     return `${nganh} khóa ${ct.khoa_hoc}`;
   }
+
+  readonly nhanLoai = nhanLoaiHocPhan;
+  readonly sacLoai = sacLoaiHocPhan;
 }

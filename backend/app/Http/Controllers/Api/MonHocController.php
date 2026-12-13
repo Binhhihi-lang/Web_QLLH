@@ -68,6 +68,11 @@ class MonHocController extends Controller
         $duLieu = $request->validated();
         $duLieu['so_tiet_ly_thuyet'] ??= 0;
         $duLieu['so_tiet_thuc_hanh'] ??= 0;
+        $duLieu['loai_hoc_phan'] ??= MonHoc::suyRaLoaiHocPhan(
+            (string) $duLieu['ten_mon'],
+            (int) $duLieu['so_tiet_ly_thuyet'],
+            (int) $duLieu['so_tiet_thuc_hanh'],
+        );
 
         return $this->success(
             new MonHocResource(

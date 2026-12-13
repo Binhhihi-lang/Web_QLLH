@@ -65,7 +65,7 @@ class DangKyHocPhanService
     public function dangKy(SinhVien $sinhVien, LopHocPhan $lop, int $nguoiThucHienId, bool $adminOverride = false): DangKyHocPhan
     {
         return DB::transaction(function () use ($sinhVien, $lop, $nguoiThucHienId, $adminOverride) {
-            $lop = LopHocPhan::query()->with('hocKy')->lockForUpdate()->findOrFail($lop->id);
+            $lop = LopHocPhan::query()->with(['hocKy', 'monHoc'])->lockForUpdate()->findOrFail($lop->id);
             $sinhVien = SinhVien::query()->with(['lopHanhChinh', 'user'])->lockForUpdate()->findOrFail($sinhVien->id);
             $this->kiemTraDieuKienDangKy($sinhVien, $lop, $adminOverride);
 
@@ -107,6 +107,25 @@ class DangKyHocPhanService
 
             if ($dangKyCungMon->exists()) {
                 throw new LoiNghiepVu('DUPLICATE_SUBJECT_IN_SEMESTER', 'Sinh viên đã đăng ký lớp khác cùng môn trong học kỳ.');
+            }
+
+            $dangKyDangHoc = DangKyHocPhan::query()
+                ->where('sinh_vien_id', $sinhVien->id)
+                ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                ->whereHas('lopHocPhan', fn ($query) => $query
+                    ->where('hoc_ky_id', '!=', $lop->hoc_ky_id)
+                    ->where('mon_hoc_id', $lop->mon_hoc_id))
+                ->where(function ($query) {
+                    $query->whereDoesntHave('diem')
+                        ->orWhereHas('diem', fn ($diem) => $diem->whereNull('ket_qua'));
+                });
+
+            if ($dangKy !== null) {
+                $dangKyDangHoc->whereKeyNot($dangKy->id);
+            }
+
+            if ($dangKyDangHoc->exists()) {
+                throw new LoiNghiepVu('SUBJECT_IN_PROGRESS', 'Sinh viên đang đăng ký học môn này ở một lớp khác chưa có kết quả điểm.');
             }
 
             $dangKyHienTai = $lop->dangKyHocPhan()->where('trang_thai', DangKyHocPhan::ACTIVE)->count();
@@ -315,8 +334,15 @@ class DangKyHocPhanService
         $soKyToiDa = (int) ($chuongTrinh->so_ky ?: 8);
         $kyThuTinh = (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu;
 
+        if ($kyThuTinh > $soKyToiDa && $this->daHoanThanhChuongTrinh($sinhVien, $chuongTrinh)) {
+            throw new LoiNghiepVu(
+                'SUBJECT_ALREADY_PASSED',
+                'Sinh viên đã hoàn thành toàn bộ chương trình đào tạo, không thể đăng ký thêm học phần.',
+            );
+        }
+
         // Cho phép đăng ký linh hoạt mọi môn thuộc CTĐT (không khóa vào ky_thu hiện tại)
-        // nếu: học kỳ 3, sinh viên đã vượt qua số kỳ chính khóa (khóa cuối trả nợ môn),
+        // nếu: học kỳ 3, sinh viên đã vượt qua số kỳ chính khóa (khóa cuối trả nợ môn chưa đạt),
         // môn học lại (`KHONG_DAT`), môn học cải thiện (đã `DAT` nhưng dưới C), hoặc lớp nguyện vọng.
         $laHocLai = DangKyHocPhan::query()
             ->where('sinh_vien_id', $sinhVien->id)
@@ -336,23 +362,128 @@ class DangKyHocPhanService
             ? null
             : $kyThuTinh;
 
-        $duocHoc = ChuongTrinhMon::query()
+        $chuongTrinhMon = ChuongTrinhMon::query()
             ->where('chuong_trinh_id', $chuongTrinh->id)
             ->where('mon_hoc_id', $lop->mon_hoc_id)
             ->when($kyThuChuongTrinh !== null, fn ($query) => $query->where('ky_thu', $kyThuChuongTrinh))
-            ->exists();
+            ->first();
 
-        if (! $duocHoc) {
+        if ($chuongTrinhMon === null) {
             throw new LoiNghiepVu(
                 'SUBJECT_NOT_IN_CURRICULUM',
                 'Môn học không thuộc chương trình đào tạo của sinh viên trong học kỳ này.',
                 422,
             );
         }
+
+        if ($lop->monHoc?->laDoAnTotNghiep()) {
+            $this->kiemTraDieuKienDoAnTotNghiep($sinhVien, $lop, $chuongTrinh, $chuongTrinhMon->ky_thu);
+        }
+    }
+
+    private function daHoanThanhChuongTrinh(SinhVien $sinhVien, ChuongTrinhDaoTao $chuongTrinh): bool
+    {
+        $monDaDatIds = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->join('diem', 'diem.dang_ky_hoc_phan_id', '=', 'dang_ky_hoc_phan.id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::DAT)
+            ->pluck('lop_hoc_phan.mon_hoc_id')
+            ->unique()
+            ->all();
+
+        $conMonKhongDat = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->join('diem', 'diem.dang_ky_hoc_phan_id', '=', 'dang_ky_hoc_phan.id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::KHONG_DAT)
+            ->when($monDaDatIds !== [], fn ($query) => $query->whereNotIn('lop_hoc_phan.mon_hoc_id', $monDaDatIds))
+            ->exists();
+
+        if ($conMonKhongDat) {
+            return false;
+        }
+
+        $monBatBuocIds = ChuongTrinhMon::query()
+            ->where('chuong_trinh_id', $chuongTrinh->id)
+            ->where('bat_buoc', true)
+            ->pluck('mon_hoc_id')
+            ->all();
+
+        foreach ($monBatBuocIds as $monId) {
+            if (! in_array($monId, $monDaDatIds, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function kiemTraDieuKienDoAnTotNghiep(
+        SinhVien $sinhVien,
+        LopHocPhan $lop,
+        ChuongTrinhDaoTao $chuongTrinh,
+        ?int $kyThuDoAn,
+    ): void {
+        $monDaDatIds = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->join('diem', 'diem.dang_ky_hoc_phan_id', '=', 'dang_ky_hoc_phan.id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::DAT)
+            ->pluck('lop_hoc_phan.mon_hoc_id')
+            ->unique()
+            ->all();
+
+        $conNoKhongDat = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->join('diem', 'diem.dang_ky_hoc_phan_id', '=', 'dang_ky_hoc_phan.id')
+            ->where('dang_ky_hoc_phan.sinh_vien_id', $sinhVien->id)
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::KHONG_DAT)
+            ->where('lop_hoc_phan.mon_hoc_id', '!=', $lop->mon_hoc_id)
+            ->when($monDaDatIds !== [], fn ($query) => $query->whereNotIn('lop_hoc_phan.mon_hoc_id', $monDaDatIds))
+            ->exists();
+
+        if ($conNoKhongDat) {
+            throw new LoiNghiepVu(
+                'UNRESOLVED_DEBT_FOR_THESIS',
+                'Sinh viên phải trả nợ hết tất cả các môn chưa đạt trước khi đăng ký Đồ án tốt nghiệp.',
+                422,
+            );
+        }
+
+        if ($kyThuDoAn !== null) {
+            $monBatBuocTruoc = ChuongTrinhMon::query()
+                ->with('monHoc:id,ten_mon')
+                ->where('chuong_trinh_id', $chuongTrinh->id)
+                ->where('bat_buoc', true)
+                ->where('ky_thu', '<', $kyThuDoAn)
+                ->where('mon_hoc_id', '!=', $lop->mon_hoc_id)
+                ->get()
+                ->filter(fn (ChuongTrinhMon $item) => ! ($item->monHoc?->laDoAnTotNghiep() || $item->monHoc?->laThucTapTotNghiep()));
+
+            $thieuMonBatBuoc = $monBatBuocTruoc->contains(
+                fn (ChuongTrinhMon $item) => ! in_array($item->mon_hoc_id, $monDaDatIds, true),
+            );
+
+            if ($thieuMonBatBuoc) {
+                throw new LoiNghiepVu(
+                    'UNRESOLVED_DEBT_FOR_THESIS',
+                    'Sinh viên phải hoàn thành tất cả các môn học phần bắt buộc các kỳ trước khi đăng ký Đồ án tốt nghiệp.',
+                    422,
+                );
+            }
+        }
     }
 
     private function kiemTraTrungLich(SinhVien $sinhVien, LopHocPhan $lop): void
     {
+        if ($lop->monHoc?->laThucTapTotNghiep()) {
+            return;
+        }
         $buoiMoi = $lop->buoiHoc()->where('trang_thai', 'SCHEDULED')->get();
         if ($buoiMoi->isEmpty()) {
             return;

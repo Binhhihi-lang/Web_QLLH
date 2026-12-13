@@ -277,7 +277,11 @@ export class DangKyHo {
   readonly nhanSinhVien = computed(() => {
     const id = this.sinhVienId();
     const sv = id ? this.sinhVien().find((s) => s.id === id) : null;
-    return sv ? `${sv.ma_sv} · ${sv.ho_ten}` : '';
+    if (!sv) return '';
+    const lop = sv.lop_hanh_chinh?.ma_lop || sv.lop_hanh_chinh?.ten_lop || '';
+    const khoa = sv.lop_hanh_chinh?.khoa_hoc || '';
+    const phu = [lop, khoa].filter(Boolean).join(' - ');
+    return phu ? `${sv.ma_sv} · ${sv.ho_ten} (${phu})` : `${sv.ma_sv} · ${sv.ho_ten}`;
   });
   readonly nhanLopDon = computed(() => {
     const id = this.lopHocPhanId();
@@ -333,7 +337,10 @@ export class DangKyHo {
             id: sv.id,
             label: sv.ho_ten,
             ma: sv.ma_sv,
-            phu: sv.lop_hanh_chinh?.ten_lop ?? sv.email,
+            phu:
+              [sv.lop_hanh_chinh?.ten_lop || sv.lop_hanh_chinh?.ma_lop, sv.lop_hanh_chinh?.khoa_hoc]
+                .filter(Boolean)
+                .join(' · ') || sv.email,
           }));
         }),
       );

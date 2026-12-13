@@ -10,6 +10,7 @@ use App\Models\Nganh;
 use App\Models\PhongHoc;
 use Database\Seeders\Data\HuceK71ChuongTrinhData;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 class DanhMucSeeder extends Seeder
 {
@@ -84,6 +85,11 @@ class DanhMucSeeder extends Seeder
                 'so_tin_chi' => $mon['so_tin_chi'],
                 'so_tiet_ly_thuyet' => $mon['so_tiet_ly_thuyet'],
                 'so_tiet_thuc_hanh' => $mon['so_tiet_thuc_hanh'],
+                'loai_hoc_phan' => MonHoc::suyRaLoaiHocPhan(
+                    $mon['ten_mon'],
+                    (int) $mon['so_tiet_ly_thuyet'],
+                    (int) $mon['so_tiet_thuc_hanh'],
+                ),
                 'mo_ta' => null,
                 'trang_thai' => true,
                 'created_at' => $bayGio,
@@ -111,6 +117,11 @@ class DanhMucSeeder extends Seeder
                     'so_tin_chi' => $mon['so_tin_chi'],
                     'so_tiet_ly_thuyet' => $mon['so_tiet_ly_thuyet'],
                     'so_tiet_thuc_hanh' => $mon['so_tiet_thuc_hanh'],
+                    'loai_hoc_phan' => MonHoc::suyRaLoaiHocPhan(
+                        $mon['ten_mon'],
+                        (int) $mon['so_tiet_ly_thuyet'],
+                        (int) $mon['so_tiet_thuc_hanh'],
+                    ),
                     'khoa_id' => $khoaId,
                     'trang_thai' => true,
                 ],
@@ -277,6 +288,12 @@ class DanhMucSeeder extends Seeder
                 'trang_thai' => HocKy::UPCOMING,
             ],
         ];
+
+        $cacHocKy = array_map(function (array $hk): array {
+            $hk['ngay_bat_dau_nhap_diem'] ??= Carbon::parse($hk['ngay_ket_thuc'])->subDays(30)->toDateString();
+
+            return $hk;
+        }, $cacHocKy);
 
         $bayGio = now();
 

@@ -140,8 +140,8 @@ class QuanLyBuoiHocService
 
     public function tao(LopHocPhan $lop, array $duLieu, int $nguoiThucHienId): BuoiHoc
     {
-        $duLieu = $this->chuanHoaDauVao($duLieu);
         $this->kiemTraLopChoGhi($lop);
+        $duLieu = $this->chuanHoaDauVao($duLieu);
 
         $phong = PhongHoc::query()->find($duLieu['phong_hoc_id']);
         if ($phong === null || ! $phong->trang_thai) {
@@ -442,7 +442,11 @@ class QuanLyBuoiHocService
 
     private function kiemTraLopChoGhi(LopHocPhan $lop): void
     {
-        $lop->loadMissing('hocKy');
+        $lop->loadMissing(['hocKy', 'monHoc']);
+
+        if ($lop->monHoc?->laThucTapTotNghiep()) {
+            throw new LoiNghiepVu('INTERNSHIP_NO_SCHEDULE', 'Học phần Thực tập tốt nghiệp học ngoài trường nên không có lịch học cố định.');
+        }
 
         if ($lop->hocKy?->trang_thai === HocKy::CLOSED) {
             throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể thay đổi lịch học.');
