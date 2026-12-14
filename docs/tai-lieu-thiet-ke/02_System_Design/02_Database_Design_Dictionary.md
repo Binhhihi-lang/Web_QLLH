@@ -178,12 +178,21 @@
 | `khoa_id` | `bigint unsigned` | `NULL, FK -> khoa.id (NULL ON DELETE)` | Khoa phụ trách môn học |
 | `ten_mon` | `varchar(255)` | `NOT NULL` | Tên môn học (duy nhất ở tầng Validation: VD `Vật lý 1`, `Vật lý 2`) |
 | `so_tin_chi` | `tinyint unsigned` | `NOT NULL` | Số tín chỉ (1–10) |
+| `so_tiet_ly_thuyet` | `smallint unsigned` | `NOT NULL, DEFAULT 0` | Số tiết lý thuyết; dùng tính tổng tiết và ngưỡng cấm thi |
+| `so_tiet_thuc_hanh` | `smallint unsigned` | `NOT NULL, DEFAULT 0` | Số tiết thực hành/thí nghiệm |
+| `loai_hoc_phan` | `varchar(20)` | `NOT NULL, DEFAULT 'LY_THUYET'` | `LY_THUYET`, `THUC_HANH`, `DO_AN`, `THUC_TAP` |
 | `mo_ta` | `text` | `NULL` | Đề cương tóm tắt |
 | `trang_thai` | `boolean` | `NOT NULL, DEFAULT true` | Trạng thái áp dụng |
 | `deleted_at` / `deleted_by` / `restored_by` | `timestamp` / `bigint` | `NULL` | Xóa mềm & dấu vết |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
 **Ghi chú:** `MonHocRequest` kiểm tra duy nhất cả `ma_mon` và `ten_mon` để tránh tạo hai môn trùng tên gây nhầm lẫn trong CTĐT.
+
+**Phân loại học phần (`loai_hoc_phan`):**
+- `LY_THUYET` / `THUC_HANH`: có lịch học, phòng học; nhập 3 đầu điểm `CC`, `GK`, `CK` rồi tự tính `diem_tong_ket`.
+- `DO_AN` (đồ án môn học/đồ án tốt nghiệp thuần) và `THUC_TAP` (thực tập tốt nghiệp): **chỉ nhập trực tiếp `diem_tong_ket`**; `diem_chuyen_can`, `diem_giua_ky`, `diem_cuoi_ky` để `NULL`.
+- `THUC_TAP` **không có buổi học/phòng học**: bị lọc khỏi thời khóa biểu, kiểm tra trùng lịch và chặn sinh buổi học (`INTERNSHIP_NO_SCHEDULE`).
+- `MonHoc::tongSoTiet()` = `so_tiet_ly_thuyet + so_tiet_thuc_hanh`; nếu bằng 0 thì fallback `so_tin_chi × 15`.
 
 ---
 
@@ -215,9 +224,14 @@
 | `mon_hoc_id` | `bigint unsigned` | `NOT NULL, FK -> mon_hoc.id (RESTRICT)` | Môn học thuộc chương trình |
 | `ky_thu` | `tinyint unsigned` | `NULL` | Kỳ thứ dự kiến (1..10); `NULL` = chưa xếp kỳ |
 | `bat_buoc` | `boolean` | `NOT NULL, DEFAULT true` | `true` = Bắt buộc, `false` = Tự chọn |
+| `loai_mon` | `varchar(20)` | `NOT NULL, DEFAULT 'BAT_BUOC'` | `BAT_BUOC`, `TU_CHON`, `DIEU_KIEN` |
+| `nhom_tu_chon` | `varchar(40)` | `NULL` | Cụm tự chọn (VD: `CNTT_TU_CHON_1`) |
+| `to_hop_tu_chon` | `varchar(40)` | `NULL` | Phương án trong cụm tự chọn (VD: `A`, `B`) |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
-**Ghi chú:** Index `unique(chuong_trinh_id, mon_hoc_id)` đảm bảo một môn chỉ xuất hiện tối đa 1 lần trong 1 CTĐT.
+**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`, `index(chuong_trinh_id, nhom_tu_chon, to_hop_tu_chon)` tên `ctm_nhom_tohop_idx`.
+
+**Ghi chú:** `tong_tin_chi` và `tong_tin_chi_toi_thieu` **không lưu cột**; được tính khi đọc bằng `App\Support\TongTinChiToiThieu` (bắt buộc + một phương án mỗi cụm tự chọn, không tính môn `DIEU_KIEN`).
 
 ---
 
@@ -351,6 +365,8 @@
 | `ly_do_huy` | `varchar(255)` | `NULL` | Lý do hủy |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
+**Ghi chú nghiệp vụ đăng ký (2026-12):** ngoài các ràng buộc sĩ số/trùng lịch, Service còn chặn bằng `SUBJECT_IN_PROGRESS` (đang học cùng môn ở học kỳ khác chưa có kết quả điểm), `SUBJECT_ALREADY_PASSED` (đã đạt môn/đã hoàn thành CTĐT) và `UNRESOLVED_DEBT_FOR_THESIS` (còn nợ môn khi đăng ký Đồ án tốt nghiệp).
+
 ---
 
 ### D2. Bảng `diem_danh`
@@ -392,6 +408,8 @@
 | `ket_qua` | `varchar(20)` | `NULL` | `DAT` hoặc `KHONG_DAT` |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
+**Ghi chú cho `DO_AN` / `THUC_TAP`:** với hai loại học phần này, giảng viên nhập trực tiếp `diem_tong_ket` (thang 10, làm tròn 2 chữ số); `diem_chuyen_can`, `diem_giua_ky`, `diem_cuoi_ky` giữ `NULL`. Hệ thống quy đổi thẳng `diem_tong_ket` sang `diem_chu`, `diem_he_4`, `xep_loai`, `ket_qua`. Khi chốt điểm chỉ yêu cầu mọi đăng ký `ACTIVE` đã có `diem_tong_ket !== NULL`.
+
 #### Bảng `lich_su_diem`
 **Giải thích:** Audit log chi tiết mọi thay đổi giá trị từng trường điểm.
 | Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
@@ -426,10 +444,12 @@
 | Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
 |---|---|---|---|
 | `id` | `bigint unsigned` | `PK, AUTO_INCREMENT` | Khóa chính Cấu hình |
-| `khoa` | `varchar(100)` | `NOT NULL, UNIQUE` | Khóa cấu hình mặc định (`diem.trong_so`, `diem.bang_quy_doi`, `diem.diem_danh.sua_trong_so_ngay`) |
+| `khoa` | `varchar(100)` | `NOT NULL, UNIQUE` | Khóa cấu hình (`diem.trong_so`, `diem.bang_quy_doi`, `diem.diem_danh.sua_trong_so_ngay`, `diem.ty_le_vang_cam_thi`) |
 | `gia_tri` | `json` | `NOT NULL` | Giá trị cấu hình JSON |
 | `mo_ta` | `varchar(255)` | `NULL` | Mô tả |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
+
+**Ghi chú cấm thi:** khóa `diem.ty_le_vang_cam_thi` (mặc định `20`, đơn vị `%`) quy định tỷ lệ vắng không phép tối đa. Hệ thống tính `so_tiet_vang_toi_da = floor(tong_so_tiet × ty_le / 100)`, chỉ cộng các buổi `DiemDanh::ABSENT`; vượt ngưỡng thì `duoc_du_thi = false` và hiển thị cảnh báo **Cấm thi** (không khóa ô nhập điểm).
 
 ---
 

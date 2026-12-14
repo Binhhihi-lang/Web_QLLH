@@ -27,6 +27,7 @@
 // =====================================================================
 
 :root {
+  color-scheme: light;
   // ---------- Màu chính — H=222° ----------
   --color-primary: #366ef2; // 4.50:1 với chữ trắng — đúng ngưỡng AA
   --color-primary-hover: #0f51eb;
@@ -204,6 +205,7 @@
 // Mỗi giá trị dưới đây đạt >= 4.5:1 trên nền #0F172A.
 // =====================================================================
 [data-theme='dark'] {
+  color-scheme: dark;
   --color-primary: #477af0; // 4.51:1 trên nền tối
   --color-primary-hover: #6690f5;
   --color-primary-bright: #6690f5;

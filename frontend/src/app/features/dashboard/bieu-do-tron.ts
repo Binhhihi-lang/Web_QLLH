@@ -82,8 +82,8 @@ function docToken(ten: string, duPhong: string): string {
       align-items: center;
       justify-content: center;
       pointer-events: none;
-      /* Chừa chỗ cho chú giải ở đáy để chữ không đè lên chú giải. */
-      padding-bottom: 34px;
+      /* Chừa chỗ cho chú giải ở đáy và mép vòng tròn để chữ không đè lên cung màu. */
+      padding: 0 22% 34px;
       text-align: center;
       line-height: 1.2;
     }
@@ -100,6 +100,8 @@ function docToken(ten: string, duPhong: string): string {
       font-size: var(--text-caption);
       color: var(--color-ink-muted);
       margin-top: 2px;
+      max-width: 120px;
+      word-break: break-word;
     }
   `,
 })

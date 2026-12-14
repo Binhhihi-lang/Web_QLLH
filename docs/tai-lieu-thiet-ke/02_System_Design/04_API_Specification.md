@@ -2,6 +2,7 @@
 
 **Base URL:** `/api` · **Định dạng:** JSON UTF-8 · **Xác thực:** Bearer Token (Laravel Sanctum)  
 **Chuẩn trình bày:** Theo cấu trúc Báo cáo Thiết kế API chuẩn (`Endpoint | Method | Tên API (Chức năng) | Quyền hạn (Auth/Role)`), kèm quy ước Envelope & Bảng mã lỗi nghiệp vụ (`ma_loi`).
+**Quy mô hiện tại:** **156 route** (`php artisan route:list`, 2026-12-13; 151 route `/api`); `docs/openapi.yaml` đã phủ **103 path / 151 operation** — đối chiếu `route:list` không còn route `/api` thiếu.
 
 ---
 
@@ -11,24 +12,51 @@
 - **Thành công:** `{"success": true, "message": "...", "data": ...}` (danh sách phân trang bổ sung `meta` & `links`).
 - **Thất bại:** `{"success": false, "message": "...", "ma_loi": "...", "errors": {...}|null}`.
 
-### 1.2. Bảng Mã lỗi Nghiệp vụ (`ma_loi`) trọng yếu
+### 1.2. Bảng Mã lỗi Nghiệp vụ (`ma_loi`)
 | Mã lỗi | HTTP | Ý nghĩa |
 |---|---|---|
 | `AUTH_INVALID` | 401 | Sai email/mã sinh viên hoặc mật khẩu |
 | `UNAUTHENTICATED` | 401 | Chưa đăng nhập hoặc token hết hạn |
+| `ROLE_MISMATCH` | 403 | Đăng nhập nhầm cổng vai trò (`SINH_VIEN` / `GIANG_VIEN` / `ADMIN`) |
 | `ACCOUNT_LOCKED` | 403 | Tài khoản bị khóa (`trang_thai = false`) |
-| `ROLE_MISMATCH` | 403 | Tài khoản đăng nhập nhầm cổng vai trò (`SINH_VIEN` / `GIANG_VIEN` / `ADMIN`) |
 | `MUST_CHANGE_PASSWORD` | 403 | Chưa đổi mật khẩu bắt buộc lần đầu |
+| `STUDENT_INACTIVE` | 409 | Hồ sơ sinh viên không còn hoạt động |
 | `FORBIDDEN` | 403 | Không đủ quyền hoặc thiếu vai trò hợp lệ |
 | `NOT_FOUND` | 404 | Không tìm thấy tài nguyên |
+| `SEMESTER_NOT_FOUND` | 404 | Không tìm thấy học kỳ |
 | `VALIDATION_ERROR` | 422 | Dữ liệu không hợp lệ (kể cả trùng `ma_mon` hoặc `ten_mon`) |
-| `TOO_MANY_REQUESTS` | 429 | Vượt quá 5 lần thử đăng nhập / phút |
-| `SEMESTER_CLOSED` | 409 | Học kỳ đã đóng (`CLOSED`), chỉ đọc với mọi vai trò |
-| `ATTENDANCE_EDIT_EXPIRED` | 409 | Quá hạn chỉnh sửa điểm danh (`so_ngay_sua_diem_danh`, mặc định 7 ngày) đối với Giảng viên |
+| `INTERNSHIP_NO_SCHEDULE` | 409 | Học phần `THUC_TAP` không có lịch học/phòng học |
+| `SESSION_OUTSIDE_SEMESTER` | 409 | Ngày buổi học nằm ngoài khoảng ngày học kỳ |
+| `UNRESOLVED_DEBT_FOR_THESIS` | 422 | Còn nợ môn chưa đạt, chưa đủ điều kiện đăng ký Đồ án tốt nghiệp |
+| `PAST_DATE` | 409 | Thao tác trên ngày đã qua |
+| `ENROLLMENT_NOT_IN_SECTION` | 422 | Đăng ký không thuộc lớp học phần tương ứng |
+| `UPLOAD_FAILED` | 502 | Tải ảnh thất bại (lỗi dịch vụ lưu trữ) |
+| `TOO_MANY_REQUESTS` | 429 | Vượt giới hạn tần suất: API chung 120 request/phút; đăng nhập 5 lần/phút ở production (60 lần/phút ở môi trường khác) |
+| `SEMESTER_CLOSED` | 409 | Học kỳ đã đóng (`CLOSED`), chỉ đọc |
+| `SEMESTER_HAS_SECTIONS` | 409 | Không thể xóa học kỳ đã có lớp học phần |
+| `SEMESTER_OVERLAP` | 409 | Khoảng ngày trùng với học kỳ khác |
+| `SEMESTER_TRANSITION_INVALID` | 409 | Chuyển trạng thái học kỳ sai hướng |
+| `ATTENDANCE_EDIT_EXPIRED` | 409 | Quá hạn chỉnh sửa điểm danh đối với Giảng viên |
+| `ATTENDANCE_NOT_ALLOWED` | 409 | Không được phép điểm danh buổi/lớp này |
+| `GRADE_ENTRY_NOT_OPEN` | 409 | Chưa đến ngày bắt đầu nhập điểm |
+| `GRADE_LOCKED` | 409 | Lớp đã chốt điểm, cần Admin mở khóa nếu kỳ chưa đóng |
 | `SECTION_FULL` | 409 | Lớp học phần đã đủ sĩ số tối đa |
+| `SECTION_NOT_OPEN` | 409 | Lớp học phần không mở đăng ký |
 | `SCHEDULE_CONFLICT` | 409 | Trùng lịch phòng học, giảng viên hoặc sinh viên |
-| `GRADE_LOCKED` | 409 | Lớp đã chốt điểm, cần Admin mở khóa (`unlock`) nếu kỳ chưa đóng |
+| `DUPLICATE_ENROLLMENT` | 409 | Đã đăng ký đúng lớp học phần này |
+| `DUPLICATE_SUBJECT_IN_SEMESTER` | 409 | Đã đăng ký một lớp khác cùng môn trong học kỳ |
+| `SUBJECT_IN_PROGRESS` | 409 | Đang đăng ký cùng môn ở học kỳ khác chưa có kết quả điểm |
+| `SUBJECT_ALREADY_PASSED` | 409 | Môn đã đạt (hoặc đã hoàn thành toàn bộ CTĐT), không thể đăng ký thêm |
+| `OUTSIDE_REGISTRATION` | 409 | Ngoài thời gian đăng ký của học kỳ |
+| `HAS_GRADE_OR_ATTENDANCE` | 409 | Không thể hủy/xóa vì đã có điểm hoặc điểm danh |
+| `DELETE_BLOCKED` | 409 | Không thể xóa do còn bản ghi phụ thuộc |
+| `DUPLICATE_CODE` | 409 | Trùng mã định danh |
 | `RESTORE_PARENT_DELETED` | 409 | Bản ghi cha đang nằm trong thùng rác, không thể khôi phục con |
+
+### 1.3. Khoảng trống hợp đồng & hiệu năng (đo 2026-12-13)
+- **Route vs OpenAPI:** 156 route thực tế (151 route `/api`); `openapi.yaml` đã phủ **103 path / 151 operation**, đối chiếu `route:list` không còn route `/api` thiếu.
+- **Rate limit:** đã bật limiter toàn cục `api` 120 request/phút (theo user hoặc IP) qua `throttleApi()`; `POST /api/auth/login` dùng limiter `dang-nhap` 5 lần/phút/IP ở production và 60 lần/phút ở môi trường khác. Vượt giới hạn trả `429 TOO_MANY_REQUESTS`.
+- **Hiệu năng `/api/me/grades`:** 10 query, ~459 ms khi dùng MySQL Docker local (Docker Desktop cộng ~30 ms/query do port-forward), ~2,1 s khi DB Aiven ở xa (~285 ms/query). Không có N+1; nút thắt là số round-trip × độ trễ mạng. Khuyến nghị production: DB cùng region với app + PHP-FPM thay `php artisan serve`.
 
 ---
 
@@ -37,7 +65,7 @@
 ### Nhóm 1: Xác thực (`/api/auth`)
 | Endpoint | Method | Tên API (Chức năng) | Quyền hạn (Auth/Role) |
 |---|---|---|---|
-| `/api/auth/login` | `POST` | Đăng nhập theo cổng vai trò (kiểm tra `email`/`ma_sv`, `password`, `vai_tro` khớp cổng, rate limit 5/phút) | Public (`throttle:5,1`) |
+| `/api/auth/login` | `POST` | Đăng nhập theo cổng vai trò (kiểm tra `email`/`ma_sv`, `password`, `vai_tro` khớp cổng; rate limit 5/phút production, 60/phút môi trường khác) | Public (`throttle:dang-nhap`) |
 | `/api/auth/logout` | `POST` | Đăng xuất và thu hồi token Sanctum hiện tại | `auth:sanctum` (Mọi vai trò) |
 | `/api/auth/me` | `GET` | Lấy thông tin tài khoản và hồ sơ đang đăng nhập | `auth:sanctum` (Mọi vai trò) |
 | `/api/auth/change-password` | `POST` | Đổi mật khẩu (gỡ cờ `must_change_password`) | `auth:sanctum` (Mọi vai trò) |
@@ -48,7 +76,7 @@
 | `/api/me` | `PUT` | Cập nhật thông tin hồ sơ cá nhân cho phép | Authenticated (`doi.mat.khau`) |
 | `/api/me/avatar` | `POST` | Tải ảnh đại diện lên Cloudinary | Authenticated (`doi.mat.khau`) |
 | `/api/me/avatar` | `DELETE` | Gỡ ảnh đại diện | Authenticated (`doi.mat.khau`) |
-| `/api/me/grades` | `GET` | Xem bảng điểm các học phần (kèm `diem_tb_lop`, lọc `hoc_ky_id`) | `SINH_VIEN` |
+| `/api/me/grades` | `GET` | Xem bảng điểm theo học kỳ (`hoc_ky_id`); trả `loai_hoc_phan`, `chi_nhap_diem_tong_ket`, `diem_tb_lop`, `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi` (ngưỡng đọc từ `diem.ty_le_vang_cam_thi`, mặc định 20%) | `SINH_VIEN` |
 | `/api/me/gpa` | `GET` | Xem GPA học kỳ và CPA tích lũy | `SINH_VIEN` |
 | `/api/me/attendance` | `GET` | Xem chi tiết điểm danh từng buổi của bản thân | `SINH_VIEN` |
 | `/api/me/attendance-summary` | `GET` | Xem thống kê tỷ lệ chuyên cần theo từng học phần | `SINH_VIEN` |
@@ -64,7 +92,7 @@
 | `/api/dashboard/teacher` | `GET` | Dữ liệu Dashboard Giảng viên (lớp dạy, buổi sắp tới, việc cần làm) | `GIANG_VIEN` |
 | `/api/dashboard/student` | `GET` | Dữ liệu Dashboard Sinh viên (TKB tuần, GPA/CPA, chuyên cần) | `SINH_VIEN` |
 | `/api/notifications` | `GET` | Danh sách thông báo phân trang (`page`, `per_page` từ 1–100) | Authenticated (`doi.mat.khau`) |
-| `/api/notifications/unread-count` | `GET` | Đếm số lượng thông báo chưa đọc | Authenticated (`doi.mat.khau`) |
+| `/api/notifications/unread-count` | `GET` | Đếm số lượng thông báo chưa đọc (FE polling mặc định 30 giây, dừng khi tab ẩn) | Authenticated (`doi.mat.khau`) |
 | `/api/notifications/{notification}/read` | `PATCH` | Đánh dấu 1 thông báo đã đọc | Authenticated (`doi.mat.khau`) |
 | `/api/notifications/read-all` | `POST` | Đánh dấu toàn bộ thông báo của tôi đã đọc | Authenticated (`doi.mat.khau`) |
 

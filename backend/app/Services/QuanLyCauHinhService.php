@@ -144,6 +144,8 @@ class QuanLyCauHinhService
                 $this->kiemTraBangQuyDoi($giaTri);
             } elseif ($khoa === 'diem.diem_danh.sua_trong_so_ngay') {
                 $this->kiemTraSoNgay($giaTri);
+            } elseif ($khoa === 'diem.ty_le_vang_cam_thi') {
+                $this->kiemTraTyLeCamThi($giaTri);
             }
         }
     }
@@ -221,6 +223,17 @@ class QuanLyCauHinhService
 
         if ($validator->fails()) {
             $this->baoLoi('diem.diem_danh.sua_trong_so_ngay', 'Số ngày phải là số nguyên không âm.');
+        }
+    }
+
+    private function kiemTraTyLeCamThi(mixed $giaTri): void
+    {
+        $validator = Validator::make(['gia_tri' => $giaTri], [
+            'gia_tri' => ['required', 'numeric', 'between:0,100'],
+        ]);
+
+        if ($validator->fails()) {
+            $this->baoLoi('diem.ty_le_vang_cam_thi', 'Tỷ lệ vắng cấm thi phải là số trong khoảng 0 đến 100.');
         }
     }
 

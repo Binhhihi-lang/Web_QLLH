@@ -35,5 +35,11 @@ class CauHinhSeeder extends Seeder
             7,
             'Số ngày được phép sửa điểm danh sau buổi học',
         );
+
+        CauHinh::dat(
+            'diem.ty_le_vang_cam_thi',
+            20,
+            'Tỷ lệ phần trăm số tiết vắng không phép tối đa trước khi bị cảnh báo cấm thi (%)',
+        );
     }
 }

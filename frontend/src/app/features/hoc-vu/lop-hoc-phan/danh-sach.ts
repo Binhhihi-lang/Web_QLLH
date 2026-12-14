@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
+import { nhanLoaiHocPhan, sacLoaiHocPhan } from '@shared/utils/loai-hoc-phan';
 import { Observable, map, of } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHocPhan } from '@core/models/dao-tao.model';
@@ -123,7 +124,7 @@ type LuaChonLoc = { id: number; ten: string; ma?: string; phu?: string };
     </section>
 
     <app-data-table [cot]="cot()" [rows]="rows()" [dangTai]="dangTai()" [loi]="loi()" [sortBy]="sapXep().sort_by" [sortDir]="sapXep().sort_dir" [bamDong]="!laSinhVien()" (sapXep)="doiSapXep($event)" (dongDuocBam)="moChiTiet($event)" (thuLai)="tai()" [tieuDeRong]="laSinhVien() ? 'Chưa có lớp nào để đăng ký' : 'Không tìm thấy lớp học phần'" [moTaRong]="coLoc() ? 'Thử thay đổi điều kiện lọc hoặc xóa bộ lọc.' : (laSinhVien() ? 'Hiện chưa có lớp học phần đang mở còn chỗ.' : 'Chưa có lớp học phần nào.')">
-      <ng-template appOTuyChinh="mon_hoc" let-row><div class="mon"><strong>{{ row.mon_hoc.ten_mon }}</strong><small>{{ row.mon_hoc.ma_mon }} · {{ row.mon_hoc.so_tin_chi }} tín chỉ</small></div></ng-template>
+      <ng-template appOTuyChinh="mon_hoc" let-row><div class="mon"><strong>{{ row.mon_hoc.ten_mon }}</strong><small>{{ row.mon_hoc.ma_mon }} · {{ row.mon_hoc.so_tin_chi }} tín chỉ @if (row.mon_hoc.loai_hoc_phan && row.mon_hoc.loai_hoc_phan !== 'LY_THUYET') { · {{ nhanLoai(row.mon_hoc.loai_hoc_phan) }} } @if (row.mon_hoc.chi_nhap_diem_tong_ket) { · Chỉ điểm TK }</small>@if (row.mon_hoc.loai_hoc_phan && row.mon_hoc.loai_hoc_phan !== 'LY_THUYET') {<div class="nhan-loai-wrap"><app-status-badge [mau]="sacLoai(row.mon_hoc.loai_hoc_phan)" [label]="nhanLoai(row.mon_hoc.loai_hoc_phan)" /></div>}</div></ng-template>
       <ng-template appOTuyChinh="hoc_ky" let-row><div class="phu"><strong>{{ row.hoc_ky.ten_hoc_ky }}</strong><small>{{ row.hoc_ky.nam_hoc }}</small></div></ng-template>
       <ng-template appOTuyChinh="giang_vien" let-row><div class="phu">@if (row.giang_vien) {<strong>{{ row.giang_vien.ho_ten }}</strong><small>{{ row.giang_vien.ma_gv }}</small>} @else {<span>Chưa phân công</span>}</div></ng-template>
       <ng-template appOTuyChinh="si_so" let-row><div class="si-so"><strong>{{ row.si_so_hien_tai }}/{{ row.si_so_toi_da }}</strong><span><i [style.width.%]="phanTram(row)"></i></span></div></ng-template>
@@ -384,6 +385,9 @@ export class LopHocPhanDanhSach {
   nhanTrangThai(s: LopHocPhan['trang_thai']) {
     return s === 'OPEN' ? 'Đang mở' : s === 'CLOSED' ? 'Đã đóng' : 'Đã hủy';
   }
+
+  nhanLoai = nhanLoaiHocPhan;
+  sacLoai = sacLoaiHocPhan;
 
   daDangKy(sectionId: number) {
     return this.dangKyHoatDong().some(

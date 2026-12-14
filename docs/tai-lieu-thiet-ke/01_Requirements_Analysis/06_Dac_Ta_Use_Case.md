@@ -2,7 +2,7 @@
 
 **Hệ thống:** Quản lý Lớp học Đại học (QLLH)  
 **Phiên bản:** 3.0 — Đặc tả chi tiết từng chức năng nghiệp vụ & CRUD (Chốt đặc tả trước khi vẽ Use Case Diagram)  
-**Chuẩn trình bày:** Theo đúng mẫu báo cáo *Use Case Specification* chuẩn (Phạm vi · Actor & Quyền chính · Quy ước Alternative/Exceptional Flow · Use Case Catalogue 85 UC · Bảng đặc tả chi tiết 10 mục thuần nghiệp vụ).
+**Chuẩn trình bày:** Theo đúng mẫu báo cáo *Use Case Specification* chuẩn (Phạm vi · Actor & Quyền chính · Quy ước Alternative/Exceptional Flow · Use Case Catalogue 93 UC · Bảng đặc tả chi tiết 10 mục thuần nghiệp vụ).
 
 ---
 
@@ -17,7 +17,7 @@
 
 ## 2. Phạm vi & Actor Hệ thống
 
-### 2.1. Phạm vi chức năng (8 Phân hệ — 85 Use Case)
+### 2.1. Phạm vi chức năng (8 Phân hệ — 93 Use Case)
 1. **Xác thực & Hồ sơ cá nhân (`AUTH`, `PRO`):** Đăng nhập tách 3 cổng riêng theo đường dẫn vai trò, đăng xuất có xác nhận, đổi mật khẩu, xem và cập nhật hồ sơ cá nhân kèm ảnh đại diện (tải từ máy hoặc nhập URL).
 2. **Quản trị Người dùng, Menu & Cấu hình (`USR`, `MENU`, `CFG`):** CRUD tài khoản, khóa/mở khóa đơn lẻ & hàng loạt, đặt lại mật khẩu, quản lý menu theo vai trò, cấu hình quy chế quy đổi điểm mặc định và theo học kỳ.
 3. **Danh mục Khoa & Ngành (`KHOA`, `NGH`):** CRUD danh mục 2 cấp Khoa và Ngành đào tạo.
@@ -37,7 +37,7 @@
 
 ---
 
-## 3. Danh mục Toàn bộ Use Case (Use Case Catalogue — 85 Use Cases)
+## 3. Danh mục Toàn bộ Use Case (Use Case Catalogue — 93 Use Cases)
 
 | STT | UC ID | UC Name | Actor | Mô tả ngắn |
 |---|---|---|---|---|
@@ -130,6 +130,10 @@
 | 87 | **DASH-01** | Xem Dashboard thống kê theo vai trò | Sinh viên / Giảng viên / Quản trị viên | Xem số liệu tổng quan, biểu đồ và công việc học vụ theo học kỳ tương ứng với từng vai trò. |
 | 88 | **NOTI-01** | Xem Thông báo có phân trang & Đánh dấu đã đọc | Sinh viên / Giảng viên / Quản trị viên | Xem danh sách thông báo theo từng trang, theo dõi số tin chưa đọc và đánh dấu đã đọc. |
 | 89 | **SYS-01** | Quản lý Thùng rác & Tra cứu Nhật ký kiểm toán | Quản trị viên | Xem và khôi phục bản ghi đã xóa mềm trong Thùng rác; tra cứu lịch sử thao tác toàn hệ thống. |
+| 90 | **MH-06** | Phân loại học phần & Cập nhật số tiết | Quản trị viên | Gán `loai_hoc_phan` (Lý thuyết / Thực hành / Đồ án / Thực tập) và số tiết lý thuyết/thực hành cho môn học; hệ thống tự suy luận khi tạo mới. |
+| 91 | **DIEM-02** | Theo dõi cảnh báo cấm thi theo tỷ lệ vắng | Giảng viên / Sinh viên / Quản trị viên | Tính số tiết vắng không phép, ngưỡng tối đa theo `diem.ty_le_vang_cam_thi` (mặc định 20%) và hiển thị cảnh báo `Cấm thi` kèm lý do; không khóa nhập điểm. |
+| 92 | **DK-03** | Đăng ký Đồ án tốt nghiệp | Sinh viên / Quản trị viên | Kiểm tra sinh viên đã hoàn thành môn bắt buộc và không còn nợ môn trước khi cho đăng ký lớp Đồ án tốt nghiệp (`UNRESOLVED_DEBT_FOR_THESIS`). |
+| 93 | **DK-04** | Chặn đăng ký trùng môn đang học & đã xong CTĐT | Sinh viên / Quản trị viên | Chặn `SUBJECT_IN_PROGRESS` khi đang học cùng môn ở kỳ khác chưa có điểm; chặn `SUBJECT_ALREADY_PASSED` khi sinh viên đã hoàn thành toàn bộ CTĐT. |
 
 ---
 
@@ -723,4 +727,64 @@
 | **Basic Flow** | 1. Quản trị viên mở màn hình **Thùng rác**, chọn loại dữ liệu cần xem (Người dùng, Sinh viên, Giảng viên, Lớp hành chính, Khoa, Ngành, Môn học, Học kỳ, Phòng học, Lớp học phần, Buổi học, Menu).<br>2. Hệ thống hiển thị danh sách các bản ghi đã xóa mềm thuộc loại đó kèm người xóa và thời điểm xóa.<br>3. Quản trị viên nhấn **Khôi phục** trên một bản ghi đã xóa.<br>4. Hệ thống kiểm tra bản ghi cha của đối tượng đó (nếu có) vẫn đang tồn tại và chưa bị xóa mềm.<br>5. Hệ thống khôi phục bản ghi về trạng thái hoạt động, ghi nhận người khôi phục và lưu vào Nhật ký hệ thống. |
 | **Alternative Flow** | **1a. Tra cứu Nhật ký kiểm toán:** Quản trị viên mở màn hình **Nhật ký hệ thống**, lọc theo loại đối tượng, hành động (`TẠO`, `CẬP NHẬT`, `XÓA`, `KHÔI PHỤC`, `KHÓA`, `MỞ KHÓA`, `CHỐT ĐIỂM`), người thực hiện và khoảng thời gian → Hệ thống hiển thị danh sách nhật ký và cho phép xem chi tiết giá trị cũ / giá trị mới cùng lý do ghi chú. |
 | **Exceptional Flow** | **4a.** Bản ghi cha của đối tượng cần khôi phục hiện vẫn đang nằm trong Thùng rác (ví dụ khôi phục Ngành khi Khoa chủ quản vẫn đang bị xóa mềm, hoặc khôi phục Buổi học khi Lớp học phần vẫn đang bị xóa mềm) → Hệ thống từ chối khôi phục và yêu cầu Quản trị viên khôi phục bản ghi cha trước. |
+| **Priority** | 2 (High) |
+
+---
+
+### PHÂN HỆ 7B: BỔ SUNG NGHIỆP VỤ HỌC PHẦN & ĐIỀU KIỆN DỰ THI (2026-12)
+
+#### MH-06. Phân loại học phần & Cập nhật số tiết
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Phân loại học phần & Cập nhật số tiết lý thuyết/thực hành |
+| **UC ID** | MH-06 |
+| **Description** | Quản trị viên cấu hình `loai_hoc_phan` (`LY_THUYET`, `THUC_HANH`, `DO_AN`, `THUC_TAP`) và số tiết lý thuyết/thực hành cho môn học; hệ thống tự suy luận loại khi tạo mới nếu để trống. |
+| **Người dùng** | Quản trị viên |
+| **Pre-condition** | Quản trị viên đã đăng nhập; môn học đang hoạt động. |
+| **Post-condition** | Môn học có loại học phần và số tiết đúng; các màn điểm/lịch học dùng dữ liệu này để tính ngưỡng cấm thi và chặn xếp lịch Thực tập. |
+| **Basic Flow** | 1. Quản trị viên mở form Môn học.<br>2. Nhập/chọn loại học phần và số tiết lý thuyết, thực hành.<br>3. Hệ thống lưu và áp dụng quy tắc tương ứng cho nhập điểm và lịch học. |
+| **Alternative Flow** | **2a.** Bỏ trống loại học phần khi tạo mới → Hệ thống suy luận theo tên môn và số tiết (Thực tập tốt nghiệp → `THUC_TAP`; Đồ án không có tiết lý thuyết → `DO_AN`; chỉ có tiết thực hành → `THUC_HANH`; còn lại → `LY_THUYET`). |
+| **Exceptional Flow** | **3a.** Giá trị loại học phần không hợp lệ → Hệ thống trả lỗi validate 422. |
+| **Priority** | 2 (High) |
+
+#### DIEM-02. Theo dõi cảnh báo cấm thi theo tỷ lệ vắng
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Xem cảnh báo cấm thi theo tỷ lệ vắng không phép |
+| **UC ID** | DIEM-02 |
+| **Description** | Hệ thống tính số tiết vắng không phép của từng đăng ký, so với ngưỡng `diem.ty_le_vang_cam_thi` (mặc định 20%) để hiển thị cảnh báo `Cấm thi` cho giảng viên và sinh viên; không khóa nhập điểm. |
+| **Người dùng** | Giảng viên / Sinh viên / Quản trị viên |
+| **Pre-condition** | Có đăng ký `ACTIVE` và dữ liệu điểm danh của lớp học phần. |
+| **Post-condition** | `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi` được trả đúng cho từng môn. |
+| **Basic Flow** | 1. Hệ thống đọc ngưỡng từ `cau_hinh`.<br>2. Tính tổng số tiết vắng không phép từ các buổi `ABSENT`.<br>3. So sánh với `floor(tong_so_tiet * ty_le / 100)` và hiển thị cảnh báo nếu vượt. |
+| **Alternative Flow** | **1a.** Không có cấu hình → Dùng mặc định 20%. **3a.** Môn `DO_AN`/`THUC_TAP` → `duoc_du_thi = null`, không áp dụng cảnh báo. |
+| **Exceptional Flow** | **2a.** Buổi học thiếu tiết bắt đầu/kết thúc → Mỗi buổi tính fallback 3 tiết. |
+| **Priority** | 2 (High) |
+
+#### DK-03. Đăng ký Đồ án tốt nghiệp
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Đăng ký học phần Đồ án tốt nghiệp |
+| **UC ID** | DK-03 |
+| **Description** | Sinh viên đăng ký lớp Đồ án tốt nghiệp sau khi đã hoàn thành môn bắt buộc các kỳ trước và không còn môn nợ chưa có kết quả thay thế. |
+| **Người dùng** | Sinh viên / Quản trị viên |
+| **Pre-condition** | Sinh viên đã đăng nhập, lớp Đồ án tốt nghiệp đang mở và thuộc CTĐT. |
+| **Post-condition** | Đăng ký được tạo `ACTIVE` nếu đủ điều kiện; ngược lại bị chặn kèm lý do. |
+| **Basic Flow** | 1. Sinh viên chọn lớp Đồ án tốt nghiệp.<br>2. Hệ thống kiểm tra CTĐT, môn bắt buộc và các môn `KHONG_DAT` chưa có kết quả thay thế.<br>3. Đủ điều kiện → tạo đăng ký và trả kết quả. |
+| **Alternative Flow** | **2a.** Còn môn nợ → Chặn `422 UNRESOLVED_DEBT_FOR_THESIS` và liệt kê môn cần hoàn thành. |
+| **Exceptional Flow** | **2b.** Lớp đầy hoặc trùng lịch → Chặn theo `SECTION_FULL` / `SCHEDULE_CONFLICT`. |
+| **Priority** | 2 (High) |
+
+#### DK-04. Chặn đăng ký trùng môn đang học & đã xong CTĐT
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Kiểm tra trùng môn đang học và hoàn thành CTĐT khi đăng ký |
+| **UC ID** | DK-04 |
+| **Description** | Chặn sinh viên đăng ký môn đang học ở kỳ khác chưa có điểm, hoặc đăng ký thêm khi đã hoàn thành toàn bộ CTĐT. |
+| **Người dùng** | Sinh viên / Quản trị viên |
+| **Pre-condition** | Sinh viên đã đăng nhập và chọn lớp học phần. |
+| **Post-condition** | Chỉ tạo đăng ký khi không vi phạm hai điều kiện trên. |
+| **Basic Flow** | 1. Hệ thống tra các đăng ký `ACTIVE` cùng môn ở học kỳ khác chưa có kết quả.<br>2. Tra tiến độ CTĐT và các môn bắt buộc.<br>3. Không vi phạm → cho phép đăng ký. |
+| **Alternative Flow** | **1a.** Đang học cùng môn → `409 SUBJECT_IN_PROGRESS`. **2a.** Đã hoàn thành CTĐT → `409 SUBJECT_ALREADY_PASSED`. |
+| **Exceptional Flow** | **2b.** Sinh viên đã đạt môn này trước đó → `409 SUBJECT_ALREADY_PASSED`. |
 | **Priority** | 2 (High) |

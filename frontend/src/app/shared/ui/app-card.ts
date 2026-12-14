@@ -29,6 +29,11 @@ import { Component, input } from '@angular/core';
     </div>
   `,
   styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
     .card {
       background: var(--color-surface);
       border: 1px solid var(--color-border);

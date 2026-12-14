@@ -227,7 +227,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="bfd-tong-quat_g2_c5" value="3.6 Quản lý Môn học (Unique Mã môn &amp; Tên môn)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                <mxCell id="bfd-tong-quat_g2_c5" value="3.6 Quản lý Môn học (Unique mã/tên) &amp; Phân loại `loai_hoc_phan`, số tiết" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
                     <mxGeometry x="567" y="549" width="185" height="48" as="geometry"/>
                 </mxCell>
                 <mxCell id="bfd-tong-quat_g2_c5_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#15803d;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g2" target="bfd-tong-quat_g2_c5" edge="1">
@@ -238,7 +238,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="bfd-tong-quat_g2_c6" value="3.7 Quản lý CTĐT &amp; Khung môn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                <mxCell id="bfd-tong-quat_g2_c6" value="3.7 Quản lý CTĐT (loại môn, nhóm tự chọn, tín chỉ tối thiểu) &amp; Khung môn" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#15803d;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
                     <mxGeometry x="567" y="611" width="185" height="48" as="geometry"/>
                 </mxCell>
                 <mxCell id="bfd-tong-quat_g2_c6_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#15803d;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g2" target="bfd-tong-quat_g2_c6" edge="1">
@@ -417,6 +417,24 @@
                 <mxCell id="bfd-tong-quat_g4_c5" value="5.6 Admin hủy đăng ký hộ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0f766e;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
                     <mxGeometry x="1037" y="549" width="185" height="48" as="geometry"/>
                 </mxCell>
+                <mxCell id="bfd-tong-quat_g4_c6" value="5.7 Kiểm tra điều kiện Đồ án TN &amp; trùng môn (SUBJECT_IN_PROGRESS / UNRESOLVED_DEBT_FOR_THESIS)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0f766e;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                    <mxGeometry x="1037" y="611" width="185" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="bfd-tong-quat_g4_c6_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#0f766e;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g4" target="bfd-tong-quat_g4_c6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="bfd-tong-quat_g5_c6" value="6.7 Cảnh báo cấm thi theo `diem.ty_le_vang_cam_thi` (vắng không phép)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e22ce;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                    <mxGeometry x="1272" y="611" width="185" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="bfd-tong-quat_g5_c6_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#7e22ce;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g5" target="bfd-tong-quat_g5_c6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="bfd-tong-quat_g6_c6" value="7.7 Polling số chưa đọc (30 giây, dừng khi tab ẩn)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be123c;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                    <mxGeometry x="1507" y="611" width="185" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="bfd-tong-quat_g6_c6_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#be123c;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g6" target="bfd-tong-quat_g6_c6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
                 <mxCell id="bfd-tong-quat_g4_c5_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#0f766e;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g4" target="bfd-tong-quat_g4_c5" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
@@ -458,7 +476,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="bfd-tong-quat_g5_c2" value="6.3 Nhập điểm thành phần &amp; Tự động quy đổi thang điểm" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e22ce;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                <mxCell id="bfd-tong-quat_g5_c2" value="6.3 Nhập điểm (Đồ án/Thực tập chỉ điểm tổng kết) &amp; Tự động quy đổi" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7e22ce;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
                     <mxGeometry x="1272" y="363" width="185" height="48" as="geometry"/>
                 </mxCell>
                 <mxCell id="bfd-tong-quat_g5_c2_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#7e22ce;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g5" target="bfd-tong-quat_g5_c2" edge="1">
@@ -557,7 +575,7 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="bfd-tong-quat_g6_c4" value="7.5 Đếm số thông báo chưa đọc" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be123c;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
+                <mxCell id="bfd-tong-quat_g6_c4" value="7.5 Đếm thông báo chưa đọc (polling 30 giây)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#be123c;fontColor=#0f172a;align=left;spacingLeft=8;spacingRight=6;fontSize=11;strokeWidth=1.5;" parent="1" vertex="1">
                     <mxGeometry x="1507" y="487" width="185" height="48" as="geometry"/>
                 </mxCell>
                 <mxCell id="bfd-tong-quat_g6_c4_ce" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.068;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;strokeColor=#be123c;strokeWidth=1.5;" parent="1" source="bfd-tong-quat_g6" target="bfd-tong-quat_g6_c4" edge="1">

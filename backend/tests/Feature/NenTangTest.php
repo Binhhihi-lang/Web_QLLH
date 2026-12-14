@@ -315,14 +315,14 @@ class NenTangTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $soLop = LopHocPhan::query()
-            ->whereHas('monHoc', fn ($q) => $q->where('ten_mon', 'not like', '%Thực tập tốt nghiệp%'))
+            ->whereHas('monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
             ->count();
         $this->assertGreaterThan(0, $soLop);
         $this->assertSame($soLop * 17, BuoiHoc::query()->count());
         $this->assertSame(
             0,
             BuoiHoc::query()
-                ->whereHas('lopHocPhan.monHoc', fn ($q) => $q->where('ten_mon', 'like', '%Thực tập tốt nghiệp%'))
+                ->whereHas('lopHocPhan.monHoc', fn ($q) => $q->where('loai_hoc_phan', MonHoc::THUC_TAP))
                 ->count(),
         );
 
