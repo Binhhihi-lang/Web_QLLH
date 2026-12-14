@@ -59,11 +59,18 @@
 | **Mở khóa điểm (`ADMIN`)** | ✓ (Nếu đã chốt) | ✓ (Bắt buộc nhập `ly_do`) | ✗ Bị ẩn trên UI & chặn `409 SEMESTER_CLOSED` |
 | Xóa Học kỳ | ✓ (Nếu chưa có lớp HP) | ✗ | ✗ Bị chặn vĩnh viễn |
 
+### 2.3. Quyền theo nghiệp vụ học phần mới (2026-12)
+
+- **Nhập điểm `DO_AN` / `THUC_TAP`:** chỉ Giảng viên phụ trách lớp hoặc `ADMIN` (qua `Gate::before`) được nhập trực tiếp `diem_tong_ket`; `diem_chuyen_can`, `diem_giua_ky`, `diem_cuoi_ky` để `NULL`. Khi chốt điểm, hệ thống yêu cầu mọi đăng ký `ACTIVE` đã có `diem_tong_ket`. Việc phân loại do `mon_hoc.loai_hoc_phan` quyết định (`LY_THUYET`/`THUC_HANH`/`DO_AN`/`THUC_TAP`).
+- **Cảnh báo cấm thi:** Sinh viên chỉ **xem** `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi`; không có quyền sửa điểm danh. Ngưỡng lấy từ `cau_hinh` khóa `diem.ty_le_vang_cam_thi` (mặc định 20%). Giảng viên/ADMIN xem cảnh báo nhưng **không bị khóa ô nhập điểm**.
+- **Đăng ký học phần:** hệ thống chặn bằng `SUBJECT_IN_PROGRESS` (đang học cùng môn ở kỳ khác chưa có điểm), `SUBJECT_ALREADY_PASSED` (đã đạt môn hoặc đã hoàn thành CTĐT) và `UNRESOLVED_DEBT_FOR_THESIS` (còn nợ môn khi đăng ký Đồ án tốt nghiệp).
+- **Học lại / học cải thiện:** Sinh viên được đăng ký học lại môn `KHONG_DAT` và học cải thiện môn đã `DAT` nhưng dưới `C`; bị chặn các môn đã đạt từ `C` trở lên.
+
 ---
 
 ## 3. Bảo mật Bổ sung
 
 - **Token Lifecycle:** Sanctum Personal Access Token hết hạn sau **7 ngày**; đăng xuất (`POST /api/auth/logout`) xóa token hiện tại khỏi `personal_access_tokens`.
-- **Rate Limiting:** Endpoint `POST /api/auth/login` giới hạn `throttle:5,1` (5 lần/phút) chống brute-force.
+- **Rate Limiting:** limiter toàn cục `api` 120 request/phút theo user hoặc IP (`throttleApi()` trong `bootstrap/app.php`); `POST /api/auth/login` dùng limiter `dang-nhap` 5 lần/phút/IP ở production, 60 lần/phút ở môi trường khác. Bộ Newman hiện tự lưu token và chạy 268 request không bị 429.
 - **Ẩn dữ liệu cấu hình:** `GET /api/settings` lọc chỉ trả các khóa `diem.*` cho `GIANG_VIEN` và `SINH_VIEN`; chỉ `ADMIN` đọc/sửa đầy đủ.
 - **Menu Isolation:** `Menu::scopeHienThiCho` và FE `vaiTroDuocThayMenu` kiểm tra chặt mảng `menu.vai_tro` — `ADMIN` không tự động thấy các route riêng của `SINH_VIEN`.

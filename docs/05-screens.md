@@ -70,10 +70,10 @@ src/app/
 
 ```
 /                     → redirect theo vai trò
-/dang-nhap            → SCR-01 (cổng đăng nhập hợp nhất: email hoặc mã sinh viên)
-/dang-nhap/admin      → redirect về /dang-nhap (tương thích ngược)
-/dang-nhap/giang-vien → redirect về /dang-nhap (tương thích ngược)
-/dang-nhap/sinh-vien  → redirect về /dang-nhap (tương thích ngược)
+/dang-nhap            → redirect về /dang-nhap/sinh-vien (mặc định)
+/dang-nhap/admin      → SCR-01 cổng đăng nhập Quản trị viên (email)
+/dang-nhap/giang-vien → SCR-01 cổng đăng nhập Giảng viên (email)
+/dang-nhap/sinh-vien  → SCR-01 cổng đăng nhập Sinh viên (mã sinh viên hoặc email)
 /doi-mat-khau         → SCR-02
 /tai-khoan            → SCR-02C (mọi vai trò đã đăng nhập)
 /thong-bao            → SCR-56 (mọi vai trò đã đăng nhập)
@@ -142,7 +142,7 @@ giống hệt nhau**, sửa một bên thì sửa bên kia.
 > `core/utils/menu-route-nhat-quan.spec.ts`: thêm màn mới thì phải thêm mục menu
 > với `vai_tro` khớp `data.roles` của route.
 
-Cổng đăng nhập hợp nhất SCR-01 gọi `POST /api/auth/login`: tự nhận diện đầu vào chứa `@` là `email` (Admin/Giảng viên) hoặc `ma_sv` (Sinh viên). Sau khi backend xác thực và trả thông tin `nguoi_dung`, hệ thống tự điều hướng vào dashboard theo `vai_tro` mà không yêu cầu người dùng chọn cổng trước. Phiên đăng nhập được khôi phục qua `GET /api/auth/me`, token Bearer được gắn vào request API và phiên bị xóa khi request có token nhận 401. SCR-02 gọi `POST /api/auth/change-password`; tài khoản có `must_change_password` chỉ được tiếp tục vào route này. Route nghiệp vụ và menu được lọc theo vai trò, nhưng quyền truy cập dữ liệu vẫn phải được backend kiểm tra. Chưa có đăng ký công khai hoặc API quên mật khẩu; người dùng liên hệ phòng đào tạo/Admin.
+Cổng đăng nhập SCR-01 tách ba đường dẫn theo vai trò (`/dang-nhap/admin`, `/dang-nhap/giang-vien`, `/dang-nhap/sinh-vien`; `/dang-nhap` redirect về `/dang-nhap/sinh-vien`) và dùng chung component `LoginPage` gọi `POST /api/auth/login` kèm `vai_tro` của cổng tương ứng: cổng Sinh viên nhận `email` hoặc `ma_sv`, cổng Admin/Giảng viên nhận `email`. Sau khi backend xác thực và kiểm tra khớp vai trò cổng (`ROLE_MISMATCH` 403 nếu chọn nhầm cổng), hệ thống tự điều hướng vào dashboard theo `vai_tro`. Phiên đăng nhập được khôi phục qua `GET /api/auth/me`, token Bearer được gắn vào request API và phiên bị xóa khi request có token nhận 401. SCR-02 gọi `POST /api/auth/change-password`; tài khoản có `must_change_password` chỉ được tiếp tục vào route này. Route nghiệp vụ và menu được lọc theo vai trò, nhưng quyền truy cập dữ liệu vẫn phải được backend kiểm tra. Chưa có đăng ký công khai hoặc API quên mật khẩu; người dùng liên hệ phòng đào tạo/Admin.
 
 Khi `environment.useMock = true`, cổng đăng nhập hiển thị cụm 3 nút điền nhanh tài khoản thử nghiệm (`Quản trị`, `Giảng viên`, `Sinh viên`) để thử đăng nhập theo vai trò (`admin@qllh.test`, `gv0001@university.edu.vn`, `2000000`, mật khẩu chung `QllhMock2026!`). Khi `useMock = false`, khối thử nghiệm bị ẩn hoàn toàn.
 
@@ -160,7 +160,7 @@ Khi `environment.useMock = true`, cổng đăng nhập hiển thị cụm 3 nút
 
 | Mã | Màn hình | Route | Vai trò | Thành phần chính |
 |---|---|---|---|---|
-| SCR-01 | Đăng nhập hợp nhất | `/dang-nhap` (route cũ `/dang-nhap/*` redirect về đây) | công khai | Logo QLLH, một form nhập `Email hoặc mã sinh viên` + mật khẩu; tự phân loại `email`/`ma_sv` và điều hướng theo `vai_tro` |
+| SCR-01 | Đăng nhập theo cổng | `/dang-nhap/admin`, `/dang-nhap/giang-vien`, `/dang-nhap/sinh-vien` (`/dang-nhap` redirect về cổng Sinh viên) | công khai | Logo QLLH, 3 nút chuyển cổng vai trò; cổng Sinh viên nhập `Mã sinh viên hoặc email`, cổng Admin/GV nhập `Email`; backend kiểm tra khớp `vai_tro` và điều hướng vào dashboard |
 | SCR-02 | Đổi mật khẩu | `/doi-mat-khau` | mọi vai trò đã đăng nhập | Form gọi API, kiểm tra mật khẩu mới/xác nhận; bắt buộc khi `must_change_password = true` |
 | SCR-02B | 🆕 Ảnh đại diện | Dialog trên header (mọi trang) | mọi vai trò | Chọn ảnh → xem trước → tải lên; nút "Gỡ ảnh". Hiển thị ảnh tròn 32 px ở header, `avatar_url` null thì hiện chữ cái đầu tên trên nền màu theo vai trò |
 | SCR-02C | Tài khoản của tôi | `/tai-khoan` | mọi vai trò đã đăng nhập | ADMIN sửa tên/email; giảng viên sửa số điện thoại; sinh viên sửa số điện thoại/địa chỉ; thông tin định danh chỉ đọc |
@@ -533,6 +533,8 @@ Mỗi form phải có: validate client, hiển thị lỗi 422 theo trường, c
 | `SUBJECT_CHANGE_BLOCKED` | Lớp đã có sinh viên đăng ký, không đổi được môn/học kỳ. |
 | `UPLOAD_NOT_CONFIGURED` | Chức năng tải ảnh chưa được cấu hình. Liên hệ quản trị viên. |
 | `UPLOAD_FAILED` | Tải ảnh lên thất bại, vui lòng thử lại. |
+| `SUBJECT_IN_PROGRESS` | Bạn đang học môn này ở một lớp khác chưa có điểm. |
+| `UNRESOLVED_DEBT_FOR_THESIS` | Bạn còn môn nợ hoặc chưa hoàn thành môn bắt buộc các kỳ trước, chưa thể đăng ký Đồ án tốt nghiệp. |
 
 **Thao tác hàng loạt:** luôn hiện dialog xác nhận kèm số lượng; sau khi xong hiện bảng kết quả từng dòng (thành công / lỗi kèm lý do), **không** đóng dialog tự động để người dùng đọc được dòng nào hỏng.
 
