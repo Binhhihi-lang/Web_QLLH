@@ -197,4 +197,34 @@ class NhatKyTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonCount(3, 'data');
     }
+
+    public function test_tu_sinh_ghi_chu_tieng_viet_khi_bo_trong_va_fallback_resource(): void
+    {
+        $nhatKy = NhatKy::ghi(
+            'lich_thi',
+            7,
+            NhatKy::TAO,
+            null,
+            ['ma_lop_hp' => 'INT3306-01'],
+            nguoiThucHienId: $this->admin->id,
+        );
+
+        $this->assertSame('Tạo mới lịch thi #7 (INT3306-01)', $nhatKy->ghi_chu);
+
+        $logNullGhiChu = NhatKy::factory()->create([
+            'doi_tuong_loai' => 'hoc_ky',
+            'doi_tuong_id' => 9,
+            'hanh_dong' => NhatKy::DOI_TRANG_THAI,
+            'gia_tri_cu' => ['trang_thai' => 'UPCOMING'],
+            'gia_tri_moi' => ['trang_thai' => 'ONGOING'],
+            'ghi_chu' => null,
+            'nguoi_thuc_hien_id' => $this->admin->id,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/logs/{$logNullGhiChu->id}")
+            ->assertOk()
+            ->assertJsonPath('data.doi_tuong_loai_label', 'Học kỳ')
+            ->assertJsonPath('data.ghi_chu', 'Đổi trạng thái học kỳ #9 (UPCOMING → ONGOING)');
+    }
 }

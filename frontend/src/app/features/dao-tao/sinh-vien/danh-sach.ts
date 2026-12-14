@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { fromEvent } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { SinhVien, TuyChonLopHanhChinh, TuyChonNganh } from '@core/models/dao-tao.model';
@@ -593,6 +594,7 @@ export class SinhVienDanhSach {
   private readonly service = inject(SinhVienService);
   private readonly khoaNganh = inject(KhoaNganhService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(AppToastService);
 
@@ -604,31 +606,34 @@ export class SinhVienDanhSach {
   // ---- Bộ lọc: giá trị ĐANG CHỌN trên thanh lọc ----
   // Tách khỏi giá trị đã áp dụng vì có khoảng ngày: người dùng chọn ngày từ rồi
   // ngày đến, áp dụng ngay giữa hai lần chọn sẽ ra kết quả của một nửa bộ lọc.
-  readonly tuKhoa = signal('');
-  readonly locKhoa = signal('');
-  readonly locNganh = signal('');
-  readonly locLop = signal('');
-  readonly locGioiTinh = signal('');
-  readonly locTrangThai = signal('');
-  readonly ngayTuNhap = signal('');
-  readonly ngayDenNhap = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locKhoa = signal(docQueryString(this.route, 'khoa_hoc'));
+  readonly locNganh = signal(docQueryString(this.route, 'nganh_id'));
+  readonly locLop = signal(docQueryString(this.route, 'lop_hanh_chinh_id'));
+  readonly locGioiTinh = signal(docQueryString(this.route, 'gioi_tinh'));
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
+  readonly ngayTuNhap = signal(docQueryString(this.route, 'ngay_sinh_tu'));
+  readonly ngayDenNhap = signal(docQueryString(this.route, 'ngay_sinh_den'));
 
   // ---- Bộ lọc ĐÃ ÁP DỤNG: cái thực sự đi vào truy vấn ----
   private readonly daApDung = signal({
-    tuKhoa: '',
-    khoa: '',
-    nganh: '',
-    lop: '',
-    gioiTinh: '',
-    trangThai: '',
-    ngayTu: '',
-    ngayDen: '',
+    tuKhoa: docQueryString(this.route, 'q'),
+    khoa: docQueryString(this.route, 'khoa_hoc'),
+    nganh: docQueryString(this.route, 'nganh_id'),
+    lop: docQueryString(this.route, 'lop_hanh_chinh_id'),
+    gioiTinh: docQueryString(this.route, 'gioi_tinh'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+    ngayTu: docQueryString(this.route, 'ngay_sinh_tu'),
+    ngayDen: docQueryString(this.route, 'ngay_sinh_den'),
   });
 
   readonly dsLop = signal<TuyChonLopHanhChinh[]>([]);
   readonly dsNganh = signal<TuyChonNganh[]>([]);
   readonly daChon = signal<Array<string | number>>([]);
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_sv', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_sv'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
   /** Các khóa có trong danh sách lớp — suy ra từ dữ liệu, không khai cứng. */
   readonly dsKhoa = computed(() => {
@@ -726,8 +731,8 @@ export class SinhVienDanhSach {
     { khoa: 'thao_tac', nhan: '', rong: '70px' },
   ]);
 
-  private trang = 1;
-  private coTrang = 25;
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang = docQuerySo(this.route, 'per_page', 25, [10, 25, 50, 100]);
 
   constructor() {
     this.tai();
@@ -772,6 +777,26 @@ export class SinhVienDanhSach {
 
     const sx = this.sapXepHienTai();
     const f = this.daApDung();
+
+    dongBoQueryUrl(
+      this.router,
+      this.route,
+      {
+        page: this.trang,
+        per_page: this.coTrang,
+        q: f.tuKhoa,
+        sort_by: sx.sort_by === 'ma_sv' ? null : sx.sort_by,
+        sort_dir: sx.sort_dir === 'asc' ? null : sx.sort_dir,
+        lop_hanh_chinh_id: f.lop,
+        khoa_hoc: f.khoa,
+        nganh_id: f.nganh,
+        gioi_tinh: f.gioiTinh,
+        trang_thai: f.trangThai,
+        ngay_sinh_tu: f.ngayTu,
+        ngay_sinh_den: f.ngayDen,
+      },
+      { macDinhPerPage: 25 },
+    );
 
     this.service
       .layDanhSach({

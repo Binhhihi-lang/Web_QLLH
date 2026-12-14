@@ -29,7 +29,15 @@ class HocKyController extends Controller
             'trang_thai' => ['sometimes', 'in:UPCOMING,ONGOING,CLOSED'],
         ]);
 
+        $user = $request->user();
+        $namNhapHoc = null;
+        if ($user?->laSinhVien()) {
+            $user->loadMissing('sinhVien.lopHanhChinh');
+            $namNhapHoc = $user->sinhVien?->lopHanhChinh?->nam_nhap_hoc;
+        }
+
         $query = HocKy::query()
+            ->when($namNhapHoc !== null, fn ($query) => $query->where('nam_hoc', '>=', $namNhapHoc.'-0000'))
             ->when($request->filled('q'), fn ($query) => $query->where(function ($search) use ($request) {
                 $term = '%'.$request->string('q')->toString().'%';
                 $search->where('ma_hoc_ky', 'like', $term)
@@ -38,7 +46,7 @@ class HocKyController extends Controller
             ->when($request->filled('nam_hoc'), fn ($query) => $query->where('nam_hoc', $request->input('nam_hoc')))
             ->when($request->filled('ky_thu'), fn ($query) => $query->where('ky_thu', $request->integer('ky_thu')))
             ->when($request->filled('trang_thai'), fn ($query) => $query->where('trang_thai', $request->input('trang_thai')))
-            ->orderBy($request->input('sort_by', 'id'), $request->input('sort_dir', 'asc'));
+            ->orderBy($request->input('sort_by', 'ngay_bat_dau'), $request->input('sort_dir', 'desc'));
 
         return $this->successPhanTrang(
             HocKyResource::collection($query->paginate($request->integer('per_page', 10))->withQueryString()),
@@ -178,6 +186,44 @@ class HocKyController extends Controller
                     'hoc_ky_trung' => [
                         'ma_hoc_ky' => $overlap->ma_hoc_ky,
                         'ten_hoc_ky' => $overlap->ten_hoc_ky,
+                        'ngay_bat_dau' => $ngayBatDau,
+                        'ngay_ket_thuc' => $ngayKetThuc,
+                    ],
+                ],
+            );
+        }
+
+        // Chặn chồng chéo thời gian đăng ký giữa các học kỳ và giữa thời gian đăng ký với thời gian học của học kỳ khác.
+        $ngayMoDk = substr($data['mo_dang_ky_luc'], 0, 10);
+        $ngayDongDk = substr($data['dong_dang_ky_luc'], 0, 10);
+
+        $overlapDangKy = HocKy::query()->when($hocKy, fn ($query) => $query->whereKeyNot($hocKy->id))
+            ->where(function ($q) use ($data, $ngayMoDk, $ngayDongDk) {
+                $q->where(function ($sub) use ($data) {
+                    $sub->where('mo_dang_ky_luc', '<=', $data['dong_dang_ky_luc'])
+                        ->where('dong_dang_ky_luc', '>=', $data['mo_dang_ky_luc']);
+                })->orWhere(function ($sub) use ($ngayMoDk, $ngayDongDk) {
+                    $sub->whereDate('ngay_bat_dau', '<=', $ngayDongDk)
+                        ->whereDate('ngay_ket_thuc', '>=', $ngayMoDk);
+                })->orWhere(function ($sub) use ($data) {
+                    $sub->whereDate('mo_dang_ky_luc', '<=', $data['ngay_ket_thuc'])
+                        ->whereDate('dong_dang_ky_luc', '>=', $data['ngay_bat_dau']);
+                });
+            })
+            ->orderBy('ngay_bat_dau')
+            ->first();
+
+        if ($overlapDangKy !== null) {
+            $ngayBatDau = $overlapDangKy->ngay_bat_dau->toDateString();
+            $ngayKetThuc = $overlapDangKy->ngay_ket_thuc->toDateString();
+
+            throw new LoiNghiepVu(
+                'SEMESTER_OVERLAP',
+                "Thời gian học/đăng ký bị chồng lấn với học kỳ {$overlapDangKy->ma_hoc_ky} - {$overlapDangKy->ten_hoc_ky} (học {$ngayBatDau} đến {$ngayKetThuc}, đăng ký {$overlapDangKy->mo_dang_ky_luc?->format('Y-m-d H:i')} đến {$overlapDangKy->dong_dang_ky_luc?->format('Y-m-d H:i')}).",
+                errors: [
+                    'hoc_ky_trung' => [
+                        'ma_hoc_ky' => $overlapDangKy->ma_hoc_ky,
+                        'ten_hoc_ky' => $overlapDangKy->ten_hoc_ky,
                         'ngay_bat_dau' => $ngayBatDau,
                         'ngay_ket_thuc' => $ngayKetThuc,
                     ],

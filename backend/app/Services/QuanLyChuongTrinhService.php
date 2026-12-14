@@ -10,6 +10,7 @@ use App\Models\MonHoc;
 use App\Models\NhatKy;
 use App\Models\SinhVien;
 use App\Models\User;
+use App\Support\TongTinChiToiThieu;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -44,7 +45,10 @@ class QuanLyChuongTrinhService
         $tuKhoa = trim((string) ($loc['q'] ?? ''));
 
         if ($tuKhoa === '') {
-            return $truyVan->paginate($perPage)->withQueryString();
+            $trang = $truyVan->paginate($perPage)->withQueryString();
+            $this->ganTongToiThieu($trang->getCollection());
+
+            return $trang;
         }
 
         // Tìm không dấu: MySQL lẫn SQLite (test) không có cùng hàm bỏ dấu, còn
@@ -58,13 +62,16 @@ class QuanLyChuongTrinhService
             ))
             ->values();
 
-        return (new LengthAwarePaginator(
+        $trangKetQua = (new LengthAwarePaginator(
             $khop->forPage($trang, $perPage),
             $khop->count(),
             $perPage,
             $trang,
             ['path' => Paginator::resolveCurrentPath()],
         ))->withQueryString();
+        $this->ganTongToiThieu($trangKetQua->getCollection());
+
+        return $trangKetQua;
     }
 
     /**
@@ -80,9 +87,13 @@ class QuanLyChuongTrinhService
         $chuongTrinh->setAttribute('tong_tin_chi', (int) $mons->sum(
             fn (ChuongTrinhMon $mon) => $mon->monHoc?->so_tin_chi ?? 0,
         ));
+        $chuongTrinh->setAttribute('tong_tin_chi_toi_thieu', TongTinChiToiThieu::cua($mons));
         $chuongTrinh->setAttribute('so_sinh_vien', $this->demSinhVien($chuongTrinh));
-        $chuongTrinh->setAttribute('so_bat_buoc', $mons->where('bat_buoc', true)->count());
-        $chuongTrinh->setAttribute('so_tu_chon', $mons->where('bat_buoc', false)->count());
+        $loaiCua = fn (ChuongTrinhMon $m): string => $m->loai_mon
+            ?? ($m->bat_buoc ? ChuongTrinhMon::BAT_BUOC : ChuongTrinhMon::TU_CHON);
+        $chuongTrinh->setAttribute('so_bat_buoc', $mons->filter(fn ($m) => $loaiCua($m) === ChuongTrinhMon::BAT_BUOC)->count());
+        $chuongTrinh->setAttribute('so_tu_chon', $mons->filter(fn ($m) => $loaiCua($m) === ChuongTrinhMon::TU_CHON)->count());
+        $chuongTrinh->setAttribute('so_dieu_kien', $mons->filter(fn ($m) => $loaiCua($m) === ChuongTrinhMon::DIEU_KIEN)->count());
         $chuongTrinh->setAttribute('so_mon_chua_gan_ky', $mons->whereNull('ky_thu')->count());
         $chuongTrinh->setAttribute('ma_lop_hanh_chinh_goi_y', LopHanhChinh::query()
             ->where('nganh_id', $chuongTrinh->nganh_id)
@@ -177,11 +188,23 @@ class QuanLyChuongTrinhService
      * @param  array<int, int>  $monIds
      * @return array{thanh_cong: int, bo_qua: int}
      */
-    public function themMon(ChuongTrinhDaoTao $chuongTrinh, array $monIds, ?int $kyThu, bool $batBuoc, int $nguoiThucHienId): array
-    {
-        return DB::transaction(function () use ($chuongTrinh, $monIds, $kyThu, $batBuoc, $nguoiThucHienId) {
+    public function themMon(
+        ChuongTrinhDaoTao $chuongTrinh,
+        array $monIds,
+        ?int $kyThu,
+        bool $batBuoc,
+        int $nguoiThucHienId,
+        ?string $loaiMon = null,
+        ?string $nhomTuChon = null,
+        ?string $toHopTuChon = null,
+    ): array {
+        return DB::transaction(function () use ($chuongTrinh, $monIds, $kyThu, $batBuoc, $nguoiThucHienId, $loaiMon, $nhomTuChon, $toHopTuChon) {
             $chuongTrinh = ChuongTrinhDaoTao::query()->lockForUpdate()->findOrFail($chuongTrinh->id);
             $monIds = array_values(array_unique($monIds));
+            [$batBuocChuan, $loaiMonChuan] = $this->chuanHoaLoaiMon($loaiMon, $batBuoc);
+            // Nhóm tự chọn chỉ có nghĩa với môn tự chọn.
+            $nhomTuChon = $loaiMonChuan === ChuongTrinhMon::TU_CHON ? $this->chuanHoaNhom($nhomTuChon) : null;
+            $toHopTuChon = $loaiMonChuan === ChuongTrinhMon::TU_CHON ? $this->chuanHoaNhom($toHopTuChon) : null;
 
             $daCo = ChuongTrinhMon::query()
                 ->where('chuong_trinh_id', $chuongTrinh->id)
@@ -195,7 +218,10 @@ class QuanLyChuongTrinhService
                 'chuong_trinh_id' => $chuongTrinh->id,
                 'mon_hoc_id' => $monId,
                 'ky_thu' => $kyThu,
-                'bat_buoc' => $batBuoc,
+                'bat_buoc' => $batBuocChuan,
+                'loai_mon' => $loaiMonChuan,
+                'nhom_tu_chon' => $nhomTuChon,
+                'to_hop_tu_chon' => $toHopTuChon,
                 'created_at' => $bayGio,
                 'updated_at' => $bayGio,
             ], $moi);
@@ -212,7 +238,8 @@ class QuanLyChuongTrinhService
                 [
                     'them_mon' => $moi,
                     'ky_thu' => $kyThu,
-                    'bat_buoc' => $batBuoc,
+                    'bat_buoc' => $batBuocChuan,
+                    'loai_mon' => $loaiMonChuan,
                     'bo_qua' => $daCo,
                 ],
                 nguoiThucHienId: $nguoiThucHienId,
@@ -229,9 +256,30 @@ class QuanLyChuongTrinhService
     {
         return DB::transaction(function () use ($chuongTrinhMon, $duLieu, $nguoiThucHienId) {
             $chuongTrinhMon = ChuongTrinhMon::query()->lockForUpdate()->findOrFail($chuongTrinhMon->id);
-            $truoc = ['mon_hoc_id' => $chuongTrinhMon->mon_hoc_id] + $chuongTrinhMon->only(['ky_thu', 'bat_buoc']);
+            $truoc = ['mon_hoc_id' => $chuongTrinhMon->mon_hoc_id] + $chuongTrinhMon->only(['ky_thu', 'bat_buoc', 'loai_mon', 'nhom_tu_chon', 'to_hop_tu_chon']);
 
-            $chuongTrinhMon->update(array_intersect_key($duLieu, array_flip(['ky_thu', 'bat_buoc'])));
+            $capNhat = array_intersect_key($duLieu, array_flip(['ky_thu', 'bat_buoc', 'loai_mon', 'nhom_tu_chon', 'to_hop_tu_chon']));
+            if (array_key_exists('loai_mon', $capNhat) || array_key_exists('bat_buoc', $capNhat)) {
+                [$batBuocChuan, $loaiMonChuan] = $this->chuanHoaLoaiMon(
+                    $capNhat['loai_mon'] ?? null,
+                    (bool) ($capNhat['bat_buoc'] ?? $chuongTrinhMon->bat_buoc),
+                );
+                $capNhat['bat_buoc'] = $batBuocChuan;
+                $capNhat['loai_mon'] = $loaiMonChuan;
+            }
+
+            // Rời khỏi tự chọn thì xoá luôn nhóm, tránh nhóm mồ côi ảnh hưởng tổng tín.
+            $loaiCuoi = $capNhat['loai_mon'] ?? $chuongTrinhMon->loai_mon;
+            if ($loaiCuoi !== ChuongTrinhMon::TU_CHON) {
+                $capNhat['nhom_tu_chon'] = null;
+                $capNhat['to_hop_tu_chon'] = null;
+            } elseif (array_key_exists('nhom_tu_chon', $capNhat)) {
+                $capNhat['nhom_tu_chon'] = $this->chuanHoaNhom($capNhat['nhom_tu_chon']);
+            } elseif (array_key_exists('to_hop_tu_chon', $capNhat)) {
+                $capNhat['to_hop_tu_chon'] = $this->chuanHoaNhom($capNhat['to_hop_tu_chon']);
+            }
+
+            $chuongTrinhMon->update($capNhat);
             $chuongTrinhMon = $chuongTrinhMon->fresh();
 
             NhatKy::ghi(
@@ -239,7 +287,7 @@ class QuanLyChuongTrinhService
                 $chuongTrinhMon->chuong_trinh_id,
                 NhatKy::CAP_NHAT,
                 $truoc,
-                ['mon_hoc_id' => $chuongTrinhMon->mon_hoc_id] + $chuongTrinhMon->only(['ky_thu', 'bat_buoc']),
+                ['mon_hoc_id' => $chuongTrinhMon->mon_hoc_id] + $chuongTrinhMon->only(['ky_thu', 'bat_buoc', 'loai_mon', 'nhom_tu_chon', 'to_hop_tu_chon']),
                 nguoiThucHienId: $nguoiThucHienId,
             );
 
@@ -323,11 +371,19 @@ class QuanLyChuongTrinhService
                 continue;
             }
 
+            [$batBuocChuan, $loaiMonChuan] = $this->chuanHoaLoaiMon(
+                $row['loai_mon'] ?? null,
+                (bool) ($row['bat_buoc'] ?? true),
+            );
+
             ChuongTrinhMon::query()->insert([
                 'chuong_trinh_id' => $chuongTrinh->id,
                 'mon_hoc_id' => $monHoc->id,
                 'ky_thu' => $row['ky_thu'] ?? null,
-                'bat_buoc' => (bool) ($row['bat_buoc'] ?? true),
+                'bat_buoc' => $batBuocChuan,
+                'loai_mon' => $loaiMonChuan,
+                'nhom_tu_chon' => $loaiMonChuan === ChuongTrinhMon::TU_CHON ? $this->chuanHoaNhom($row['nhom_tu_chon'] ?? null) : null,
+                'to_hop_tu_chon' => $loaiMonChuan === ChuongTrinhMon::TU_CHON ? $this->chuanHoaNhom($row['to_hop_tu_chon'] ?? null) : null,
                 'created_at' => $bayGio,
                 'updated_at' => $bayGio,
             ]);
@@ -351,6 +407,31 @@ class QuanLyChuongTrinhService
         );
 
         return ['thanh_cong' => $thanhCong, 'that_bai' => $thatBai, 'chi_tiet' => $chiTiet];
+    }
+
+    /**
+     * Đồng bộ `loai_mon` (BAT_BUOC / TU_CHON / DIEU_KIEN) và cờ `bat_buoc`.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private function chuanHoaLoaiMon(?string $loaiMon, bool $batBuoc): array
+    {
+        if ($loaiMon !== null && in_array($loaiMon, ChuongTrinhMon::CAC_LOAI_MON, true)) {
+            return [$loaiMon !== ChuongTrinhMon::TU_CHON, $loaiMon];
+        }
+
+        return [
+            $batBuoc,
+            $batBuoc ? ChuongTrinhMon::BAT_BUOC : ChuongTrinhMon::TU_CHON,
+        ];
+    }
+
+    /** Chuỗi rỗng/ toàn khoảng trắng coi như không khai nhóm. */
+    private function chuanHoaNhom(?string $nhom): ?string
+    {
+        $nhom = trim((string) $nhom);
+
+        return $nhom === '' ? null : $nhom;
     }
 
     /**
@@ -390,7 +471,10 @@ class QuanLyChuongTrinhService
             ->map(fn ($nhom, $kyThu) => [
                 'ky_thu' => $kyThu === 0 ? null : (int) $kyThu,
                 'so_mon' => $nhom->count(),
-                'tong_tin_chi' => (int) $nhom->sum(fn (ChuongTrinhMon $mon) => $mon->monHoc?->so_tin_chi ?? 0),
+                // Môn điều kiện không cộng vào tín chỉ tích lũy của kỳ.
+                'tong_tin_chi' => (int) $nhom
+                    ->reject(fn (ChuongTrinhMon $mon) => ($mon->loai_mon ?? ($mon->bat_buoc ? ChuongTrinhMon::BAT_BUOC : ChuongTrinhMon::TU_CHON)) === ChuongTrinhMon::DIEU_KIEN)
+                    ->sum(fn (ChuongTrinhMon $mon) => $mon->monHoc?->so_tin_chi ?? 0),
                 'mon' => $nhom->values(),
             ])
             ->values();
@@ -401,6 +485,7 @@ class QuanLyChuongTrinhService
         $chuongTrinh->setAttribute('tong_tin_chi', (int) $mons->sum(
             fn (ChuongTrinhMon $mon) => $mon->monHoc?->so_tin_chi ?? 0,
         ));
+        $chuongTrinh->setAttribute('tong_tin_chi_toi_thieu', TongTinChiToiThieu::cua($mons));
         $chuongTrinh->setAttribute('so_sinh_vien', $this->demSinhVien($chuongTrinh));
         $chuongTrinh->unsetRelation('mon');
 
@@ -448,6 +533,27 @@ class QuanLyChuongTrinhService
             ->when(! empty($loc['khoa_hoc']), fn ($query) => $query->where('khoa_hoc', $loc['khoa_hoc']))
             ->when(isset($loc['trang_thai']), fn ($query) => $query->where('trang_thai', (bool) $loc['trang_thai']))
             ->orderBy($sortBy, $sortDir);
+    }
+
+    /**
+     * Gắn `tong_tin_chi_toi_thieu` cho từng chương trình trong một trang kết quả.
+     *
+     * Đếm bằng truy vấn phụ theo lô này thay vì subquery SQL tương quan: công thức
+     * "mỗi cụm tự chọn lấy phương án nhỏ nhất" cần MIN trên nhóm, viết bằng SQL
+     * tương quan phải trỏ ra bảng ngoài từ derived table — MySQL chặn việc đó.
+     * Đọc quan hệ `mon.monHoc` chỉ cho các dòng của trang (≤100) nên rẻ.
+     *
+     * @param  iterable<ChuongTrinhDaoTao>  $ds
+     */
+    private function ganTongToiThieu(iterable $ds, bool $daCoQuanHe = false): void
+    {
+        foreach ($ds as $chuongTrinh) {
+            if (! $daCoQuanHe) {
+                $chuongTrinh->load('mon.monHoc');
+            }
+
+            $chuongTrinh->setAttribute('tong_tin_chi_toi_thieu', TongTinChiToiThieu::cua($chuongTrinh->mon));
+        }
     }
 
     /**

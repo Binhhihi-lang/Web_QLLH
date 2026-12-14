@@ -252,7 +252,7 @@ export class HocKyChiTiet implements OnInit {
   }
 
   nhanKyThu(kyThu: number): string {
-    return kyThu === 3 ? 'Học kỳ hè' : `Học kỳ ${kyThu}`;
+    return `Học kỳ ${kyThu}`;
   }
 
   nhanTrangThai(trangThai: HocKy['trang_thai']): string {

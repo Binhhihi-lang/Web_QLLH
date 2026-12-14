@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '@core/auth/auth.service';
 import { TuyChonLopHanhChinh } from '@core/models/dao-tao.model';
 import { SinhVienInput, SinhVienService } from '@core/services/sinh-vien.service';
 import { AppAlert } from '@shared/ui/app-alert';
@@ -393,6 +394,7 @@ import { PageHeader } from '@shared/ui/page-header';
 })
 export class SinhVienForm {
   private readonly service = inject(SinhVienService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(AppToastService);
@@ -517,7 +519,15 @@ export class SinhVienForm {
 
     if (this.id !== null) {
       this.service.capNhat(this.id, duLieu).subscribe({
-        next: () => {
+        next: (sv) => {
+          const hoSo = this.auth.nguoiDung()?.ho_so;
+          if (hoSo?.loai === 'sinh_vien' && hoSo.id === this.id) {
+            this.auth.dongBoNguoiDungHienTai({
+              name: sv.ho_ten,
+              email: sv.email,
+              avatar_url: sv.avatar_url ?? null,
+            });
+          }
           this.dangGui.set(false);
           this.toast.hien('Cập nhật sinh viên thành công.', 'success');
           void this.router.navigate(['/sinh-vien']);

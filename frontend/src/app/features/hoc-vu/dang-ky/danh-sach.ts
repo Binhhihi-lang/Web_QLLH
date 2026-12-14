@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '@core/auth/auth.service';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { SinhVien } from '@core/models/dao-tao.model';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { SinhVienService } from '@core/services/sinh-vien.service';
@@ -46,10 +47,10 @@ type LuaChon = { id: number; label: string };
       />
       <label>
         <span>Học kỳ</span>
-        <select (change)="capNhatLoc('hocKy', giaTri($event))">
+        <select [value]="locTam().hocKy" (change)="capNhatLoc('hocKy', giaTri($event))">
           <option value="">Tất cả học kỳ</option>
           @for (option of hocKy(); track option.id) {
-            <option [value]="option.id" [selected]="locTam().hocKy === idChuoi(option.id)">
+            <option [value]="option.id" [selected]="locTam().hocKy === option.id.toString()">
               {{ option.label }}
             </option>
           }
@@ -57,10 +58,10 @@ type LuaChon = { id: number; label: string };
       </label>
       <label>
         <span>Lớp học phần</span>
-        <select (change)="capNhatLoc('lopHocPhan', giaTri($event))">
+        <select [value]="locTam().lopHocPhan" (change)="capNhatLoc('lopHocPhan', giaTri($event))">
           <option value="">Tất cả lớp học phần</option>
           @for (option of lopHocPhan(); track option.id) {
-            <option [value]="option.id" [selected]="locTam().lopHocPhan === idChuoi(option.id)">
+            <option [value]="option.id" [selected]="locTam().lopHocPhan === option.id.toString()">
               {{ option.label }}
             </option>
           }
@@ -68,10 +69,10 @@ type LuaChon = { id: number; label: string };
       </label>
       <label>
         <span>Sinh viên</span>
-        <select (change)="capNhatLoc('sinhVien', giaTri($event))">
+        <select [value]="locTam().sinhVien" (change)="capNhatLoc('sinhVien', giaTri($event))">
           <option value="">Tất cả sinh viên</option>
           @for (student of sinhVien(); track student.id) {
-            <option [value]="student.id" [selected]="locTam().sinhVien === idChuoi(student.id)">
+            <option [value]="student.id" [selected]="locTam().sinhVien === student.id.toString()">
               {{ student.ma_sv }} · {{ student.ho_ten }}
             </option>
           }
@@ -79,10 +80,10 @@ type LuaChon = { id: number; label: string };
       </label>
       <label>
         <span>Trạng thái</span>
-        <select (change)="capNhatLoc('trangThai', giaTri($event))">
-          <option value="" [selected]="locTam().trangThai === ''">Tất cả trạng thái</option>
-          <option value="ACTIVE" [selected]="locTam().trangThai === 'ACTIVE'">Đang hiệu lực</option>
-          <option value="CANCELLED" [selected]="locTam().trangThai === 'CANCELLED'">Đã hủy</option>
+        <select [value]="locTam().trangThai" (change)="capNhatLoc('trangThai', giaTri($event))">
+          <option value="">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang hiệu lực</option>
+          <option value="CANCELLED">Đã hủy</option>
         </select>
       </label>
       <div class="nut-loc">
@@ -135,7 +136,95 @@ type LuaChon = { id: number; label: string };
     }
   `,
   styles: `
-    :host{display:grid;gap:14px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}app-search-input{flex:1 1 270px;max-width:380px}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:150px;max-width:230px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.nut-loc{display:flex;align-items:center;gap:8px}.sinh-vien,.lop{display:grid;gap:3px;min-width:145px}.sinh-vien strong,.lop strong{font-size:var(--text-small);font-weight:600}.sinh-vien small,.lop small{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:720px){.bo-loc{padding:12px}.bo-loc label,.bo-loc select,app-search-input{width:100%;max-width:none}.nut-loc{width:100%;justify-content:flex-end}}
+    :host {
+      display: grid;
+      gap: 14px;
+    }
+
+    .bo-loc {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      align-items: end;
+      gap: 12px;
+      padding: 16px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    app-search-input {
+      grid-column: span 2;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .bo-loc label {
+      display: grid;
+      min-width: 0;
+      gap: 5px;
+      color: var(--color-ink-muted);
+      font-size: var(--text-caption);
+      font-weight: 600;
+    }
+
+    .bo-loc select {
+      width: 100%;
+      min-width: 0;
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      font: 400 var(--text-small) var(--font-body);
+      text-overflow: ellipsis;
+    }
+
+    .nut-loc {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 38px;
+    }
+
+    .sinh-vien,
+    .lop {
+      display: grid;
+      gap: 3px;
+      min-width: 145px;
+    }
+
+    .sinh-vien strong,
+    .lop strong {
+      font-size: var(--text-small);
+      font-weight: 600;
+    }
+
+    .sinh-vien small,
+    .lop small {
+      color: var(--color-ink-muted);
+      font-size: var(--text-caption);
+    }
+
+    @media (max-width: 960px) {
+      app-search-input {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .bo-loc {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      .nut-loc {
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
   `,
 })
 export class DangKyDanhSach {
@@ -143,6 +232,8 @@ export class DangKyDanhSach {
   private readonly lopHocPhanService = inject(LopHocPhanService);
   private readonly sinhVienService = inject(SinhVienService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
   readonly rows = signal<DangKyHocPhan[]>([]);
@@ -150,13 +241,19 @@ export class DangKyDanhSach {
   readonly hocKy = signal<LuaChon[]>([]);
   readonly lopHocPhan = signal<LuaChon[]>([]);
   readonly sinhVien = signal<SinhVien[]>([]);
-  readonly locTam = signal<BoLocTam>({ hocKy: '', lopHocPhan: '', sinhVien: '', trangThai: '' });
-  readonly loc = signal<BoLocTam>({ hocKy: '', lopHocPhan: '', sinhVien: '', trangThai: '' });
-  readonly tuKhoa = signal('');
+  private readonly locBanDau: BoLocTam = {
+    hocKy: docQueryString(this.route, 'hoc_ky_id'),
+    lopHocPhan: docQueryString(this.route, 'lop_hoc_phan_id'),
+    sinhVien: docQueryString(this.route, 'sinh_vien_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  };
+  readonly locTam = signal<BoLocTam>({ ...this.locBanDau });
+  readonly loc = signal<BoLocTam>({ ...this.locBanDau });
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
   readonly dangTai = signal(true);
   readonly loiTai = signal<string | null>(null);
-  private trang = 1;
-  private coTrang = 10;
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]);
 
   readonly cot = computed<CotBang<DangKyHocPhan>[]>(() => [
     { khoa: 'sinh_vien', nhan: 'Sinh viên', rong: '210px' },
@@ -185,7 +282,12 @@ export class DangKyDanhSach {
   }
 
   capNhatLoc(khoa: keyof BoLocTam, value: string): void {
-    this.locTam.update((current) => ({ ...current, [khoa]: value }));
+    if (khoa === 'hocKy') {
+      this.locTam.update((current) => ({ ...current, hocKy: value, lopHocPhan: '' }));
+      this.taiLopHocPhanTheoKy(value ? Number(value) : undefined);
+    } else {
+      this.locTam.update((current) => ({ ...current, [khoa]: value }));
+    }
     this.apDungLoc();
   }
 
@@ -197,10 +299,14 @@ export class DangKyDanhSach {
 
   xoaLoc(): void {
     const empty = { hocKy: '', lopHocPhan: '', sinhVien: '', trangThai: '' };
+    const coKyTruoc = this.loc().hocKy !== '';
     this.locTam.set(empty);
     this.loc.set(empty);
     this.tuKhoa.set('');
     this.trang = 1;
+    if (coKyTruoc) {
+      this.taiLopHocPhanTheoKy(undefined);
+    }
     this.tai();
   }
 
@@ -234,6 +340,15 @@ export class DangKyDanhSach {
       ...(filters.trangThai ? { trang_thai: filters.trangThai as 'ACTIVE' | 'CANCELLED' } : {}),
       ...(this.tuKhoa().trim() ? { q: this.tuKhoa().trim() } : {}),
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      hoc_ky_id: filters.hocKy,
+      lop_hoc_phan_id: filters.lopHocPhan,
+      sinh_vien_id: filters.sinhVien,
+      trang_thai: filters.trangThai,
+      q: this.tuKhoa().trim(),
+    });
     this.service.layDanhSach(query).subscribe({
       next: (response) => {
         this.rows.set(response.data);
@@ -252,19 +367,31 @@ export class DangKyDanhSach {
       next: (rows) => this.hocKy.set(rows),
       error: () => this.loiTai.set('Không thể tải danh sách học kỳ.'),
     });
-    this.lopHocPhanService.layDanhSach({ page: 1, per_page: 100 }).subscribe({
-      next: (response) =>
-        this.lopHocPhan.set(
-          response.data.map((section) => ({
-            id: section.id,
-            label: `${section.ma_lop_hp} · ${section.mon_hoc.ten_mon}`,
-          })),
-        ),
-      error: () => this.loiTai.set('Không thể tải danh sách lớp học phần.'),
-    });
+    this.taiLopHocPhanTheoKy(
+      this.locBanDau.hocKy ? Number(this.locBanDau.hocKy) : undefined,
+    );
     this.sinhVienService.layDanhSach({ page: 1, per_page: 100 }).subscribe({
       next: (response) => this.sinhVien.set(response.data),
       error: () => this.loiTai.set('Không thể tải danh sách sinh viên.'),
     });
+  }
+
+  private taiLopHocPhanTheoKy(hocKyId?: number): void {
+    this.lopHocPhanService
+      .layDanhSach({
+        page: 1,
+        per_page: 100,
+        ...(hocKyId ? { hoc_ky_id: hocKyId } : {}),
+      })
+      .subscribe({
+        next: (response) =>
+          this.lopHocPhan.set(
+            response.data.map((section) => ({
+              id: section.id,
+              label: `${section.ma_lop_hp} · ${section.mon_hoc.ten_mon}`,
+            })),
+          ),
+        error: () => this.loiTai.set('Không thể tải danh sách lớp học phần.'),
+      });
   }
 }

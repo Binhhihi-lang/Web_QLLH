@@ -26,6 +26,7 @@
 - Nghiệp vụ & Phân quyền: [docs/01-requirements.md](docs/01-requirements.md), [docs/02-use-cases.md](docs/02-use-cases.md), [docs/11-dac-ta-phan-quyen-khoa-ky-dashboard.md](docs/11-dac-ta-phan-quyen-khoa-ky-dashboard.md)
 - Schema & Hợp đồng API: [docs/03-data-model.md](docs/03-data-model.md), [docs/04-api-contract.md](docs/04-api-contract.md), [docs/openapi.yaml](docs/openapi.yaml)
 - Màn hình & Kiến trúc thực tế: [docs/05-screens.md](docs/05-screens.md), [docs/09-kien-truc-he-thong.md](docs/09-kien-truc-he-thong.md)
+- Bộ tài liệu thiết kế 2.0: [docs/tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md](docs/tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md), [04_API_Specification.md](docs/tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md), [02_Database_Design_Dictionary.md](docs/tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md)
 - Quy trình & Phân công: [docs/10-quy-trinh-lam-viec.md](docs/10-quy-trinh-lam-viec.md), [docs/phan-cong-cong-viec.md](docs/phan-cong-cong-viec.md)
 - Sổ tay điều phối AI: [docs/13-ai-harness-playbook.md](docs/13-ai-harness-playbook.md)
 
@@ -55,3 +56,20 @@
   - `qllh-feature-workflow`: Quy trình triển khai tính năng 8 bước & sửa lỗi 8 bước kèm checklist hợp đồng FE/BE.
   - `qllh-quality-gate`: Chạy cổng Pint/PHPUnit/Angular Build/Vitest và kiểm tra ranh giới file.
 - **Safety Hook (`.agents/hooks.json`):** Chặn `migrate:fresh`, `db:wipe`, sửa `.vscode/settings.json`; yêu cầu xác nhận trước khi chạy `git commit`, `git push`, `git reset --hard`, `git clean -f`, `migrate:rollback`.
+- **Bộ nhớ liên phiên (`.agents/workspace/`):**
+  - `ROADMAP.json`: danh sách cụm tính năng/hạng mục nguyên tử và trạng thái `passes` (chỉ chuyển `true` khi cổng kiểm tra xanh; không sửa/xóa test để lách).
+  - `HANDOFF.md`: trạng thái nhánh, các quyết định kiến trúc/tái sử dụng cần nhớ và điểm dừng phiên gần nhất. Đầu phiên đọc `HANDOFF.md` trước; cuối phiên cập nhật lại.
+
+## Phối hợp Công cụ & Chống "Đường ngắn nhất"
+
+| Nhu cầu | Công cụ ưu tiên |
+|---|---|
+| Hiểu cấu trúc, ai gọi hàm X, call-chain, soát tác động sau khi sửa | **`codebase-memory`** (`search_graph`, `trace_path`, `get_architecture`, `detect_changes`) |
+| Tìm chuỗi/regex/glob/git read-only (`>=2` truy vấn) | **`agy-fast` `batch_search`** (gộp vào 1 call) |
+| Đọc `1–2` file `<=800` dòng hoặc khoảng dòng đã biết | **`read_file` song song** (file `>800` dòng hoặc `>=3` file lớn dùng `quick_outline` trước) |
+| Sửa `>=2` chỗ trong 1 file hoặc `>=2` file (kèm `verify` `<=45s`) | **`agy-fast` `apply_edits`** (`bestEffort: true` khi `>=3` file) |
+| Chạy `>=2` lệnh kiểm tra độc lập hoặc lệnh log ồn `>10KB` | **`agy-fast` `run_checks`** (`compact`); lệnh đơn ngắn dùng `run_command` |
+| Tra cứu tài liệu/bài viết bên ngoài | **`Tavily`** (`tavily_search`, `tavily_extract`) |
+
+- **Quy trình 6 bước chuẩn:** `1. Định vị (codebase-memory)` → `2. Xác nhận (batch_search)` → `3. Đọc (read_file)` → `4. Sửa (apply_edits)` → `5. Kiểm tra (run_checks / qllh-gate.ps1)` → `6. Soát tác động (detect_changes)`.
+- **Nguyên tắc Reuse-First & Chốt trước khi Build:** Trước khi code, luôn rà `shared/ui/*`, `Service`, `Trait`, `Base` có sẵn và kiểm tra caller qua `codebase-memory`; chốt kiến trúc sạch trước khi viết code, không chọn đường tắt gây chồng chéo.

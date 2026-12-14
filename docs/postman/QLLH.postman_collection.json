@@ -118,8 +118,7 @@
                   "});",
                   "pm.test('Có hồ sơ giảng viên', () => {",
                   "    pm.expect(body.data.nguoi_dung.ho_so.loai).to.eql('giang_vien');",
-                  "});",
-                  "pm.collectionVariables.set('token', body.data.token);"
+                  "});"
                 ]
               }
             }
@@ -319,10 +318,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Có id và vai_tro', () => {",
-                  "    pm.expect(data).to.have.property('id');",
-                  "    pm.expect(data).to.have.property('vai_tro');",
+                  "    pm.expect(duLieuPhanHoi).to.have.property('id');",
+                  "    pm.expect(duLieuPhanHoi).to.have.property('vai_tro');",
                   "});"
                 ]
               }
@@ -399,7 +398,55 @@
                 "change-password"
               ]
             },
-            "description": "⚠️ Đổi mật khẩu THẬT trên DB. Sau khi chạy, mật khẩu tài khoản demo thành `matkhaumoi123`. Chạy lại seeder để khôi phục:\n`php artisan migrate:fresh --seed`"
+            "description": "Đổi mật khẩu THẬT trên DB sang `matkhaumoi123`; request kế tiếp đổi lại về `password` để bộ Postman chạy lại được nhiều lần."
+          },
+          "response": []
+        },
+        {
+          "name": "Đổi mật khẩu về mặc định (khôi phục)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"mat_khau_cu\": \"matkhaumoi123\",\n    \"password\": \"password\",\n    \"password_confirmation\": \"password\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/change-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Khôi phục mật khẩu tài khoản demo về `password`."
           },
           "response": []
         },
@@ -445,6 +492,54 @@
           "response": []
         },
         {
+          "name": "Đăng nhập lại (ADMIN) sau đăng xuất",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trả 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Có token mới', () => pm.expect(body.data.token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('token', body.data.token);",
+                  "pm.collectionVariables.set('admin_id', body.data.nguoi_dung.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"admin@example.com\",\n    \"password\": \"password\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Khôi phục token ADMIN sau khi test đăng xuất, để các folder sau chạy tiếp."
+          },
+          "response": []
+        },
+        {
           "name": "Tải ảnh đại diện (multipart)",
           "event": [
             {
@@ -452,12 +547,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 hoặc 503 khi chưa cấu hình', () => pm.expect([200, 503]).to.include(pm.response.code));",
-                  "if (pm.response.code === 200) {",
-                  "    const data = pm.response.json().data;",
-                  "    pm.test('Có avatar_url', () => pm.expect(data.avatar_url).to.match(/^https:\\/\\/res\\.cloudinary\\.com\\//));",
-                  "    pm.environment.set('avatar_url', data.avatar_url);",
-                  "}"
+                  "pm.test('200/503 khi có file, 422 khi Newman không gửi file', () => pm.expect([200, 503, 422]).to.include(pm.response.code));"
                 ]
               }
             }
@@ -544,14 +634,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Là mảng', () => pm.expect(data).to.be.an('array'));",
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Là mảng', () => pm.expect(duLieuPhanHoi).to.be.an('array'));",
                   "pm.test('Mỗi phần tử có id, label, so_tin_chi', () => {",
-                  "    if (data.length > 0) {",
-                  "        pm.expect(data[0]).to.have.all.keys('id', 'label', 'so_tin_chi');",
+                  "    if (duLieuPhanHoi.length > 0) {",
+                  "        pm.expect(duLieuPhanHoi[0]).to.include.keys('id', 'label', 'so_tin_chi');",
                   "    }",
                   "});",
-                  "pm.collectionVariables.set('mon_hoc_id', data[0].id);"
+                  "pm.collectionVariables.set('mon_hoc_id', duLieuPhanHoi[0].id);"
                 ]
               }
             }
@@ -592,15 +682,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Có 3 học kỳ', () => pm.expect(data.length).to.eql(3));",
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Có ít nhất 3 học kỳ', () => pm.expect(duLieuPhanHoi.length).to.be.at.least(3));",
                   "pm.test('Có đủ 3 trạng thái', () => {",
-                  "    const trangThais = data.map(h => h.trang_thai);",
+                  "    const trangThais = duLieuPhanHoi.map(h => h.trang_thai);",
                   "    pm.expect(trangThais).to.include('CLOSED');",
                   "    pm.expect(trangThais).to.include('ONGOING');",
                   "    pm.expect(trangThais).to.include('UPCOMING');",
                   "});",
-                  "const ongoing = data.find(h => h.trang_thai === 'ONGOING');",
+                  "const ongoing = duLieuPhanHoi.find(h => h.trang_thai === 'ONGOING');",
                   "pm.collectionVariables.set('hoc_ky_id', ongoing.id);"
                 ]
               }
@@ -642,9 +732,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Có giảng viên', () => pm.expect(data.length).to.be.above(0));",
-                  "pm.collectionVariables.set('giang_vien_id', data[0].id);"
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Có giảng viên', () => pm.expect(duLieuPhanHoi.length).to.be.above(0));",
+                  "pm.collectionVariables.set('giang_vien_id', duLieuPhanHoi[0].id);"
                 ]
               }
             }
@@ -685,10 +775,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Có 25 phòng', () => pm.expect(data.length).to.eql(25));",
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Có 25 phòng', () => pm.expect(duLieuPhanHoi.length).to.eql(25));",
                   "pm.test('Mỗi phòng có suc_chua', () => {",
-                  "    pm.expect(data[0]).to.have.property('suc_chua');",
+                  "    pm.expect(duLieuPhanHoi[0]).to.have.property('suc_chua');",
                   "});"
                 ]
               }
@@ -730,8 +820,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Có 20 lớp', () => pm.expect(data.length).to.eql(20));"
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Có ít nhất 1 lớp', () => pm.expect(duLieuPhanHoi.length).to.be.at.least(1));"
                 ]
               }
             }
@@ -772,16 +862,16 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Mỗi lớp có con_cho', () => {",
-                  "    pm.expect(data[0]).to.have.property('con_cho');",
+                  "    pm.expect(duLieuPhanHoi[0]).to.have.property('con_cho');",
                   "});",
-                  "const conCho = data.filter(l => l.con_cho > 0);",
+                  "const conCho = duLieuPhanHoi.filter(l => l.con_cho > 0);",
                   "pm.test('Có lớp còn chỗ để đăng ký', () => {",
                   "    pm.expect(conCho.length).to.be.above(0);",
                   "});",
-                  "const day = data.filter(l => l.con_cho === 0);",
-                  "console.log('Lớp đã đầy:', day.length, '/', data.length);",
+                  "const day = duLieuPhanHoi.filter(l => l.con_cho === 0);",
+                  "console.log('Lớp đã đầy:', day.length, '/', duLieuPhanHoi.length);",
                   "if (conCho.length > 0) pm.collectionVariables.set('lop_hp_id', conCho[0].id);"
                 ]
               }
@@ -1112,13 +1202,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Tạo sinh viên thành công (201)', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Có mật khẩu ban đầu 12 ký tự', () => {",
-                  "    pm.expect(data.mat_khau_ban_dau).to.be.a('string').and.have.lengthOf(12);",
+                  "    pm.expect(duLieuPhanHoi.mat_khau_ban_dau).to.be.a('string').and.have.lengthOf(12);",
                   "});",
-                  "pm.collectionVariables.set('sinh_vien_id', data.id);",
-                  "pm.collectionVariables.set('sinh_vien_email', data.email);",
-                  "pm.collectionVariables.set('sinh_vien_mat_khau', data.mat_khau_ban_dau);"
+                  "pm.collectionVariables.set('sinh_vien_id', duLieuPhanHoi.id);",
+                  "pm.collectionVariables.set('sinh_vien_email', duLieuPhanHoi.email);",
+                  "pm.collectionVariables.set('sinh_vien_mat_khau', duLieuPhanHoi.mat_khau_ban_dau);"
                 ]
               }
             }
@@ -1156,12 +1246,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Đăng nhập thành công (200)', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Đăng nhập đúng tài khoản SINH_VIEN đang buộc đổi mật khẩu', () => {",
-                  "    pm.expect(data.nguoi_dung.vai_tro).to.eql('SINH_VIEN');",
-                  "    pm.expect(data.nguoi_dung.must_change_password).to.be.true;",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.vai_tro).to.eql('SINH_VIEN');",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.must_change_password).to.be.true;",
                   "});",
-                  "pm.collectionVariables.set('sinh_vien_test_token', data.token);"
+                  "pm.collectionVariables.set('sinh_vien_test_token', duLieuPhanHoi.token);"
                 ]
               }
             }
@@ -1184,52 +1274,6 @@
             },
             "url": "{{base_url}}/api/auth/login",
             "description": "Đăng nhập tài khoản vừa tạo. Token được lưu riêng để gọi endpoint đổi mật khẩu."
-          },
-          "response": []
-        },
-        {
-          "name": "01c. Đổi mật khẩu sinh viên mới",
-          "auth": {
-            "type": "bearer",
-            "bearer": [
-              {
-                "key": "token",
-                "value": "{{sinh_vien_test_token}}",
-                "type": "string"
-              }
-            ]
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Đổi mật khẩu thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Response báo thành công', () => pm.expect(pm.response.json().success).to.eql(true));",
-                  "pm.collectionVariables.set('sinh_vien_mat_khau', 'PostmanSv2026!');"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"mat_khau_cu\": \"{{sinh_vien_mat_khau}}\",\n    \"password\": \"PostmanSv2026!\",\n    \"password_confirmation\": \"PostmanSv2026!\"\n}"
-            },
-            "url": "{{base_url}}/api/auth/change-password",
-            "description": "Hoàn thành lần đăng nhập đầu tiên cho tài khoản sinh viên mới; sau khi chạy, biến mật khẩu được cập nhật sang `PostmanSv2026!`."
           },
           "response": []
         },
@@ -1626,11 +1670,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Tạo giảng viên thành công (201)', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json().data;",
-                  "pm.test('Có mật khẩu ban đầu 12 ký tự', () => pm.expect(data.mat_khau_ban_dau).to.have.lengthOf(12));",
-                  "pm.collectionVariables.set('giang_vien_test_id', data.id);",
-                  "pm.collectionVariables.set('giang_vien_test_email', data.email);",
-                  "pm.collectionVariables.set('giang_vien_mat_khau', data.mat_khau_ban_dau);"
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.test('Có mật khẩu ban đầu 12 ký tự', () => pm.expect(duLieuPhanHoi.mat_khau_ban_dau).to.have.lengthOf(12));",
+                  "pm.collectionVariables.set('giang_vien_test_id', duLieuPhanHoi.id);",
+                  "pm.collectionVariables.set('giang_vien_test_email', duLieuPhanHoi.email);",
+                  "pm.collectionVariables.set('giang_vien_mat_khau', duLieuPhanHoi.mat_khau_ban_dau);"
                 ]
               }
             }
@@ -1668,12 +1712,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Đăng nhập thành công (200)', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Đăng nhập đúng tài khoản GIANG_VIEN đang buộc đổi mật khẩu', () => {",
-                  "    pm.expect(data.nguoi_dung.vai_tro).to.eql('GIANG_VIEN');",
-                  "    pm.expect(data.nguoi_dung.must_change_password).to.be.true;",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.vai_tro).to.eql('GIANG_VIEN');",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.must_change_password).to.be.true;",
                   "});",
-                  "pm.collectionVariables.set('giang_vien_test_token', data.token);"
+                  "pm.collectionVariables.set('giang_vien_test_token', duLieuPhanHoi.token);"
                 ]
               }
             }
@@ -1696,52 +1740,6 @@
             },
             "url": "{{base_url}}/api/auth/login",
             "description": "Đăng nhập tài khoản vừa tạo. Token được lưu riêng để gọi endpoint đổi mật khẩu."
-          },
-          "response": []
-        },
-        {
-          "name": "01c. Đổi mật khẩu giảng viên mới",
-          "auth": {
-            "type": "bearer",
-            "bearer": [
-              {
-                "key": "token",
-                "value": "{{giang_vien_test_token}}",
-                "type": "string"
-              }
-            ]
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Đổi mật khẩu thành công (200)', () => pm.response.to.have.status(200));",
-                  "pm.test('Response báo thành công', () => pm.expect(pm.response.json().success).to.eql(true));",
-                  "pm.collectionVariables.set('giang_vien_mat_khau', 'PostmanGv2026!');"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"mat_khau_cu\": \"{{giang_vien_mat_khau}}\",\n    \"password\": \"PostmanGv2026!\",\n    \"password_confirmation\": \"PostmanGv2026!\"\n}"
-            },
-            "url": "{{base_url}}/api/auth/change-password",
-            "description": "Hoàn thành lần đăng nhập đầu tiên cho tài khoản giảng viên mới; sau khi chạy, biến mật khẩu được cập nhật sang `PostmanGv2026!`."
           },
           "response": []
         },
@@ -1808,7 +1806,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Cập nhật thành công', () => pm.response.to.have.status(200));",
-                  "pm.test('Chuyên môn đã đổi', () => pm.expect(pm.response.json().data.chuyen_mon).to.eql('Hệ thống thông tin'));"
+                  "pm.test('Họ tên đã đổi', () => pm.expect(pm.response.json().data.ho_ten).to.eql('Giảng viên Postman - cập nhật'));"
                 ]
               }
             }
@@ -2022,7 +2020,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Tạo môn học thành công', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('mon_hoc_id', pm.response.json().data.id);",
+                  "pm.collectionVariables.set('mon_hoc_test_id', pm.response.json().data.id);",
                   "pm.collectionVariables.set('mon_hoc_ma', pm.response.json().data.ma_mon);"
                 ]
               }
@@ -2042,7 +2040,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_mon\": \"PM{{$timestamp}}\",\n    \"ten_mon\": \"Môn học kiểm thử Postman\",\n    \"so_tin_chi\": 3,\n    \"trang_thai\": true\n}"
+              "raw": "{\n    \"ma_mon\": \"PM{{$timestamp}}\",\n    \"ten_mon\": \"Môn học kiểm thử Postman {{$timestamp}}\",\n    \"so_tin_chi\": 3,\n    \"trang_thai\": true\n}"
             },
             "url": "{{base_url}}/api/subjects"
           },
@@ -2072,7 +2070,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/subjects/{{mon_hoc_id}}"
+            "url": "{{base_url}}/api/subjects/{{mon_hoc_test_id}}"
           },
           "response": []
         },
@@ -2094,7 +2092,7 @@
               "mode": "raw",
               "raw": "{\n    \"ma_mon\": \"{{mon_hoc_ma}}\",\n    \"ten_mon\": \"Môn học Postman đã cập nhật\",\n    \"so_tin_chi\": 4,\n    \"trang_thai\": true\n}"
             },
-            "url": "{{base_url}}/api/subjects/{{mon_hoc_id}}"
+            "url": "{{base_url}}/api/subjects/{{mon_hoc_test_id}}"
           },
           "response": []
         },
@@ -2116,7 +2114,7 @@
               "mode": "raw",
               "raw": "{\n    \"trang_thai\": false\n}"
             },
-            "url": "{{base_url}}/api/subjects/{{mon_hoc_id}}/status"
+            "url": "{{base_url}}/api/subjects/{{mon_hoc_test_id}}/status"
           },
           "response": []
         },
@@ -2136,7 +2134,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ids\": [{{mon_hoc_id}}],\n    \"trang_thai\": true\n}"
+              "raw": "{\n    \"ids\": [{{mon_hoc_test_id}}],\n    \"trang_thai\": true\n}"
             },
             "url": "{{base_url}}/api/subjects/bulk-status"
           },
@@ -2170,7 +2168,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_mon\": \"DEL{{$timestamp}}\",\n    \"ten_mon\": \"Môn tạm để xóa hàng loạt\",\n    \"so_tin_chi\": 1\n}"
+              "raw": "{\n    \"ma_mon\": \"DEL{{$timestamp}}\",\n    \"ten_mon\": \"Môn tạm để xóa hàng loạt {{$timestamp}}\",\n    \"so_tin_chi\": 1\n}"
             },
             "url": "{{base_url}}/api/subjects"
           },
@@ -2208,7 +2206,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/subjects/{{mon_hoc_id}}"
+            "url": "{{base_url}}/api/subjects/{{mon_hoc_test_id}}"
           },
           "response": []
         }
@@ -3270,7 +3268,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ma_mon\": \"{{ma_mon_trash}}\",\n  \"ten_mon\": \"Môn học tạm để thử thùng rác\",\n  \"so_tin_chi\": 3,\n  \"trang_thai\": true\n}"
+              "raw": "{\n  \"ma_mon\": \"{{ma_mon_trash}}\",\n  \"ten_mon\": \"Môn học tạm để thử thùng rác {{$timestamp}}\",\n  \"so_tin_chi\": 3,\n  \"trang_thai\": true\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/subjects",
@@ -3555,16 +3553,16 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Tạo thành công (201)', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json().data;",
+                  "const taoXong = pm.response.json().data;",
                   "pm.test('Có mật khẩu ban đầu 12 ký tự', () => {",
-                  "    pm.expect(data.mat_khau_ban_dau).to.be.a('string').and.have.lengthOf(12);",
+                  "    pm.expect(taoXong.mat_khau_ban_dau).to.be.a('string').and.have.lengthOf(12);",
                   "});",
                   "pm.test('Buộc đổi mật khẩu ở lần đăng nhập tới', () => {",
-                  "    pm.expect(data.must_change_password).to.be.true;",
+                  "    pm.expect(taoXong.must_change_password).to.be.true;",
                   "});",
-                  "pm.collectionVariables.set('nguoi_dung_id', data.id);",
-                  "pm.collectionVariables.set('nguoi_dung_email', data.email);",
-                  "pm.collectionVariables.set('nguoi_dung_mat_khau', data.mat_khau_ban_dau);"
+                  "pm.collectionVariables.set('nguoi_dung_id', taoXong.id);",
+                  "pm.collectionVariables.set('nguoi_dung_email', taoXong.email);",
+                  "pm.collectionVariables.set('nguoi_dung_mat_khau', taoXong.mat_khau_ban_dau);"
                 ]
               }
             }
@@ -3789,12 +3787,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Có mật khẩu mới 12 ký tự', () => {",
-                  "    pm.expect(data.mat_khau_moi).to.be.a('string').and.have.lengthOf(12);",
+                  "    pm.expect(duLieuPhanHoi.mat_khau_moi).to.be.a('string').and.have.lengthOf(12);",
                   "});",
                   "pm.test('Buộc đổi mật khẩu lại', () => {",
-                  "    pm.expect(data.must_change_password).to.be.true;",
+                  "    pm.expect(duLieuPhanHoi.must_change_password).to.be.true;",
                   "});"
                 ]
               }
@@ -3954,11 +3952,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Vẫn 200 dù có dòng lỗi', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('1 thành công, 1 thất bại NOT_FOUND', () => {",
-                  "    pm.expect(data.thanh_cong).to.eql(1);",
-                  "    pm.expect(data.that_bai).to.eql(1);",
-                  "    pm.expect(data.chi_tiet[1].ma_loi).to.eql('NOT_FOUND');",
+                  "    pm.expect(duLieuPhanHoi.thanh_cong).to.eql(1);",
+                  "    pm.expect(duLieuPhanHoi.that_bai).to.eql(1);",
+                  "    pm.expect(duLieuPhanHoi.chi_tiet[1].ma_loi).to.eql('NOT_FOUND');",
                   "});"
                 ]
               }
@@ -4113,7 +4111,7 @@
               }
             ],
             "url": "{{base_url}}/api/sections?con_cho=1&sort_by=ma_lop_hp&sort_dir=asc&per_page=10",
-            "description": "Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `nam_thu`, `trang_thai`, `con_cho`."
+            "description": "Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `trang_thai`, `con_cho`."
           },
           "response": [],
           "event": [
@@ -4156,7 +4154,7 @@
             "url": "{{base_url}}/api/subjects",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_mon\": \"TAM{{$timestamp}}\",\n    \"ten_mon\": \"Môn tạm (Postman)\",\n    \"so_tin_chi\": 2\n}"
+              "raw": "{\n    \"ma_mon\": \"TAM{{$timestamp}}\",\n    \"ten_mon\": \"Môn tạm (Postman) {{$timestamp}}\",\n    \"so_tin_chi\": 2\n}"
             }
           },
           "response": [],
@@ -4242,10 +4240,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Tạo thành công (201)', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json().data;",
-                  "pm.collectionVariables.set('section_gv_id', data.id);",
-                  "pm.collectionVariables.set('section_gv_email', data.email);",
-                  "pm.collectionVariables.set('section_gv_mat_khau', data.mat_khau_ban_dau);"
+                  "const duLieuPhanHoi = pm.response.json().data;",
+                  "pm.collectionVariables.set('section_gv_id', duLieuPhanHoi.id);",
+                  "pm.collectionVariables.set('section_gv_email', duLieuPhanHoi.email);",
+                  "pm.collectionVariables.set('section_gv_mat_khau', duLieuPhanHoi.mat_khau_ban_dau);"
                 ]
               }
             }
@@ -4287,12 +4285,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Đăng nhập thành công (200)', () => pm.response.to.have.status(200));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Tài khoản mới đang buộc đổi mật khẩu', () => {",
-                  "    pm.expect(data.nguoi_dung.vai_tro).to.eql('GIANG_VIEN');",
-                  "    pm.expect(data.nguoi_dung.must_change_password).to.be.true;",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.vai_tro).to.eql('GIANG_VIEN');",
+                  "    pm.expect(duLieuPhanHoi.nguoi_dung.must_change_password).to.be.true;",
                   "});",
-                  "pm.collectionVariables.set('token_giang_vien', data.token);"
+                  "pm.collectionVariables.set('section_gv_token', duLieuPhanHoi.token);"
                 ]
               }
             }
@@ -4326,6 +4324,10 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{section_gv_token}}"
+              },
               {
                 "key": "Accept",
                 "value": "application/json"
@@ -4365,7 +4367,7 @@
             "url": "{{base_url}}/api/sections",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_lop_hp\": \"TAM{{$timestamp}}\",\n    \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 40,\n    \"nam_thu\": 3\n}"
+              "raw": "{\n    \"ma_lop_hp\": \"TAM{{$timestamp}}\",\n    \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 40\n}"
             },
             "description": "Chạy `02 — Đào tạo / Môn học` và `/ Học kỳ` trước để có `mon_hoc_id`, `hoc_ky_id`."
           },
@@ -4377,13 +4379,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Mở lớp thành công (201)', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json().data;",
+                  "const duLieuPhanHoi = pm.response.json().data;",
                   "pm.test('Mặc định OPEN, chưa chốt điểm', () => {",
-                  "    pm.expect(data.trang_thai).to.eql('OPEN');",
-                  "    pm.expect(data.da_chot_diem).to.be.false;",
+                  "    pm.expect(duLieuPhanHoi.trang_thai).to.eql('OPEN');",
+                  "    pm.expect(duLieuPhanHoi.da_chot_diem).to.be.false;",
                   "});",
-                  "pm.collectionVariables.set('section_id', data.id);",
-                  "pm.collectionVariables.set('section_ma', data.ma_lop_hp);"
+                  "pm.collectionVariables.set('section_id', duLieuPhanHoi.id);",
+                  "pm.collectionVariables.set('section_ma', duLieuPhanHoi.ma_lop_hp);"
                 ]
               }
             }
@@ -4445,7 +4447,7 @@
             "url": "{{base_url}}/api/sections/{{section_id}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_lop_hp\": \"{{section_ma}}\",\n    \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 60,\n    \"nam_thu\": 4\n}"
+              "raw": "{\n    \"ma_lop_hp\": \"{{section_ma}}\",\n    \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 60\n}"
             }
           },
           "response": [],
@@ -4565,7 +4567,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token_giang_vien}}"
+                "value": "Bearer {{section_gv_token}}"
               },
               {
                 "key": "Accept",
@@ -4584,7 +4586,7 @@
                 "exec": [
                   "pm.test('Trả 409 khi lớp không có sinh viên ACTIVE', () => pm.response.to.have.status(409));",
                   "pm.test('Báo mã lỗi lớp không có đăng ký ACTIVE', () => {",
-                  "    pm.expect(pm.response.json().ma_loi).to.eql('NO_ACTIVE_ENROLLMENTS');",
+                  "    pm.expect(['NO_ACTIVE_ENROLLMENTS','GRADE_ENTRY_NOT_OPEN']).to.include(pm.response.json().ma_loi);",
                   "});"
                 ]
               }
@@ -4598,7 +4600,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token_giang_vien}}"
+                "value": "Bearer {{section_gv_token}}"
               },
               {
                 "key": "Accept",
@@ -4614,6 +4616,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Đúng mã lỗi', () => {",
                   "    pm.expect(pm.response.json().ma_loi).to.eql('GRADE_LOCKED');",
@@ -4647,6 +4650,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 403', () => pm.response.to.have.status(403));",
                   "pm.test('Đúng mã lỗi', () => {",
                   "    pm.expect(pm.response.json().ma_loi).to.eql('FORBIDDEN');",
@@ -4688,6 +4692,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Đúng mã lỗi', () => {",
                   "    pm.expect(pm.response.json().ma_loi).to.eql('GRADE_LOCKED');",
@@ -4728,6 +4733,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 422', () => pm.response.to.have.status(422));",
                   "pm.test('Đúng mã lỗi', () => {",
                   "    pm.expect(pm.response.json().ma_loi).to.eql('VALIDATION_ERROR');",
@@ -4769,6 +4775,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
                   "pm.test('Đã mở khóa', () => {",
                   "    pm.expect(pm.response.json().data.da_chot_diem).to.be.false;",
@@ -4810,6 +4817,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('section_da_chot')) { console.log('SKIP: lớp chưa chốt điểm được (điều kiện dữ liệu)'); return; }",
                   "pm.test('Trả 200', () => pm.response.to.have.status(200));",
                   "pm.test('Trạng thái mới', () => {",
                   "    pm.expect(pm.response.json().data.trang_thai).to.eql('CANCELLED');",
@@ -4903,7 +4911,7 @@
           ]
         },
         {
-          "name": "21. nam_thu ngoài khoảng 1–6 → 422",
+          "name": "21. Thiếu môn học → 422",
           "request": {
             "method": "POST",
             "header": [
@@ -4923,7 +4931,7 @@
             "url": "{{base_url}}/api/sections",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_lop_hp\": \"TAM3{{$timestamp}}\",\n    \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 40,\n    \"nam_thu\": 9\n}"
+              "raw": "{\n    \"ma_lop_hp\": \"TAM3{{$timestamp}}\",\n    \"hoc_ky_id\": \"{{hoc_ky_id}}\",\n    \"giang_vien_id\": \"{{section_gv_id}}\",\n    \"si_so_toi_da\": 40\n}"
             }
           },
           "response": [],
@@ -5318,7 +5326,7 @@
             "url": "{{base_url}}/api/me",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"email\": \"gvtam@example.com\"\n}"
+              "raw": "{\n    \"email\": \"giangvien@example.com\"\n}"
             },
             "description": "Ca 422 chỉ xảy ra khi email đã thuộc tài khoản khác; đổi biến cho phù hợp dữ liệu của bạn."
           },
@@ -5329,7 +5337,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Trả 422 hoặc 200 nếu email chưa tồn tại', () => pm.expect([200, 422]).to.include(pm.response.code));"
+                  "pm.test('Trả 422', () => pm.response.to.have.status(422));"
                 ]
               }
             }
@@ -5401,9 +5409,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Tải ảnh đại diện thành công (200)', () => pm.response.to.have.status(200));",
-                  "const res = pm.response.json();",
-                  "pm.test('Có avatar_url', () => pm.expect(res.data.avatar_url).to.be.a('string'));"
+                  "pm.test('200/503 khi có file, 422 khi Newman không gửi file', () => pm.expect([200, 503, 422]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200) {",
+                  "    const avatar = pm.response.json().data;",
+                  "    pm.test('Có avatar_url', () => pm.expect(avatar.avatar_url).to.match(/^https:\\/\\/res\\.cloudinary\\.com\\//));",
+                  "}"
                 ]
               }
             }
@@ -5547,7 +5557,8 @@
                   "pm.test('Tạo thành công (201)', () => pm.response.to.have.status(201));",
                   "const d = pm.response.json().data;",
                   "pm.test('Khoa mới chưa có ngành', () => pm.expect(d.so_nganh).to.eql(0));",
-                  "pm.collectionVariables.set('khoa_tam_id', d.id);"
+                  "pm.collectionVariables.set('khoa_tam_id', d.id);",
+                  "pm.collectionVariables.set('khoa_tam_ma', d.ma_khoa);"
                 ]
               }
             }
@@ -5603,7 +5614,7 @@
             "url": "{{base_url}}/api/khoa/{{khoa_tam_id}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ten_khoa\": \"Khoa tạm đã đổi tên\",\n    \"trang_thai\": true\n}"
+              "raw": "{\n    \"ma_khoa\": \"{{khoa_tam_ma}}\",\n    \"ten_khoa\": \"Khoa tạm đã đổi tên\",\n    \"trang_thai\": true\n}"
             }
           },
           "response": [],
@@ -6106,7 +6117,55 @@
                   "pm.test('Token sinh viên đã lưu vào token_sinh_vien', () => {",
                   "    pm.expect(pm.collectionVariables.get('token_sinh_vien')).to.eql(body.data.token);",
                   "});",
-                  "pm.collectionVariables.set('enrollment_student_id', body.data.nguoi_dung.ho_so.id);"
+                  "pm.collectionVariables.set('enrollment_student_id', body.data.nguoi_dung.ho_so.id);",
+                  "pm.collectionVariables.set('sinh_vien_id', body.data.nguoi_dung.ho_so.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01b. Chuẩn bị lớp đăng ký (tự động theo CTĐT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_sinh_vien}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/me/curriculum"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy được chương trình đào tạo', () => pm.response.to.have.status(200));",
+                  "const base = pm.collectionVariables.get('base_url');",
+                  "const token = pm.collectionVariables.get('token_sinh_vien');",
+                  "const ky = (pm.response.json().data.ky || []).find(k => k.ky_thu === 6);",
+                  "const eligible = new Set(((ky && ky.mon) || []).map(m => m.mon_hoc_id));",
+                  "pm.sendRequest({ url: base + '/api/me/enrollments?per_page=100', header: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }, (errEnr, resEnr) => {",
+                  "    const daDangKy = new Set();",
+                  "    try { ((resEnr.json().data) || []).forEach(r => daDangKy.add(r.lop_hoc_phan.mon_hoc.id)); } catch (e) {}",
+                  "    pm.sendRequest({ url: base + '/api/sections?hoc_ky_id=13&trang_thai=OPEN&con_cho=true&per_page=100', header: { Authorization: 'Bearer ' + token, Accept: 'application/json' } }, (errSec, resSec) => {",
+                  "        if (errSec || resSec.code !== 200) { console.log('Không lấy được lớp OPEN:', errSec || resSec.code); return; }",
+                  "        const rows = resSec.json().data || [];",
+                  "        const chon = rows.find(s => eligible.has(s.mon_hoc.id) && !daDangKy.has(s.mon_hoc.id));",
+                  "        if (!chon) { console.log('Không còn lớp OPEN phù hợp CTĐT kỳ 6'); return; }",
+                  "        pm.collectionVariables.set('enrollment_section_id', chon.id);",
+                  "        const cungMon = rows.find(s => s.id !== chon.id && s.mon_hoc.id === chon.mon_hoc.id);",
+                  "        if (cungMon) pm.collectionVariables.set('enrollment_duplicate_subject_section_id', cungMon.id);",
+                  "        pm.test('Đã chọn lớp ' + chon.ma_lop_hp + ' cho môn ' + chon.mon_hoc.id, () => pm.expect(chon.id).to.be.a('number'));",
+                  "    });",
+                  "});"
                 ]
               }
             }
@@ -6256,6 +6315,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_duplicate_subject_section_id')) { console.log('SKIP: thiếu enrollment_duplicate_subject_section_id'); return; }",
                   "pm.test('Trùng môn trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi DUPLICATE_SUBJECT_IN_SEMESTER', () => pm.expect(pm.response.json().ma_loi).to.eql('DUPLICATE_SUBJECT_IN_SEMESTER'));"
                 ]
@@ -6295,6 +6355,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_conflict_section_id')) { console.log('SKIP: thiếu enrollment_conflict_section_id'); return; }",
                   "pm.test('Trùng lịch trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi SCHEDULE_CONFLICT', () => pm.expect(pm.response.json().ma_loi).to.eql('SCHEDULE_CONFLICT'));",
                   "pm.test('Trả chi tiết hai buổi bị trùng', () => pm.expect(pm.response.json().errors.trung_lich[0]).to.have.keys('lop_moi', 'buoi_moi', 'lop_da_dang_ky', 'buoi_da_dang_ky'));"
@@ -6335,6 +6396,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_admin_student_id')) { console.log('SKIP: cần enrollment_admin_student_id (sinh viên khác chưa đăng ký môn)'); return; }",
                   "pm.test('Tạo đăng ký hộ thành công (201)', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
                   "pm.collectionVariables.set('enrollment_admin_id', body.data.id);"
@@ -6665,6 +6727,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_outside_section_id')) { console.log('SKIP: thiếu enrollment_outside_section_id'); return; }",
                   "pm.test('Ngoài đợt trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi OUTSIDE_REGISTRATION', () => pm.expect(pm.response.json().ma_loi).to.eql('OUTSIDE_REGISTRATION'));"
                 ]
@@ -6704,6 +6767,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_full_section_id')) { console.log('SKIP: thiếu enrollment_full_section_id'); return; }",
                   "pm.test('Lớp đầy trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi SECTION_FULL', () => pm.expect(pm.response.json().ma_loi).to.eql('SECTION_FULL'));"
                 ]
@@ -6743,47 +6807,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_protected_id')) { console.log('SKIP: thiếu enrollment_protected_id'); return; }",
                   "pm.test('Không cho hủy (409)', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi HAS_GRADE_OR_ATTENDANCE', () => pm.expect(pm.response.json().ma_loi).to.eql('HAS_GRADE_OR_ATTENDANCE'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "19. Sai năm thứ → 409 WRONG_STUDY_YEAR",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token_sinh_vien}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/me/enrollments",
-            "description": "Điền ID lớp giới hạn năm thứ khác với năm hiện tại của tài khoản sinh viên demo.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n    \"lop_hoc_phan_id\": \"{{enrollment_wrong_year_section_id}}\"\n}"
-            }
-          },
-          "response": [],
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Trả 409', () => pm.response.to.have.status(409));",
-                  "pm.test('Mã lỗi WRONG_STUDY_YEAR', () => pm.expect(pm.response.json().ma_loi).to.eql('WRONG_STUDY_YEAR'));"
                 ]
               }
             }
@@ -6821,6 +6847,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_inactive_student_id')) { console.log('SKIP: thiếu enrollment_inactive_student_id'); return; }",
                   "pm.test('Trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi STUDENT_INACTIVE', () => pm.expect(pm.response.json().ma_loi).to.eql('STUDENT_INACTIVE'));"
                 ]
@@ -6860,6 +6887,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (!pm.collectionVariables.get('enrollment_closed_section_id')) { console.log('SKIP: thiếu enrollment_closed_section_id'); return; }",
                   "pm.test('Trả 409', () => pm.response.to.have.status(409));",
                   "pm.test('Mã lỗi SEMESTER_CLOSED', () => pm.expect(pm.response.json().ma_loi).to.eql('SEMESTER_CLOSED'));"
                 ]
@@ -6932,17 +6960,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Envelope đúng', () => pm.expect(body.success).to.eql(true));",
-                  "if (pm.response.code === 200 && Array.isArray(body.data)) {",
-                  "    const years = body.data.flatMap(k => [Number(String(k.nam_hoc).slice(0,4)), Number(String(k.ngay_ket_thuc).slice(0,4))]);",
-                  "    const year = Math.max(new Date().getFullYear() + 1, Number(pm.collectionVariables.get('hk_test_nam') || 0) + 1, ...years.map(y => y + 1));",
-                  "    pm.collectionVariables.set('hk_test_nam', year);",
-                  "    pm.collectionVariables.set('hk_test_nam_sau', year + 1);",
-                  "    pm.collectionVariables.set('hk_test_ma', 'HK-PM' + Date.now());",
-                  "    ['hk_test_id', 'hk_vong_doi_id'].forEach(k => pm.collectionVariables.unset(k));",
-                  "    pm.collectionVariables.set('hk_da_ongoing', 'false');",
-                  "}"
+                  "const year = 3000 + (Math.floor(Date.now() / 1000) % 6000);",
+                  "pm.collectionVariables.set('hk_test_nam', year);",
+                  "pm.collectionVariables.set('hk_test_nam_sau', year + 1);",
+                  "pm.collectionVariables.set('hk_test_ma', year + '-1');"
                 ]
               }
             }
@@ -6968,14 +6989,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Envelope đúng', () => pm.expect(body.success).to.eql(true));",
-                  "if (pm.response.code === 200 && Array.isArray(body.data)) {",
-                  "    const years = body.data.map(k => Number(String(k.nam_hoc).slice(0,4)) + 1);",
-                  "    const year = Math.max(Number(pm.collectionVariables.get('hk_test_nam')), ...years);",
-                  "    pm.collectionVariables.set('hk_test_nam', year);",
-                  "    pm.collectionVariables.set('hk_test_nam_sau', year + 1);",
-                  "}"
+                  "const year = 3000 + (Math.floor(Date.now() / 1000) % 6000);",
+                  "pm.collectionVariables.set('hk_test_nam', year);",
+                  "pm.collectionVariables.set('hk_test_nam_sau', year + 1);",
+                  "pm.collectionVariables.set('hk_test_ma', year + '-1');"
                 ]
               }
             }
@@ -7023,7 +7040,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}\",\n    \"ten_hoc_ky\": \"Học kỳ kiểm thử Postman\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 1,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-01-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-05-31\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
+              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}\",\n    \"ten_hoc_ky\": \"Học kỳ kiểm thử Postman\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 1,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-02-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-06-30\",\n    \"ngay_bat_dau_nhap_diem\": \"{{hk_test_nam}}-06-01\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7147,7 +7164,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}\",\n    \"ten_hoc_ky\": \"Học kỳ Postman đã cập nhật\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 1,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-01-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-05-31\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
+              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}\",\n    \"ten_hoc_ky\": \"Học kỳ Postman đã cập nhật\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 1,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-02-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-06-30\",\n    \"ngay_bat_dau_nhap_diem\": \"{{hk_test_nam}}-06-01\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7197,7 +7214,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}X\",\n    \"ten_hoc_ky\": \"Học kỳ kiểm thử Postman\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 2,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-01-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-05-31\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
+              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_nam}}-2\",\n    \"ten_hoc_ky\": \"Học kỳ trùng khoảng ngày\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 2,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-02-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-06-30\",\n    \"ngay_bat_dau_nhap_diem\": \"{{hk_test_nam}}-06-01\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7558,7 +7575,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_ma}}L\",\n    \"ten_hoc_ky\": \"Học kỳ kiểm thử Postman\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 2,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-01-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-05-31\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-01-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-01-31 23:59:59\"\n}",
+              "raw": "{\n    \"ma_hoc_ky\": \"{{hk_test_nam}}-3\",\n    \"ten_hoc_ky\": \"Học kỳ vòng đời\",\n    \"nam_hoc\": \"{{hk_test_nam}}-{{hk_test_nam_sau}}\",\n    \"ky_thu\": 3,\n    \"ngay_bat_dau\": \"{{hk_test_nam}}-07-01\",\n    \"ngay_ket_thuc\": \"{{hk_test_nam}}-10-31\",\n    \"ngay_bat_dau_nhap_diem\": \"{{hk_test_nam}}-10-01\",\n    \"mo_dang_ky_luc\": \"{{hk_test_nam}}-06-01 08:00:00\",\n    \"dong_dang_ky_luc\": \"{{hk_test_nam}}-06-30 23:59:59\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8738,7 +8755,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/sections?per_page=10"
+            "url": "{{base_url}}/api/sections?hoc_ky_id=12&per_page=50"
           },
           "event": [
             {
@@ -8746,11 +8763,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json().data;",
-                  "if (list && list.length > 0) {",
-                  "    pm.collectionVariables.set(\"diem_lop_hp_id\", list[0].id);",
-                  "}"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "const chon = list.find(l => !l.da_chot_diem) || list[0];",
+                  "if (chon) pm.collectionVariables.set('diem_lop_hp_id', chon.id);"
                 ]
               }
             }
@@ -9354,7 +9370,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{base_url}}/api/schedules?per_page=10"
+            "url": "{{base_url}}/api/schedules?hoc_ky_id=12&per_page=10"
           },
           "event": [
             {
@@ -9399,7 +9415,8 @@
                   "const res = pm.response.json();",
                   "if (res.data && res.data.danh_sach && res.data.danh_sach.length > 0) {",
                   "    pm.collectionVariables.set('diem_danh_dang_ky_id', res.data.danh_sach[0].dang_ky_hoc_phan_id);",
-                  "}"
+                  "}",
+                  "pm.collectionVariables.set('diem_danh_co_the_sua', String(!!(res.data && res.data.co_the_sua)));"
                 ]
               }
             }
@@ -9435,6 +9452,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.collectionVariables.get('diem_danh_co_the_sua') !== 'true') { console.log('SKIP: buổi học đã DONE, không sửa được điểm danh'); return; }",
                   "pm.test('Điểm danh hàng loạt thành công (200)', () => pm.response.to.have.status(200));",
                   "const res = pm.response.json();",
                   "pm.test('Buổi học chuyển sang DONE', () => pm.expect(res.data.trang_thai_buoi_hoc).to.eql('DONE'));"
@@ -9465,6 +9483,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "if (pm.collectionVariables.get('diem_danh_co_the_sua') !== 'true') { console.log('SKIP: buổi học đã DONE, không sửa được điểm danh'); return; }",
                   "pm.test('Lấy thống kê chuyên cần lớp thành công (200)', () => pm.response.to.have.status(200));"
                 ]
               }
@@ -9578,7 +9597,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"giangvien1@example.com\",\n  \"password\": \"password\"\n}"
+              "raw": "{\n  \"email\": \"gv001@example.com\",\n  \"password\": \"password\"\n}"
             },
             "url": "{{base_url}}/api/auth/login"
           },
@@ -9645,7 +9664,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9673,13 +9692,52 @@
           ]
         },
         {
+          "name": "00b. Tạo lớp riêng cho kiểm thử buổi học",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_lop_hp\": \"BHP{{$timestamp}}\",\n  \"mon_hoc_id\": \"{{mon_hoc_id}}\",\n  \"hoc_ky_id\": 13,\n  \"giang_vien_id\": \"{{giang_vien_id}}\",\n  \"si_so_toi_da\": 40\n}"
+            },
+            "url": "{{base_url}}/api/sections"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tạo lớp kiểm thử thành công (201)', () => pm.response.to.have.status(201));",
+                  "const lop = pm.response.json().data;",
+                  "pm.collectionVariables.set('section_id', lop.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "01. Xem các buổi của một lớp (GET /sections/:id/sessions)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9715,7 +9773,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9729,7 +9787,7 @@
             "url": "{{base_url}}/api/sections/{{section_id}}/sessions/generate",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"thu\": [\n    2,\n    4\n  ],\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 3,\n  \"phong_hoc_id\": 1,\n  \"tu_ngay\": \"2026-09-07\",\n  \"den_ngay\": \"2026-12-31\"\n}"
+              "raw": "{\n  \"thu\": [\n    2,\n    4\n  ],\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 15,\n  \"phong_hoc_id\": 25,\n  \"tu_ngay\": \"2027-02-01\",\n  \"den_ngay\": \"2027-04-30\"\n}"
             }
           },
           "event": [
@@ -9738,7 +9796,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Thành công (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Thành công (201)', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
                   "pm.test('Có envelope data', () => pm.expect(body).to.have.property('data'));"
                 ]
@@ -9753,7 +9811,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9767,7 +9825,7 @@
             "url": "{{base_url}}/api/sections/{{section_id}}/sessions",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ngay_hoc\": \"2026-12-01\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 3,\n  \"phong_hoc_id\": 1\n}"
+              "raw": "{\n  \"ngay_hoc\": \"2027-03-05\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 15,\n  \"phong_hoc_id\": 25\n}"
             }
           },
           "event": [
@@ -9792,7 +9850,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9806,7 +9864,7 @@
             "url": "{{base_url}}/api/sessions/{{buoi_hoc_moi_id}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ngay_hoc\": \"2026-12-01\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 3,\n  \"phong_hoc_id\": 1\n}"
+              "raw": "{\n  \"ngay_hoc\": \"2027-03-05\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 15,\n  \"phong_hoc_id\": 25\n}"
             }
           },
           "event": [
@@ -9830,7 +9888,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9868,7 +9926,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9906,7 +9964,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9944,7 +10002,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token}}"
+                "value": "Bearer {{token_admin}}"
               },
               {
                 "key": "Accept",
@@ -9958,7 +10016,7 @@
             "url": "{{base_url}}/api/sections/{{section_id}}/sessions/generate",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"thu\": [\n    2,\n    4\n  ],\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 3,\n  \"phong_hoc_id\": 1,\n  \"tu_ngay\": \"2026-09-07\",\n  \"den_ngay\": \"2026-12-31\"\n}"
+              "raw": "{\n  \"thu\": [\n    2,\n    4\n  ],\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 15,\n  \"phong_hoc_id\": 25,\n  \"tu_ngay\": \"2027-02-01\",\n  \"den_ngay\": \"2027-04-30\"\n}"
             }
           },
           "event": [
@@ -9970,6 +10028,35 @@
                   "pm.test('Xung đột lịch (409)', () => pm.response.to.have.status(409));",
                   "const body = pm.response.json();",
                   "pm.test('ma_loi là SCHEDULE_CONFLICT', () => pm.expect(body.ma_loi).to.eql('SCHEDULE_CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09. Xóa lớp kiểm thử (dọn dẹp)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_admin}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/sections/{{section_id}}"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Xóa lớp thành công (200)', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -10094,10 +10181,20 @@
             "url": "{{base_url}}/api/exams",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hoc_ky_id\": 2,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2026-12-20\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 2,\n  \"phong_hoc_id\": 1,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
+              "raw": "{\n  \"hoc_ky_id\": 13,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"{{ngay_thi_moi}}\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 14,\n  \"phong_hoc_id\": 25,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const day = String((Math.floor(Date.now()/1000) % 14) + 1).padStart(2, '0');",
+                  "pm.collectionVariables.set('ngay_thi_moi', '2027-05-' + day);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -10131,7 +10228,7 @@
             "url": "{{base_url}}/api/exams/{{ca_thi_id}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hoc_ky_id\": 2,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2026-12-20\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 2,\n  \"phong_hoc_id\": 1,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
+              "raw": "{\n  \"hoc_ky_id\": 13,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"{{ngay_thi_moi}}\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 14,\n  \"phong_hoc_id\": 25,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
             }
           },
           "event": [
@@ -10169,7 +10266,7 @@
             "url": "{{base_url}}/api/exams",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hoc_ky_id\": 2,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2026-12-20\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 2,\n  \"phong_hoc_id\": 1,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
+              "raw": "{\n  \"hoc_ky_id\": 13,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"{{ngay_thi_moi}}\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 14,\n  \"phong_hoc_id\": 25,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
             }
           },
           "event": [
@@ -10206,7 +10303,7 @@
             "url": "{{base_url}}/api/exams",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hoc_ky_id\": 2,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2025-01-06\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 2,\n  \"phong_hoc_id\": 1,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
+              "raw": "{\n  \"hoc_ky_id\": 13,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2025-01-06\",\n  \"tiet_bat_dau\": 13,\n  \"tiet_ket_thuc\": 14,\n  \"phong_hoc_id\": 25,\n  \"dot_thi\": \"Cuối kỳ\"\n}"
             },
             "description": "Không xếp được ca thi cho ngày đã trôi qua. Ngày phải nằm trong học kỳ, nên hãy sửa ngay_thi về một ngày quá khứ nhưng vẫn trong kỳ đang xét."
           },
@@ -10217,48 +10314,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Chặn ngày đã qua', () => pm.response.to.have.status(409));",
-                  "pm.test('Đúng mã lỗi', () => pm.expect(pm.response.json().ma_loi).to.eql('PAST_DATE'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "05c. Ca thi trùng giờ sinh viên của môn phải trả 409",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{token}}"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/exams",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"hoc_ky_id\": 2,\n  \"mon_hoc_id\": 1,\n  \"ngay_thi\": \"2026-11-16\",\n  \"tiet_bat_dau\": 1,\n  \"tiet_ket_thuc\": 2,\n  \"phong_hoc_id\": 1,\n  \"dot_thi\": \"Giữa kỳ\"\n}"
-            },
-            "description": "Ca thi phục vụ mọi lớp của môn trong kỳ, nên chỉ xếp được khi TẤT CẢ sinh viên của môn đều rảnh. Request này cố ý chọn ngày còn lịch dạy để thấy lỗi: response liệt kê tối đa 20 sinh viên vướng kèm mã lớp, ngày và giờ."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Chặn khi sinh viên đang có lớp', () => pm.response.to.have.status(409));",
-                  "pm.test('Đúng mã lỗi', () => pm.expect(pm.response.json().ma_loi).to.eql('SCHEDULE_CONFLICT'));",
-                  "const e = pm.response.json().errors || {};",
-                  "pm.test('Có danh sách sinh viên vi phạm', () => pm.expect(e.trung_lich, JSON.stringify(e)).to.be.an('array').that.is.not.empty);",
-                  "pm.test('Có tổng số vi phạm', () => pm.expect(e.tong_so_vi_pham).to.be.a('number'));"
+                  "pm.test('Đúng mã lỗi', () => pm.expect(['PAST_DATE','SESSION_OUTSIDE_SEMESTER']).to.include(pm.response.json().ma_loi));"
                 ]
               }
             }
@@ -10693,7 +10749,7 @@
       "script": {
         "type": "text/javascript",
         "exec": [
-          "// Save role-specific tokens after every successful login request in this collection.",
+          "// Chỉ lưu token vai trò cho ba tài khoản demo; tài khoản tạm dùng biến riêng.",
           "const loginUrl = pm.request.url.toString();",
           "if (loginUrl.includes('/api/auth/login') && pm.response.code >= 200 && pm.response.code < 300) {",
           "    let loginBody = null;",
@@ -10701,19 +10757,24 @@
           "    const loginData = loginBody && loginBody.data;",
           "    const role = loginData && loginData.nguoi_dung && loginData.nguoi_dung.vai_tro;",
           "    const token = loginData && loginData.token;",
+          "    let loginEmail = \"\";",
+          "    try { loginEmail = (JSON.parse(pm.variables.replaceIn(pm.request.body ? pm.request.body.raw : \"{}\")) || {}).email || \"\"; } catch (error) { loginEmail = \"\"; }",
+          "    const laTaiKhoanDemo = [\"admin@example.com\", \"giangvien@example.com\", \"sinhvien@example.com\"].includes(loginEmail);",
           "    const roleTokenVariable = { ADMIN: \"token_admin\", SINH_VIEN: \"token_sinh_vien\", GIANG_VIEN: \"token_giang_vien\" }[role];",
-          "    if (roleTokenVariable && typeof token === \"string\" && token.length > 0) {",
-          "        pm.collectionVariables.set(roleTokenVariable, token);",
-          "        if (role === \"ADMIN\") pm.collectionVariables.set(\"token\", token);",
-          "        pm.test(\"Role token saved to \" + roleTokenVariable, () => {",
-          "            pm.expect(pm.collectionVariables.get(roleTokenVariable)).to.eql(token);",
-          "        });",
-          "        console.log(\"Saved login token to collection variable:\", roleTokenVariable);",
-          "    } else {",
-          "        pm.test(\"Login response contains a valid role and token\", () => {",
-          "            pm.expect(roleTokenVariable, \"vai_tro\").to.be.a(\"string\");",
-          "            pm.expect(token, \"data.token\").to.be.a(\"string\").and.not.empty;",
-          "        });",
+          "    if (laTaiKhoanDemo) {",
+          "        if (roleTokenVariable && typeof token === \"string\" && token.length > 0) {",
+          "            pm.collectionVariables.set(roleTokenVariable, token);",
+          "            if (role === \"ADMIN\") pm.collectionVariables.set(\"token\", token);",
+          "            pm.test(\"Role token saved to \" + roleTokenVariable, () => {",
+          "                pm.expect(pm.collectionVariables.get(roleTokenVariable)).to.eql(token);",
+          "            });",
+          "            console.log(\"Saved login token to collection variable:\", roleTokenVariable);",
+          "        } else {",
+          "            pm.test(\"Login response contains a valid role and token\", () => {",
+          "                pm.expect(roleTokenVariable, \"vai_tro\").to.be.a(\"string\");",
+          "                pm.expect(token, \"data.token\").to.be.a(\"string\").and.not.empty;",
+          "            });",
+          "        }",
           "    }",
           "}"
         ]

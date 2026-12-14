@@ -132,6 +132,7 @@ export class LopHocPhanService {
       diem_chuyen_can: row.diem_chuyen_can,
       diem_giua_ky: row.diem_giua_ky,
       diem_cuoi_ky: row.diem_cuoi_ky,
+      ...(row.chi_nhap_diem_tong_ket ? { diem_tong_ket: row.diem_tong_ket } : {}),
     }));
     return this.http
       .put<{ data: DongDiem[] }>(`${this.goc}/sections/${id}/grades`, {
@@ -226,6 +227,8 @@ export interface SinhVienLop {
 export interface DongDiem {
   dang_ky_hoc_phan_id: number;
   sinh_vien: SinhVienLop;
+  loai_hoc_phan?: 'LY_THUYET' | 'THUC_HANH' | 'DO_AN' | 'THUC_TAP';
+  chi_nhap_diem_tong_ket?: boolean;
   diem_chuyen_can: number | null;
   diem_giua_ky: number | null;
   diem_cuoi_ky: number | null;
@@ -234,10 +237,15 @@ export interface DongDiem {
   xep_loai: string | null;
   quy_doi_diem_id?: number | null;
   diem_he_4: number | null;
+  duoc_du_thi?: boolean | null;
+  so_tiet_vang?: number;
+  so_tiet_vang_toi_da?: number | null;
+  ly_do_cam_thi?: string | null;
 }
 export interface DiemNhap {
   dang_ky_hoc_phan_id: number;
   diem_chuyen_can: number | null;
   diem_giua_ky: number | null;
   diem_cuoi_ky: number | null;
+  diem_tong_ket?: number | null;
 }

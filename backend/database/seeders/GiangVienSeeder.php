@@ -22,10 +22,8 @@ class GiangVienSeeder extends Seeder
         $ho = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô'];
         $dem = ['Văn', 'Thị', 'Minh', 'Quang', 'Hữu', 'Thanh', 'Ngọc', 'Đức', 'Thu', 'Anh'];
         $ten = ['An', 'Bình', 'Cường', 'Dũng', 'Hà', 'Hải', 'Hùng', 'Lan', 'Linh', 'Mai', 'Nam', 'Phúc', 'Quân', 'Sơn', 'Trang', 'Tú', 'Vinh', 'Yến'];
-        $chuyenMon = ['Công nghệ phần mềm', 'Hệ thống thông tin', 'Khoa học máy tính', 'Mạng và truyền thông', 'An toàn thông tin'];
-
-        // ADR-020: giảng viên gắn ngành bằng khóa ngoại, không còn cột chuỗi chuyên môn.
-        $idNganhTheoTen = Nganh::query()->pluck('id', 'ten_nganh');
+        // ADR-020: giảng viên gắn ngành bằng khóa ngoại từ danh mục Nganh.
+        $nganhIds = Nganh::query()->orderBy('id')->pluck('id')->all();
 
         $matKhauChung = Hash::make('password');
         $bayGio = now();
@@ -56,7 +54,7 @@ class GiangVienSeeder extends Seeder
                 'ho_ten' => $hoTen,
                 'email' => $email,
                 'so_dien_thoai' => '09'.str_pad((string) (10000000 + $i), 8, '0', STR_PAD_LEFT),
-                'nganh_id' => $idNganhTheoTen[$chuyenMon[$i % count($chuyenMon)]] ?? null,
+                'nganh_id' => $nganhIds !== [] ? $nganhIds[$i % count($nganhIds)] : null,
                 'trang_thai' => true,
                 'created_at' => $bayGio,
                 'updated_at' => $bayGio,
@@ -83,7 +81,7 @@ class GiangVienSeeder extends Seeder
             'ho_ten' => 'Nguyễn Văn Giảng',
             'email' => 'giangvien@example.com',
             'so_dien_thoai' => '0900000000',
-            'nganh_id' => $idNganhTheoTen['Công nghệ phần mềm'] ?? null,
+            'nganh_id' => $nganhIds[0] ?? null,
             'user_id' => $demoUser->id,
             'trang_thai' => true,
             'created_at' => $bayGio,

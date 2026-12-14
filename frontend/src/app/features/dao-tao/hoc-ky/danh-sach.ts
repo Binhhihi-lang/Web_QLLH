@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
 import { HocKy, TrangThaiHocKy } from '@core/models/dao-tao.model';
 import { PageMeta } from '@core/mock/mock-response';
@@ -87,7 +88,7 @@ type HanhDong = { loai: 'trang-thai'; hocKy: HocKy; trangThai: TrangThaiHocKy } 
             <option value="">Tất cả</option>
             <option value="1">Kỳ 1</option>
             <option value="2">Kỳ 2</option>
-            <option value="3">Kỳ hè</option>
+            <option value="3">Học kỳ 3</option>
           </select>
         </label>
         <label class="loc">
@@ -388,6 +389,7 @@ export class HocKyDanhSach {
   private readonly service = inject(HocKyService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
   private readonly destroyRef = inject(DestroyRef);
   private namHocTimer: ReturnType<typeof setTimeout> | null = null;
@@ -400,16 +402,24 @@ export class HocKyDanhSach {
   readonly loiXacNhan = signal('');
   readonly rows = signal<HocKy[]>([]);
   readonly meta = signal<PageMeta | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locNamHoc = signal('');
-  readonly locKyThu = signal('');
-  readonly locTrangThai = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locNamHoc = signal(docQueryString(this.route, 'nam_hoc'));
+  readonly locKyThu = signal(docQueryString(this.route, 'ky_thu'));
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly hanhDong = signal<HanhDong | null>(null);
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_hoc_ky', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ngay_bat_dau'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'desc') === 'asc' ? 'asc' : 'desc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', namHoc: '', kyThu: '', trangThai: '' });
-  private trang = 1;
-  private coTrang: 10 | 25 | 50 | 100 = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    namHoc: docQueryString(this.route, 'nam_hoc'),
+    kyThu: docQueryString(this.route, 'ky_thu'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang: 10 | 25 | 50 | 100 = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]) as 10 | 25 | 50 | 100;
 
   readonly cot = computed<CotBang<HocKy>[]>(() => [
     { khoa: 'ma_hoc_ky', nhan: 'Mã học kỳ', sap_xep: true, rong: '125px' },
@@ -439,6 +449,16 @@ export class HocKyDanhSach {
     this.loiThaoTac.set('');
     const sort = this.sapXepHienTai();
     const filter = this.boLoc();
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: filter.tuKhoa,
+      nam_hoc: filter.namHoc,
+      ky_thu: filter.kyThu,
+      trang_thai: filter.trangThai,
+      sort_by: sort.sort_by === 'ngay_bat_dau' ? null : sort.sort_by,
+      sort_dir: sort.sort_dir === 'desc' ? null : sort.sort_dir,
+    });
     this.service
       .layDanhSach({
         page: this.trang,
@@ -534,7 +554,7 @@ export class HocKyDanhSach {
   }
 
   nhanKyThu(kyThu: number): string {
-    return kyThu === 3 ? 'Học kỳ hè' : `Học kỳ ${kyThu}`;
+    return `Học kỳ ${kyThu}`;
   }
 
   nhanTrangThai(trangThai: TrangThaiHocKy): string {

@@ -1,8 +1,9 @@
 # 09 — Kiến trúc hệ thống QLLH
 
 **Phiên bản:** 1.0 · **Ngày đo:** 2026-11-09 · **Nhánh:** `feature/dashboard-ba-vai-tro`
+> **Cập nhật 2026-12-13:** số liệu §1–§10 đo ngày 2026-11-09/26, mang tính lịch sử. Số liệu và phát hiện hiện tại nằm ở **§12**.
 **Phạm vi:** kiến trúc triển khai thực tế (đọc từ code + DB thật), không phải kiến trúc đề xuất.
-Mọi số liệu dưới đây **đo được**; cách đo ghi ở §10. Bản trực quan: [`09-kien-truc-he-thong.html`](09-kien-truc-he-thong.html).
+Mọi số liệu dưới đây **đo được**; cách đo ghi ở §10.
 
 ---
 
@@ -773,7 +774,7 @@ Basic auth: không dùng. Xác thực 100% Bearer token.
 | Chỉ số | Số đo | Ghi chú |
 |---|---:|---|
 | Dòng Markdown trong `docs/` | 6.319 | Không tính file 09 này (tự nó 872 dòng) |
-| `openapi.yaml` | 68 path | Máy đọc |
+| `openapi.yaml` | 103 path / 151 operation | Máy đọc |
 | Postman | 74 request | Chưa cập nhật sau đợt lịch học/lịch thi |
 | ADR | 22 | `docs/07-decisions.md` (ADR-001 → ADR-022) |
 
@@ -881,7 +882,8 @@ SELECT TABLE_NAME FROM information_schema.COLUMNS
 
 1. **Tầng Middleware (`backend/bootstrap/app.php` & `routes/api.php`):**
    - `SetApiLocale` (nhóm `api`): đặt ngôn ngữ trả về (`vi`).
-   - `throttle:5,1` (trên `POST /api/auth/login`): chống brute-force mật khẩu (**429 TOO_MANY_REQUESTS**).
+   - `throttle:api` (nhóm `api`, mọi request): 120 request/phút theo user hoặc IP (**429 TOO_MANY_REQUESTS**).
+   - `throttle:dang-nhap` (trên `POST /api/auth/login`): 5 lần/phút/IP ở production, 60 lần/phút ở môi trường khác — chống brute-force nhưng không chặn bộ Newman.
    - `auth:sanctum`: xác thực Bearer token 7 ngày (**401 UNAUTHENTICATED** nếu thiếu/hết hạn).
    - `tai.khoan.hoat.dong` (`CheckTaiKhoanHoatDong`): kiểm tra `trang_thai` / `deleted_at` khi dùng trực tiếp (hoặc thu hồi token khi Admin khóa tài khoản — **403 ACCOUNT_LOCKED**).
    - `doi.mat.khau` (`YeuCauDoiMatKhau`): khi `must_change_password = true`, chỉ cho phép đi qua `/api/auth/me`, `/api/auth/change-password`, `/api/auth/logout`; các API khác trả **403 MUST_CHANGE_PASSWORD**.
@@ -897,6 +899,49 @@ SELECT TABLE_NAME FROM information_schema.COLUMNS
 - **Cơ sở dữ liệu (MySQL 8.4.11, 21 bảng nghiệp vụ, InnoDB):** Tốt ở khía cạnh toàn vẹn (`54` khóa ngoại, `22` unique gồm `5` unique ghép, `82` index, soft-delete đồng bộ 13 bảng). Điểm cần tối ưu thêm khi tăng tải: bổ sung `3` index còn thiếu cho dashboard (`docs/03-data-model.md` §5.7), gom query để giảm số truy vấn cho dashboard sinh viên (P3) và bỏ N+1 khi đọc chuyên cần từ bảng `diem_danh` 86k dòng (S4).
 - **Kiến trúc Backend (Laravel 13 REST + Controller mỏng + Service + Policy + Resource):** Ranh giới phân tầng rõ ràng, dễ bảo trì và mở rộng module mới nhờ `LoiNghiepVu`, `ApiResponseTrait`, và phân quyền hai lớp. Điểm kỹ thuật cần xử lý theo lộ trình mục §9: dọn route trùng ở `/semesters` (S1), gộp logic trùng lịch về một nơi dùng `ScheduleService` (S3), chuyển transaction rải rác ở 3 controller về Service (G5).
 - **Kiến trúc Frontend (Angular 22 Standalone + Signals + Route-based Lazy Loading):** Tổ chức sạch theo `core/` (auth, interceptors, guards, layout, mock), `shared/ui/` (component tái sử dụng + `AppToastService`), `features/` và `routes/` tách nhóm sở hữu nên dễ bảo trì & phát triển song song. Điểm cần tối ưu thêm về hiệu năng runtime: bật `ChangeDetectionStrategy.OnPush` rộng rãi (mới `4/85` component), tách bundle Material / dùng `@defer` (đưa initial bundle từ ~588 kB về dưới budget 500 kB), và cấu hình `fileReplacements` cho `environment.prod.ts` (P1, S6–S9).
+
+---
+
+## 12. Cập nhật kiến trúc & số đo (2026-12-13)
+
+### 12.1. Phạm vi mới so với bản 2026-11
+- Phân loại học phần `mon_hoc.loai_hoc_phan` (`LY_THUYET`/`THUC_HANH`/`DO_AN`/`THUC_TAP`); Đồ án/Thực tập chỉ nhập `diem_tong_ket`; Thực tập không có lịch/phòng.
+- Cảnh báo cấm thi theo `cau_hinh` `diem.ty_le_vang_cam_thi` (mặc định 20%, chỉ tính vắng không phép).
+- CTĐT K71 theo tín chỉ tối thiểu, nhóm tự chọn (`chuong_trinh_mon.loai_mon`, `nhom_tu_chon`, `to_hop_tu_chon`).
+- Thông báo lưu DB + FE polling 30 giây (dừng khi tab ẩn); endpoint `/api/notifications/unread-count`.
+- Chặn đăng ký: `SUBJECT_IN_PROGRESS`, `SUBJECT_ALREADY_PASSED` (đã xong CTĐT), `UNRESOLVED_DEBT_FOR_THESIS`.
+- Quy tắc chi tiết: `docs/14`; số hiệu BR: `docs/01` §6 (BR-35…BR-39).
+
+### 12.2. Số đo hiện tại
+| Hạng mục | Số đo |
+|---|---|
+| Route | **156** (151 `/api/*` + `/up`, Sanctum, storage) |
+| Dữ liệu seed local | 5.455 users · 5.401 SV · 223 môn · 1.878 lớp HP · 83.519 đăng ký · 76.965 điểm · **1.407.583 điểm danh** |
+| PHPUnit | **385 test · 373 pass · 12 skip · 2.532 assertion** (~197 s, SQLite in-memory) |
+| Frontend spec | 83 file `.spec.ts` — **495 test pass** (Vitest, 2026-12-13) |
+| Postman | **268 request · 475 assertion · 512 test-script — 0 fail** (Newman 2026-12-13). Một số ca phụ thuộc dữ liệu (vòng đời chốt điểm, đăng ký hộ, sửa điểm danh buổi đã DONE) tự skip khi thiếu tiền đề; các mã lỗi tương ứng đã được PHPUnit phủ |
+| `/api/me/grades` | **10 query**, ~459 ms với MySQL Docker local; ~2,1 s khi DB Aiven ở xa |
+| RTT DB | 285 ms/query (Aiven) → 36,7 ms/query (Docker local; ~30 ms là port-forward Docker Desktop) |
+
+### 12.3. Phát hiện & khuyến nghị
+- **Không có N+1** trong `/api/me/grades`; 10 query là cố định, không phụ thuộc 1,4 triệu dòng điểm danh. Nút thắt là số lượt đi-về × độ trễ mạng.
+- **Rate limit:** đã bật limiter toàn cục `api` (120 request/phút theo user/IP) và limiter `dang-nhap` 2 lớp: lớp tài khoản (`5/phút` theo `tài khoản|IP` ở production, `60/phút` ở môi trường khác) chống brute-force từng tài khoản, kết hợp lớp IP trần (`100/phút/IP` ở production, `300/phút/IP` ở môi trường khác) chống quét mật khẩu hàng loạt mà vẫn đủ chỗ cho sinh viên dùng chung Wi-Fi/NAT trường. Đã đo: 65 lần sai mật khẩu → 60×401 rồi 5×429; 10 request hợp lệ giảm `X-RateLimit-Remaining` 119→110.
+- **Backfill ngày nhập điểm (`hoc_ky.ngay_bat_dau_nhap_diem`):** bổ sung migration `2026_12_13_000100_backfill_ngay_bat_dau_nhap_diem_on_hoc_ky` điền sẵn giá trị `max(ngay_bat_dau, ngay_ket_thuc - 30 ngày)` cho các học kỳ cũ còn `null`, tránh lỗi `409 GRADE_ENTRY_NOT_OPEN`.
+- **Chưa load test:** k6 v2.4.0 có trên máy; script smoke/load đặt tại `tools/k6/` (xem mục 12.4).
+- **Hạ tầng production:** đặt DB cùng region với app và thay `php artisan serve` bằng PHP-FPM + nginx; cold start `/up` đo được 19,4 s trên gói free.
+- **Test API:** collection Newman đã tự lưu token, tự khôi phục mật khẩu demo, dùng fixture mã/ngày duy nhất và chạy lại nhiều lần không cần sửa tay; kết quả 0 fail ghi ở mục 12.2.
+
+### 12.4. Load test k6 (2026-12-13, `php artisan serve`)
+
+Script: `tools/k6/smoke.js`, `tools/k6/load.js` (dùng 3 tài khoản ADMIN để không chạm limiter 120/phút/user).
+
+| Kịch bản | Request | Failed | p95 | Ghi chú |
+|---|---|---|---|---|
+| Smoke (1 VU) | 4 | 0 | 1,01 s | login + `/auth/me` + options + sections |
+| Load 1 req/s × 20 s | 23 | 0 | 859 ms | ổn định ở mức tuần tự |
+| Load 5 req/s × 30 s | 85 (drop 69) | 0 | **17,87 s** | `artisan serve` đơn luồng: request xếp hàng, không phải lỗi query |
+
+Kết luận: ở 1 req/s độ trễ dưới 1 s; từ 5 req/s server dev đơn luồng bão hòa và p95 tăng vọt. Đây là bằng chứng định lượng cho khuyến nghị production dùng PHP-FPM + nginx (hoặc Octane) thay `php artisan serve`.
 
 ---
 

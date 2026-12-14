@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHanhChinh, ThamSoDanhSach, TuyChonNganh } from '@core/models/dao-tao.model';
 import { PageMeta } from '@core/mock/mock-response';
@@ -80,7 +81,7 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
           <select [value]="locNganhId()" (change)="doiLocNganh($event)">
             <option value="">Tất cả ngành</option>
             @for (n of dsNganh(); track n.id) {
-              <option [value]="n.id">{{ n.label }}</option>
+              <option [value]="n.id" [selected]="locNganhId() === n.id.toString()">{{ n.label }}</option>
             }
           </select>
         </label>
@@ -139,7 +140,7 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
       </ng-template>
       <ng-template appOTuyChinh="nganh" let-row>
         @if (row.nganh) {
-          <span class="ma-nganh">{{ row.nganh.ten_nganh }}</span>
+          <span class="ma-nganh" [title]="row.nganh.ten_nganh">{{ row.nganh.ten_nganh }}</span>
         } @else {
           <span class="khong-co-du-lieu">—</span>
         }
@@ -248,36 +249,31 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
     }
 
     .thanh-loc {
-      display: flex;
-      align-items: flex-end;
+      display: grid;
+      grid-template-columns: minmax(220px, 1.5fr) minmax(130px, 0.9fr) minmax(200px, 1.2fr) minmax(150px, 0.9fr) auto;
+      align-items: end;
       gap: 10px;
-      flex-wrap: wrap;
     }
 
     app-search-input {
-      flex: 1 1 240px;
-      min-width: 190px;
-      max-width: 380px;
+      min-width: 0;
+      width: 100%;
     }
 
     .loc {
       display: flex;
-      flex: 1 1 140px;
+      min-width: 0;
       flex-direction: column;
       gap: 5px;
-      min-width: 125px;
       color: var(--color-ink-muted);
       font-size: var(--text-caption);
       font-weight: 650;
     }
 
-    .loc-trang-thai {
-      flex-basis: 155px;
-    }
-
     .loc input,
     .loc select {
       width: 100%;
+      min-width: 0;
       min-height: 38px;
       padding: 8px 10px;
       border: 1.5px solid var(--color-border);
@@ -285,6 +281,7 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
       background: var(--color-surface);
       color: var(--color-ink);
       font: 400 var(--text-small) var(--font-body);
+      text-overflow: ellipsis;
     }
 
     .loc input:focus,
@@ -321,6 +318,12 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
     }
 
     .ma-nganh {
+      display: inline-block;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.35;
       color: var(--color-on-primary-soft);
       background: var(--color-primary-soft);
     }
@@ -368,6 +371,21 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
       opacity: 0.6;
     }
 
+    @media (max-width: 1080px) {
+      .thanh-loc {
+        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      }
+
+      app-search-input {
+        grid-column: 1 / -1;
+      }
+
+      .cum-nut {
+        margin-left: 0;
+        justify-content: flex-end;
+      }
+    }
+
     @media (max-width: 700px) {
       .bang-dieu-khien {
         padding: 14px;
@@ -375,16 +393,16 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
 
       .dau-bang {
         align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .thanh-loc {
+        grid-template-columns: 1fr;
       }
 
       .cum-nut {
         width: 100%;
-        margin-left: 0;
-      }
-
-      app-search-input {
-        flex-basis: 100%;
-        max-width: none;
+        justify-content: flex-start;
       }
     }
   `,
@@ -393,6 +411,7 @@ export class LopHanhChinhDanhSach {
   private readonly service = inject(LopHanhChinhService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
   private readonly destroyRef = inject(DestroyRef);
   private khoaTimer: ReturnType<typeof setTimeout> | null = null;
@@ -405,32 +424,40 @@ export class LopHanhChinhDanhSach {
   readonly dangXoa = signal(false);
   readonly lyDoChanXoa = signal('');
   readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
-  readonly tuKhoa = signal('');
-  readonly locKhoa = signal('');
-  readonly locNganhId = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locKhoa = signal(docQueryString(this.route, 'khoa_hoc'));
+  readonly locNganhId = signal(docQueryString(this.route, 'nganh_id'));
   readonly dsNganh = signal<TuyChonNganh[]>([]);
-  readonly locTrangThai = signal('');
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_lop', sort_dir: 'asc' });
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_lop'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', khoa: '', nganhId: '', trangThai: '' });
-  private trang = 1;
-  private coTrang: 10 | 25 | 50 | 100 = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    khoa: docQueryString(this.route, 'khoa_hoc'),
+    nganhId: docQueryString(this.route, 'nganh_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang: 10 | 25 | 50 | 100 = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]) as 10 | 25 | 50 | 100;
 
   readonly cot = computed<CotBang<LopHanhChinh>[]>(() => [
-    { khoa: 'ma_lop', nhan: 'Mã lớp', sap_xep: true, rong: '150px' },
-    { khoa: 'ten_lop', nhan: 'Tên lớp', sap_xep: true, rong: '280px' },
-    { khoa: 'khoa_hoc', nhan: 'Khóa học', rong: '125px' },
-    { khoa: 'nganh', nhan: 'Ngành', rong: '115px' },
+    { khoa: 'ma_lop', nhan: 'Mã lớp', sap_xep: true, rong: '120px' },
+    { khoa: 'ten_lop', nhan: 'Tên lớp', sap_xep: true, rong: '210px' },
+    { khoa: 'khoa_hoc', nhan: 'Khóa học', rong: '105px' },
+    { khoa: 'nganh', nhan: 'Ngành', rong: '245px' },
     {
       khoa: 'si_so',
       nhan: 'Sĩ số',
       sap_xep: true,
       can_phai: true,
-      rong: '90px',
+      rong: '85px',
       hienThi: (row) => row.si_so.toLocaleString('vi-VN'),
     },
-    { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '155px' },
-    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '170px' }] : []),
+    { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '145px' },
+    ...(this.laAdmin() ? [{ khoa: 'thao_tac', nhan: 'Thao tác', rong: '160px' }] : []),
   ]);
 
   readonly coLoc = computed(() => {
@@ -471,6 +498,16 @@ export class LopHanhChinhDanhSach {
       trang_thai:
         filter.trangThai === '' ? undefined : filter.trangThai === 'true',
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: filter.tuKhoa,
+      khoa_hoc: filter.khoa,
+      nganh_id: filter.nganhId,
+      trang_thai: filter.trangThai,
+      sort_by: sort.sort_by === 'ma_lop' ? null : sort.sort_by,
+      sort_dir: sort.sort_dir === 'asc' ? null : sort.sort_dir,
+    });
 
     this.service.layDanhSach(thamSo).subscribe({
       next: (response) => {

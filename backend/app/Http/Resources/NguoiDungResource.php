@@ -24,6 +24,8 @@ class NguoiDungResource extends JsonResource
             'vai_tro' => $this->vai_tro,
             'trang_thai' => $this->trang_thai,
             'must_change_password' => $this->must_change_password,
+            'quyen' => $this->danhSachMaQuyen(),
+            'pham_vi_khoa_ids' => $this->phamViKhoaIds(),
             'ho_so' => $this->hoSo(),
         ];
     }

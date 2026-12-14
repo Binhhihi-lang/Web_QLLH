@@ -25,7 +25,15 @@ class NhatKyResource extends JsonResource
             'hanh_dong_label' => $this->tenHanhDong(),
             'gia_tri_cu' => $this->gia_tri_cu,
             'gia_tri_moi' => $this->gia_tri_moi,
-            'ghi_chu' => $this->ghi_chu,
+            'ghi_chu' => filled($this->ghi_chu)
+                ? $this->ghi_chu
+                : NhatKy::taoGhiChuMacDinh(
+                    $this->hanh_dong,
+                    $this->doi_tuong_loai,
+                    $this->doi_tuong_id,
+                    $this->gia_tri_cu,
+                    $this->gia_tri_moi,
+                ),
             'thoi_diem' => $this->thoi_diem?->toIso8601String(),
             'nguoi_thuc_hien' => $this->nguoiThucHien ? [
                 'id' => $this->nguoiThucHien->id,

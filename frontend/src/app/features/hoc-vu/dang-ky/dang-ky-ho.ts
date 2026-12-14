@@ -78,7 +78,7 @@ import {
           <app-chon-tim-kiem
             id="dang-ky-lop-don"
             placeholder="Tìm theo mã lớp, tên môn, giảng viên…"
-            [nguon]="nguonLopHocPhan"
+            [nguon]="nguonLopHocPhan()"
             [giaTri]="lopHocPhanId()"
             [nhanDaChon]="nhanLopDon()"
             (giaTriChange)="chonLopDon($event)"
@@ -107,7 +107,7 @@ import {
           <app-chon-tim-kiem
             id="dang-ky-lop-hang-loat"
             placeholder="Tìm theo mã lớp, tên môn, giảng viên…"
-            [nguon]="nguonLopHocPhan"
+            [nguon]="nguonLopHocPhan()"
             [giaTri]="lopHangLoatId()"
             [nhanDaChon]="nhanLopHangLoat()"
             (giaTriChange)="chonLopHangLoat($event)"
@@ -277,7 +277,11 @@ export class DangKyHo {
   readonly nhanSinhVien = computed(() => {
     const id = this.sinhVienId();
     const sv = id ? this.sinhVien().find((s) => s.id === id) : null;
-    return sv ? `${sv.ma_sv} · ${sv.ho_ten}` : '';
+    if (!sv) return '';
+    const lop = sv.lop_hanh_chinh?.ma_lop || sv.lop_hanh_chinh?.ten_lop || '';
+    const khoa = sv.lop_hanh_chinh?.khoa_hoc || '';
+    const phu = [lop, khoa].filter(Boolean).join(' - ');
+    return phu ? `${sv.ma_sv} · ${sv.ho_ten} (${phu})` : `${sv.ma_sv} · ${sv.ho_ten}`;
   });
   readonly nhanLopDon = computed(() => {
     const id = this.lopHocPhanId();
@@ -333,33 +337,37 @@ export class DangKyHo {
             id: sv.id,
             label: sv.ho_ten,
             ma: sv.ma_sv,
-            phu: sv.lop_hanh_chinh?.ten_lop ?? sv.email,
+            phu:
+              [sv.lop_hanh_chinh?.ten_lop || sv.lop_hanh_chinh?.ma_lop, sv.lop_hanh_chinh?.khoa_hoc]
+                .filter(Boolean)
+                .join(' · ') || sv.email,
           }));
         }),
       );
 
-  readonly nguonLopHocPhan = (tuKhoa: string): Observable<LuaChonTimKiem[]> => {
+  readonly nguonLopHocPhan = computed(() => {
     const hkId = this.hocKyId() ?? undefined;
-    return this.lopHocPhanService
-      .layDanhSach({
-        page: 1,
-        per_page: 50,
-        trang_thai: 'OPEN',
-        ...(hkId ? { hoc_ky_id: hkId } : {}),
-        ...(tuKhoa.trim() ? { q: tuKhoa.trim() } : {}),
-      })
-      .pipe(
-        map((res) => {
-          this.tronLopHocPhan(res.data);
-          return res.data.map((l) => ({
-            id: l.id,
-            label: `${l.mon_hoc.ten_mon}${l.giang_vien ? ' · ' + l.giang_vien.ho_ten : ''}`,
-            ma: l.ma_lop_hp,
-            phu: `Còn ${Math.max(0, l.si_so_toi_da - l.si_so_hien_tai)} chỗ`,
-          }));
-        }),
-      );
-  };
+    return (tuKhoa: string): Observable<LuaChonTimKiem[]> =>
+      this.lopHocPhanService
+        .layDanhSach({
+          page: 1,
+          per_page: 50,
+          trang_thai: 'OPEN',
+          ...(hkId ? { hoc_ky_id: hkId } : {}),
+          ...(tuKhoa.trim() ? { q: tuKhoa.trim() } : {}),
+        })
+        .pipe(
+          map((res) => {
+            this.tronLopHocPhan(res.data);
+            return res.data.map((l) => ({
+              id: l.id,
+              label: `${l.mon_hoc.ten_mon}${l.giang_vien ? ' · ' + l.giang_vien.ho_ten : ''}`,
+              ma: l.ma_lop_hp,
+              phu: `Còn ${Math.max(0, l.si_so_toi_da - l.si_so_hien_tai)} chỗ`,
+            }));
+          }),
+        );
+  });
 
   readonly nguonLopHanhChinh = (tuKhoa: string): Observable<LuaChonTimKiem[]> => {
     const kim = chuanHoaTimKiem(tuKhoa);

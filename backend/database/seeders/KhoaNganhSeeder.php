@@ -4,14 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\Khoa;
 use App\Models\Nganh;
+use Database\Seeders\Data\HuceK71ChuongTrinhData;
 use Illuminate\Database\Seeder;
 
 /**
- * Danh mục Khoa / Ngành (ADR-020).
- *
- * Danh sách này là **cùng một danh sách** với hằng số trong migration
- * `2026_10_30_000200_...` — bên đó đóng băng theo thời điểm chuyển dữ liệu, bên này
- * là bản đang dùng. Sửa một bên thì phải xem lại bên kia.
+ * Danh mục Khoa / Ngành chuẩn theo khung đào tạo Khóa K71 Khoa CNTT — HUCE.
  *
  * `updateOrCreate` theo mã nên chạy lại chỉ cập nhật tên/trạng thái, không nhân bản.
  */
@@ -20,15 +17,7 @@ class KhoaNganhSeeder extends Seeder
     private const KHOA = [
         'ma_khoa' => 'CNTT',
         'ten_khoa' => 'Công nghệ thông tin',
-        'mo_ta' => 'Khoa quản lý các ngành về công nghệ thông tin.',
-    ];
-
-    private const NGANH = [
-        ['KTPM', 'Công nghệ phần mềm', 'Thiết kế, xây dựng và kiểm thử phần mềm.'],
-        ['HTTT', 'Hệ thống thông tin', 'Xây dựng và vận hành hệ thống thông tin doanh nghiệp.'],
-        ['KHMT', 'Khoa học máy tính', 'Thuật toán, học máy và khai phá dữ liệu.'],
-        ['MTTT', 'Mạng và truyền thông', 'Hạ tầng mạng, truyền thông và điện toán đám mây.'],
-        ['ATTT', 'An toàn thông tin', 'Bảo mật hệ thống, mật mã học và an ninh mạng.'],
+        'mo_ta' => 'Khoa Công nghệ thông tin — 6 ngành/chuyên sâu chuẩn khung K71 HUCE.',
     ];
 
     public function run(): void
@@ -42,13 +31,13 @@ class KhoaNganhSeeder extends Seeder
             ],
         );
 
-        foreach (self::NGANH as [$maNganh, $tenNganh, $moTa]) {
+        foreach (HuceK71ChuongTrinhData::nganh() as $nganh) {
             Nganh::query()->updateOrCreate(
-                ['ma_nganh' => $maNganh],
+                ['ma_nganh' => $nganh['ma_nganh']],
                 [
                     'khoa_id' => $khoa->id,
-                    'ten_nganh' => $tenNganh,
-                    'mo_ta' => $moTa,
+                    'ten_nganh' => $nganh['ten_nganh'],
+                    'mo_ta' => $nganh['mo_ta'],
                     'trang_thai' => true,
                 ],
             );

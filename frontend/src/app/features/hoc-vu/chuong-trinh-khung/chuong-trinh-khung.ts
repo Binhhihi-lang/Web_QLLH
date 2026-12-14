@@ -18,6 +18,8 @@ interface NhomKySinhVien {
   nhanKy: string;
   tongMon: number;
   tongTinChi: number;
+  tongTietLT: number;
+  tongTietTH: number;
   danhSachMon: ChuongTrinhMon[];
 }
 
@@ -92,8 +94,8 @@ interface NhomKySinhVien {
               <span class="nhan">Tổng số môn</span>
             </div>
             <div class="o-so-lieu">
-              <span class="gia-tri">{{ tongMonBatBuoc() }}/{{ tongMonTuChon() }}</span>
-              <span class="nhan">Bắt buộc / Tự chọn</span>
+              <span class="gia-tri">{{ tongMonBatBuoc() }} / {{ tongMonTuChon() }} / {{ tongMonDieuKien() }}</span>
+              <span class="nhan">Bắt buộc / Tự chọn / Điều kiện</span>
             </div>
           </div>
         </section>
@@ -122,6 +124,7 @@ interface NhomKySinhVien {
                 <option value="ALL">Tất cả loại</option>
                 <option value="BAT_BUOC">Bắt buộc</option>
                 <option value="TU_CHON">Tự chọn</option>
+                <option value="DIEU_KIEN">Điều kiện (không tính GPA/TC)</option>
               </select>
             </label>
 
@@ -169,6 +172,8 @@ interface NhomKySinhVien {
                         <th class="cot-ma">Mã môn</th>
                         <th>Tên môn học / học phần</th>
                         <th class="can-phai cot-tc">Số tín chỉ</th>
+                        <th class="can-phai cot-tiet">Tiết LT</th>
+                        <th class="can-phai cot-tiet">Tiết TH</th>
                         <th class="cot-loai">Loại môn</th>
                       </tr>
                     </thead>
@@ -185,18 +190,30 @@ interface NhomKySinhVien {
                           <td class="can-phai cot-tc">
                             <span class="so-tc">{{ m.mon_hoc.so_tin_chi }}</span>
                           </td>
+                          <td class="can-phai cot-tiet">{{ m.mon_hoc.so_tiet_ly_thuyet ?? 0 }}</td>
+                          <td class="can-phai cot-tiet">{{ m.mon_hoc.so_tiet_thuc_hanh ?? 0 }}</td>
                           <td class="cot-loai">
                             <span
                               class="nhan-loai"
-                              [class.nhan-loai--bat-buoc]="m.bat_buoc"
-                              [class.nhan-loai--tu-chon]="!m.bat_buoc"
+                              [class.nhan-loai--bat-buoc]="loaiCuaMon(m) === 'BAT_BUOC'"
+                              [class.nhan-loai--tu-chon]="loaiCuaMon(m) === 'TU_CHON'"
+                              [class.nhan-loai--dieu-kien]="loaiCuaMon(m) === 'DIEU_KIEN'"
                             >
-                              {{ m.bat_buoc ? 'Bắt buộc' : 'Tự chọn' }}
+                              {{ nhanLoaiMon(m) }}
                             </span>
                           </td>
                         </tr>
                       }
                     </tbody>
+                    <tfoot>
+                      <tr class="hang-tong-ky">
+                        <td colspan="3">Tổng {{ nhom.nhanKy }} ({{ nhom.tongMon }} môn)</td>
+                        <td class="can-phai cot-tc">{{ nhom.tongTinChi }} TC</td>
+                        <td class="can-phai cot-tiet">{{ nhom.tongTietLT }}</td>
+                        <td class="can-phai cot-tiet">{{ nhom.tongTietTH }}</td>
+                        <td class="cot-loai"></td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </section>
@@ -419,8 +436,8 @@ interface NhomKySinhVien {
 
     .dau-ky {
       padding: 14px 20px;
-      background: var(--color-surface-alt);
-      border-bottom: 1px solid var(--color-border);
+      background: var(--color-primary-soft);
+      border-bottom: 2px solid var(--color-border);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -463,9 +480,9 @@ interface NhomKySinhVien {
     }
 
     .pill-thong-ke--tin-chi {
-      background: var(--color-primary-soft);
-      border-color: transparent;
-      color: var(--color-primary);
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #fff;
     }
 
     /* Bảng môn */
@@ -481,30 +498,42 @@ interface NhomKySinhVien {
 
     thead th {
       text-align: left;
-      font-weight: 600;
+      font-weight: 700;
       font-size: var(--text-caption);
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      color: var(--color-ink-muted);
-      background: var(--color-surface);
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--color-border);
+      color: var(--color-ink);
+      background: var(--color-surface-alt);
+      padding: 11px 16px;
+      border-bottom: 2px solid var(--color-border);
       white-space: nowrap;
     }
 
     tbody td {
       padding: 12px 16px;
-      border-bottom: 1px solid var(--color-border-soft);
+      border-bottom: 1px solid var(--color-border);
       color: var(--color-ink);
       vertical-align: middle;
     }
 
+    tbody tr:nth-child(even) {
+      background: color-mix(in srgb, var(--color-surface-alt) 65%, var(--color-surface));
+    }
+
     tbody tr:last-child td {
-      border-bottom: none;
+      border-bottom: 1px solid var(--color-border);
     }
 
     tbody tr:hover {
+      background: color-mix(in srgb, var(--color-primary-soft) 45%, var(--color-surface));
+    }
+
+    tfoot tr.hang-tong-ky td {
+      padding: 11px 16px;
       background: var(--color-surface-alt);
+      border-top: 2px solid var(--color-border);
+      font-weight: 700;
+      color: var(--color-ink);
     }
 
     .cot-stt {
@@ -518,6 +547,11 @@ interface NhomKySinhVien {
 
     .cot-tc {
       width: 110px;
+    }
+
+    .cot-tiet {
+      width: 90px;
+      font-variant-numeric: tabular-nums;
     }
 
     .cot-loai {
@@ -562,6 +596,12 @@ interface NhomKySinhVien {
       border: 1px solid var(--color-border);
     }
 
+    .nhan-loai--dieu-kien {
+      background: var(--color-warning-soft);
+      color: var(--color-on-warning-soft, var(--color-warning));
+      border: 1px solid transparent;
+    }
+
     @media (max-width: 768px) {
       .the-tong-quan {
         grid-template-columns: 1fr;
@@ -591,17 +631,37 @@ export class ChuongTrinhKhungSinhVien {
   readonly loi = signal('');
 
   readonly tuKhoa = signal('');
-  readonly loaiMonLoc = signal<'ALL' | 'BAT_BUOC' | 'TU_CHON'>('ALL');
+  readonly loaiMonLoc = signal<'ALL' | 'BAT_BUOC' | 'TU_CHON' | 'DIEU_KIEN'>('ALL');
   readonly kyLoc = signal<string>('ALL');
+
+  loaiCuaMon(m: ChuongTrinhMon): 'BAT_BUOC' | 'TU_CHON' | 'DIEU_KIEN' {
+    return m.loai_mon ?? (m.bat_buoc ? 'BAT_BUOC' : 'TU_CHON');
+  }
+
+  nhanLoaiMon(m: ChuongTrinhMon): string {
+    switch (this.loaiCuaMon(m)) {
+      case 'DIEU_KIEN':
+        return 'Điều kiện';
+      case 'TU_CHON':
+        return 'Tự chọn';
+      default:
+        return 'Bắt buộc';
+    }
+  }
 
   readonly tongMonBatBuoc = computed(() => {
     const ds = this.ctdt()?.mon ?? [];
-    return ds.filter((m) => m.bat_buoc).length;
+    return ds.filter((m) => this.loaiCuaMon(m) === 'BAT_BUOC').length;
   });
 
   readonly tongMonTuChon = computed(() => {
     const ds = this.ctdt()?.mon ?? [];
-    return ds.filter((m) => !m.bat_buoc).length;
+    return ds.filter((m) => this.loaiCuaMon(m) === 'TU_CHON').length;
+  });
+
+  readonly tongMonDieuKien = computed(() => {
+    const ds = this.ctdt()?.mon ?? [];
+    return ds.filter((m) => this.loaiCuaMon(m) === 'DIEU_KIEN').length;
   });
 
   readonly danhSachKyThu = computed(() => {
@@ -627,8 +687,7 @@ export class ChuongTrinhKhungSinhVien {
         const ten = m.mon_hoc.ten_mon.toLowerCase();
         if (!ma.includes(q) && !ten.includes(q)) return false;
       }
-      if (loai === 'BAT_BUOC' && !m.bat_buoc) return false;
-      if (loai === 'TU_CHON' && m.bat_buoc) return false;
+      if (loai !== 'ALL' && this.loaiCuaMon(m) !== loai) return false;
       if (ky !== 'ALL') {
         const kyNum = parseInt(ky, 10);
         if (m.ky_thu !== kyNum) return false;
@@ -658,11 +717,15 @@ export class ChuongTrinhKhungSinhVien {
         x.mon_hoc.ma_mon.localeCompare(y.mon_hoc.ma_mon, 'vi'),
       );
       const tongTinChi = ds.reduce((sum, item) => sum + (item.mon_hoc.so_tin_chi ?? 0), 0);
+      const tongTietLT = ds.reduce((sum, item) => sum + (item.mon_hoc.so_tiet_ly_thuyet ?? 0), 0);
+      const tongTietTH = ds.reduce((sum, item) => sum + (item.mon_hoc.so_tiet_thuc_hanh ?? 0), 0);
       return {
         kyThu: k,
         nhanKy: k !== null ? `Học kỳ ${k}` : 'Chưa phân kỳ',
         tongMon: ds.length,
         tongTinChi,
+        tongTietLT,
+        tongTietTH,
         danhSachMon: ds,
       };
     });

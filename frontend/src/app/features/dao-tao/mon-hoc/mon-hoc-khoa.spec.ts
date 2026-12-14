@@ -17,6 +17,9 @@ describe('Môn học theo Khoa', () => {
         message: 'Thành công',
       })),
       layTuyChonKhoa: vi.fn(() => of([{ id: 2, label: 'Điện tử viễn thông', ma_khoa: 'DTVT' }])),
+      layTuyChonNganh: vi.fn(() => of([
+        { id: 10, label: 'KTPM — Kỹ thuật phần mềm', ma_nganh: 'KTPM', khoa_id: 2 },
+      ])),
     };
     TestBed.configureTestingModule({
       imports: [MonHocDanhSach],
@@ -32,10 +35,12 @@ describe('Môn học theo Khoa', () => {
     fixture.componentInstance.doiLocKhoa({
       target: { value: '2' },
     } as unknown as Event);
-    fixture.componentInstance.apDungLoc();
+    fixture.componentInstance.doiLocNganh({
+      target: { value: '10' },
+    } as unknown as Event);
 
     expect(service.layDanhSach).toHaveBeenLastCalledWith(
-      expect.objectContaining({ khoa_id: 2, page: 1 }),
+      expect.objectContaining({ khoa_id: 2, nganh_id: 10, page: 1 }),
     );
     fixture.destroy();
   });
@@ -107,6 +112,46 @@ describe('Môn học theo Khoa', () => {
     expect(
       fixture.componentInstance.dsKhoa().find((khoa) => khoa.id === 2)?.label,
     ).toBe('Điện tử viễn thông (đã khóa)');
+    fixture.destroy();
+  });
+
+  it('submits so_tiet_ly_thuyet and so_tiet_thuc_hanh and validates 0..300 bounds', () => {
+    const service = {
+      layTuyChonKhoa: vi.fn(() => of([{ id: 2, label: 'Điện tử viễn thông', ma_khoa: 'DTVT' }])),
+      taoMoi: vi.fn(() => of({ id: 9 })),
+      layMot: vi.fn(),
+      capNhat: vi.fn(),
+    };
+    const router = { navigate: vi.fn().mockResolvedValue(true) };
+    TestBed.configureTestingModule({
+      imports: [MonHocForm],
+      providers: [
+        { provide: MonHocService, useValue: service },
+        { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MonHocForm);
+    fixture.detectChanges();
+    const form = fixture.componentInstance;
+
+    form.maMon.set('INT3301');
+    form.tenMon.set('Lập trình hướng đối tượng');
+    form.soTietLyThuyet.set(350);
+    form.gui(new Event('submit'));
+    expect(form.loiSoTietLyThuyet()).toContain('0 đến 300');
+    expect(service.taoMoi).not.toHaveBeenCalled();
+
+    form.soTietLyThuyet.set(30);
+    form.soTietThucHanh.set(15);
+    form.gui(new Event('submit'));
+    expect(service.taoMoi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ma_mon: 'INT3301',
+        so_tiet_ly_thuyet: 30,
+        so_tiet_thuc_hanh: 15,
+      }),
+    );
     fixture.destroy();
   });
 });

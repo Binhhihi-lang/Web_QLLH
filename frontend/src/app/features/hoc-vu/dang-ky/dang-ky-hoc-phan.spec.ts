@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { LopHocPhan } from '@core/models/dao-tao.model';
 import { ChuongTrinhDaoTao, ChuongTrinhService } from '@core/services/chuong-trinh.service';
@@ -256,14 +256,65 @@ describe('DangKyHocPhanSinhVien', () => {
     fixture.detectChanges();
     expect(el.querySelector('section.panel')).not.toBeNull();
 
-    const tabNguyenVong = [...el.querySelectorAll<HTMLButtonElement>('.thanh-tab button')].find((b) =>
-      b.textContent?.includes('Môn nguyện vọng'),
+    const tabCaiThien = [...el.querySelectorAll<HTMLButtonElement>('.thanh-tab button')].find((b) =>
+      b.textContent?.includes('Học cải thiện'),
     )!;
-    tabNguyenVong.click();
+    tabCaiThien.click();
     fixture.detectChanges();
 
     expect(el.querySelector('section.panel')).toBeNull();
     expect(fixture.componentInstance.monDangChon()).toBeNull();
+  });
+
+  it('lists courses below grade C in Học cải thiện tab and hides Học mới tab in Học kỳ 3', () => {
+    const bangDiemCoD = {
+      ...BANG_DIEM,
+      mon_hoc: [
+        ...BANG_DIEM.mon_hoc,
+        {
+          ma_mon: '250102',
+          ten_mon: 'Vật lý 2',
+          so_tin_chi: 2,
+          diem_chuyen_can: null,
+          diem_giua_ky: null,
+          diem_cuoi_ky: null,
+          diem_tong_ket: 4.5,
+          diem_chu: 'D',
+          diem_he_4: 1,
+          ket_qua: 'DAT' as const,
+        },
+      ],
+    };
+
+    const { fixture } = taoComponent({
+      khoaHoc: 'K68',
+      namNhapHoc: 2023,
+      kyDangMo: {
+        id: 8,
+        label: 'Học kỳ 3 năm học 2025-2026',
+        nam_hoc: '2025-2026',
+        ky_thu: 3,
+        trang_thai: 'UPCOMING',
+      },
+      bangDiem: bangDiemCoD,
+    });
+
+    const el: HTMLElement = fixture.nativeElement;
+    const tabs = [...el.querySelectorAll<HTMLButtonElement>('.thanh-tab button')].map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(tabs.some((t) => t?.includes('Học mới'))).toBe(false);
+    expect(tabs.some((t) => t?.includes('Học cải thiện'))).toBe(true);
+    expect(tabs.some((t) => t?.includes('Học lại'))).toBe(true);
+
+    const tabCaiThien = [...el.querySelectorAll<HTMLButtonElement>('.thanh-tab button')].find((b) =>
+      b.textContent?.includes('Học cải thiện'),
+    )!;
+    tabCaiThien.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Vật lý 2');
+    expect(el.textContent).not.toContain('Giải tích 2');
   });
 
   it('shows debt warning and auto-selects retake tab for a K63 student past 8 regular terms with failed subjects', () => {
@@ -309,5 +360,247 @@ describe('DangKyHocPhanSinhVien', () => {
     expect(text).not.toContain('đang ở học kỳ thứ 12');
     expect(text).toContain('Bạn đã hoàn thành toàn bộ các học phần trong chương trình đào tạo');
     expect(text).toContain('Bạn đã hoàn thành chương trình đào tạo');
+  });
+
+  it('shows loading state while registration period options are still loading', () => {
+    const pendingHocKy = new Subject<typeof HOC_KY>();
+    TestBed.configureTestingModule({
+      imports: [DangKyHocPhanSinhVien],
+      providers: [
+        provideRouter([]),
+        { provide: LopHocPhanService, useValue: { layTuyChon: vi.fn(() => pendingHocKy), layDanhSach: vi.fn(() => of({ data: [] })) } },
+        { provide: DangKyService, useValue: { layCuaToi: vi.fn(() => of({ data: [] })), dangKyCuaToi: vi.fn(() => of({})) } },
+        { provide: ChuongTrinhService, useValue: { layCuaToi: vi.fn(() => of(CTDT)) } },
+        { provide: LichHocService, useValue: { layTatCa: vi.fn(() => of([])) } },
+        { provide: DiemService, useValue: { layDiemCuaToi: vi.fn(() => of(BANG_DIEM)) } },
+        { provide: AuthService, useValue: { nguoiDung: () => null } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DangKyHocPhanSinhVien);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Đang tải đợt đăng ký…');
+    expect(fixture.nativeElement.textContent).not.toContain('Hiện chưa có đợt đăng ký học phần nào đang mở');
+  });
+
+  it('formats lich_hoc_tom_tat and detects schedule conflict with enrolled sessions', () => {
+    const lopCoLich: LopHocPhan = {
+      ...LOP,
+      lich_hoc_tom_tat: [
+        {
+          thu: 2,
+          tiet_bat_dau: 1,
+          tiet_ket_thuc: 3,
+          gio_bat_dau: '07:00',
+          gio_ket_thuc: '09:30',
+          phong_hoc: 'A101',
+          so_buoi: 15,
+          ngay_dau: '2026-09-07',
+          ngay_cuoi: '2026-12-21',
+        },
+      ],
+    };
+    const lopHocPhan = {
+      layTuyChon: vi.fn(() => of(HOC_KY)),
+      layDanhSach: vi.fn(() =>
+        of({
+          data: [lopCoLich],
+          meta: { current_page: 1, per_page: 100, total: 1, last_page: 1 },
+          links: { first: null, prev: null, next: null, last: null },
+          success: true,
+          message: 'OK',
+        }),
+      ),
+    };
+    const dangKy = {
+      layCuaToi: vi.fn(() =>
+        of({
+          data: [{ id: 1, trang_thai: 'ACTIVE', lop_hoc_phan: { id: 88, ma_lop_hp: '68PM2-250102' } }],
+          meta: { current_page: 1, per_page: 100, total: 1, last_page: 1 },
+          links: { first: null, prev: null, next: null, last: null },
+          success: true,
+          message: 'OK',
+        }),
+      ),
+      dangKyCuaToi: vi.fn(() => of({})),
+    };
+    // 2026-09-07 là Thứ 2
+    const lichHoc = {
+      layTatCa: vi.fn(() =>
+        of([
+          {
+            id: 10,
+            ngay_hoc: '2026-09-07',
+            tiet_bat_dau: 2,
+            tiet_ket_thuc: 4,
+            gio_bat_dau: '07:50:00',
+            gio_ket_thuc: '10:20:00',
+            trang_thai: 'SCHEDULED',
+            ly_do_huy: null,
+            buoi_goc_id: null,
+            lop_hoc_phan: { id: 88, ma_lop_hp: '68PM2-250102' },
+            mon_hoc: null,
+            hoc_ky: null,
+            giang_vien: null,
+            phong_hoc: null,
+          },
+        ]),
+      ),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DangKyHocPhanSinhVien],
+      providers: [
+        provideRouter([]),
+        { provide: LopHocPhanService, useValue: lopHocPhan },
+        { provide: DangKyService, useValue: dangKy },
+        { provide: ChuongTrinhService, useValue: { layCuaToi: vi.fn(() => of(CTDT)) } },
+        { provide: LichHocService, useValue: lichHoc },
+        { provide: DiemService, useValue: { layDiemCuaToi: vi.fn(() => of(BANG_DIEM)) } },
+        { provide: AuthService, useValue: { nguoiDung: () => null } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DangKyHocPhanSinhVien);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLTableRowElement>('tr.dong-chon')!.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('T2 · Tiết 1–3 · A101 · 07:00–09:30 · 07/09/2026 – 21/12/2026');
+    expect(el.textContent).toContain('Trùng lịch');
+    expect(el.querySelector('section.card-lich')).not.toBeNull();
+    expect(el.querySelectorAll('.bang-lop thead th').length).toBe(7);
+  });
+
+  it('renders 7 required columns in class card and updates schedule card on row selection', () => {
+    const lop2: LopHocPhan = {
+      ...LOP,
+      id: 10,
+      ma_lop_hp: '68PM1-396602',
+      lop_du_kien: '68PM1',
+      giang_vien: { id: 5, ma_gv: 'GV0005', ho_ten: 'ThS. Lê Lan' },
+      si_so_toi_da: 60,
+      si_so_hien_tai: 12,
+      lich_hoc_tom_tat: [
+        {
+          thu: 4,
+          tiet_bat_dau: 7,
+          tiet_ket_thuc: 9,
+          gio_bat_dau: '13:00',
+          gio_ket_thuc: '15:30',
+          phong_hoc: 'B202',
+          so_buoi: 15,
+        },
+      ],
+    };
+    const lopHocPhan = {
+      layTuyChon: vi.fn(() => of(HOC_KY)),
+      layDanhSach: vi.fn(() =>
+        of({
+          data: [LOP, lop2],
+          meta: { current_page: 1, per_page: 100, total: 2, last_page: 1 },
+          links: { first: null, prev: null, next: null, last: null },
+          success: true,
+          message: 'OK',
+        }),
+      ),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DangKyHocPhanSinhVien],
+      providers: [
+        provideRouter([]),
+        { provide: LopHocPhanService, useValue: lopHocPhan },
+        { provide: DangKyService, useValue: { layCuaToi: vi.fn(() => of({ data: [] })), dangKyCuaToi: vi.fn(() => of({})) } },
+        { provide: ChuongTrinhService, useValue: { layCuaToi: vi.fn(() => of(CTDT)) } },
+        { provide: LichHocService, useValue: { layTatCa: vi.fn(() => of([])) } },
+        { provide: DiemService, useValue: { layDiemCuaToi: vi.fn(() => of(BANG_DIEM)) } },
+        { provide: AuthService, useValue: { nguoiDung: () => null } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(DangKyHocPhanSinhVien);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLTableRowElement>('tr.dong-chon')!.click();
+    fixture.detectChanges();
+
+    const headers = [...el.querySelectorAll('.bang-lop thead th')].map((th) => th.textContent?.trim());
+    expect(headers).toEqual([
+      'STT',
+      'Mã LHP',
+      'Tên lớp học phần',
+      'Lớp dự kiến',
+      'Sĩ số tối đa',
+      'Đã đăng ký',
+      'Trạng thái',
+    ]);
+
+    const lopRows = el.querySelectorAll<HTMLTableRowElement>('.bang-lop tbody tr');
+    expect(lopRows.length).toBe(2);
+    lopRows[1].click();
+    fixture.detectChanges();
+
+    const cardLich = el.querySelector('section.card-lich')!;
+    expect(cardLich.textContent).toContain('68PM1-396602');
+    expect(cardLich.textContent).toContain('ThS. Lê Lan');
+    expect(cardLich.textContent).toContain('T4 · Tiết 7–9 · B202');
+    expect(cardLich.querySelector('.tkb-luoi')).not.toBeNull();
+  });
+
+  it('shows no-fixed-schedule notice and hides timetable grid for Thực tập tốt nghiệp', () => {
+    const ctThucTap: ChuongTrinhDaoTao = {
+      ...CTDT,
+      mon: [
+        {
+          id: 99,
+          ky_thu: 7,
+          bat_buoc: true,
+          mon_hoc: { id: 201, ma_mon: '478880', ten_mon: 'Thực tập tốt nghiệp (CNPM)', so_tin_chi: 8 },
+        },
+      ],
+    };
+    const lopThucTap: LopHocPhan = {
+      ...LOP,
+      id: 20,
+      ma_lop_hp: '68PM1-478880',
+      khong_co_lich_hoc: true,
+      mon_hoc: { id: 201, ma_mon: '478880', ten_mon: 'Thực tập tốt nghiệp (CNPM)', so_tin_chi: 8 },
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DangKyHocPhanSinhVien],
+      providers: [
+        provideRouter([]),
+        {
+          provide: LopHocPhanService,
+          useValue: {
+            layTuyChon: vi.fn(() => of(HOC_KY)),
+            layDanhSach: vi.fn(() => of({ data: [lopThucTap] })),
+          },
+        },
+        { provide: DangKyService, useValue: { layCuaToi: vi.fn(() => of({ data: [] })), dangKyCuaToi: vi.fn(() => of({})) } },
+        { provide: ChuongTrinhService, useValue: { layCuaToi: vi.fn(() => of(ctThucTap)) } },
+        { provide: LichHocService, useValue: { layTatCa: vi.fn(() => of([])) } },
+        { provide: DiemService, useValue: { layDiemCuaToi: vi.fn(() => of(BANG_DIEM)) } },
+        { provide: AuthService, useValue: { nguoiDung: () => null } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(DangKyHocPhanSinhVien);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLTableRowElement>('tr.dong-chon')!.click();
+    fixture.detectChanges();
+
+    const cardLich = el.querySelector('section.card-lich')!;
+    expect(cardLich.textContent).toContain('không có lịch học cố định');
+    expect(cardLich.querySelector('.tkb-luoi')).toBeNull();
   });
 });

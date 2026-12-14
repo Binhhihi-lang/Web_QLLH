@@ -152,28 +152,6 @@ interface CauHinhMonForm {
         </div>
       }
 
-      <div class="tuy-chon-ky">
-        <label class="nhan-checkbox">
-          <input
-            type="checkbox"
-            [checked]="choPhepChinhKyThu()"
-            (change)="batTatChinhKyThu()"
-          />
-          <span>Tùy chỉnh kỳ thứ thủ công (khi muốn mở lớp cho kỳ khác ngoài tiến độ tự động)</span>
-        </label>
-
-        @if (choPhepChinhKyThu()) {
-          <label class="chon-ky-thu">
-            <span>Chọn kỳ thứ trong CTĐT</span>
-            <select name="ky-thu" [(ngModel)]="mau.ky_thu" (ngModelChange)="doiKyThuThuCong($event)">
-              @for (k of dsKyThu(); track k) {
-                <option [ngValue]="k">Kỳ {{ k }}</option>
-              }
-            </select>
-          </label>
-        }
-      </div>
-
       @if (monXemTruoc().length > 0) {
         <div class="khung-xem-truoc">
           <div class="tieu-de-xem-truoc">
@@ -461,20 +439,6 @@ interface CauHinhMonForm {
       gap: 4px;
     }
     .canh-bao { color: var(--color-warning); font-weight: 600; }
-    .tuy-chon-ky {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      padding: 12px 14px;
-      border-radius: var(--radius);
-      border: 1px dashed var(--color-border);
-      background: var(--color-surface-alt);
-    }
-    .nhan-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; }
-    .nhan-checkbox input { width: 16px; height: 16px; accent-color: var(--color-primary); }
-    .chon-ky-thu { min-width: 210px; }
     .khung-xem-truoc {
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
@@ -699,13 +663,11 @@ export class MoLopTheoChuongTrinh {
   readonly dsHocKy = signal<HocKyOption[]>([]);
   readonly dsGiangVien = signal<TuyChon[]>([]);
   readonly dsPhongHoc = signal<TuyChon[]>([]);
-  readonly dsKyThu = signal<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   readonly dsTietHoc = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
   readonly dangGui = signal(false);
   readonly loi = signal('');
   readonly ketQua = signal<KetQuaMoLop | null>(null);
-  readonly choPhepChinhKyThu = signal(false);
   readonly chuongTrinhChiTiet = signal<ChuongTrinhDaoTao | null>(null);
   readonly siSoMacDinh = signal(40);
   readonly monDuocChon = signal<Set<number>>(new Set());
@@ -764,9 +726,9 @@ export class MoLopTheoChuongTrinh {
     if (kyTrongNam === 3) {
       return {
         loai: 'SUMMER_SEMESTER',
-        tieuDe: 'Học kỳ hè (Học kỳ 3)',
+        tieuDe: 'Học kỳ 3',
         thongBao:
-          'Học kỳ hè không tự động mở theo tiến độ chuẩn. Bạn có thể bật "Tùy chỉnh kỳ thứ thủ công" bên dưới hoặc dùng chức năng Mở lớp lẻ (LOPNV).',
+          'Học kỳ 3 không mở tự động theo tiến độ chuẩn. Vui lòng dùng chức năng Mở lớp lẻ (LOPNV) để mở lớp học lại hoặc học cải thiện.',
         coTheMo: false,
         kyThu: null,
       };
@@ -776,9 +738,9 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'UNKNOWN',
         tieuDe: 'Chưa đủ dữ liệu tính toán',
-        thongBao: 'Vui lòng kiểm tra khóa học và năm học của học kỳ hoặc chọn kỳ thứ thủ công.',
-        coTheMo: true,
-        kyThu: 1,
+        thongBao: 'Vui lòng kiểm tra lại khóa học của chương trình đào tạo và năm học của học kỳ.',
+        coTheMo: false,
+        kyThu: null,
       };
     }
 
@@ -786,7 +748,7 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'NOT_YET_ADMITTED',
         tieuDe: 'Khóa chưa nhập học',
-        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}. Bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở sớm.`,
+        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}.`,
         coTheMo: false,
         kyThu: null,
       };
@@ -799,7 +761,7 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'GRADUATED',
         tieuDe: 'Khóa đã hoàn thành chương trình chuẩn',
-        thongBao: `Khóa ${ct.khoa_hoc} đã vượt quá ${soKyToiDa} kỳ chuẩn (tương ứng kỳ ${kyThu}). Bật "Tùy chỉnh kỳ thứ thủ công" nếu cần mở lại môn trong CTĐT, hoặc mở lớp lẻ LOPNV.`,
+        thongBao: `Khóa ${ct.khoa_hoc} đã hoàn thành đủ ${soKyToiDa} kỳ chuẩn (tương ứng kỳ ${kyThu}) nên không mở lớp theo tiến độ nữa. Có thể mở lớp lẻ (LOPNV) nếu cần.`,
         coTheMo: false,
         kyThu,
       };
@@ -838,7 +800,6 @@ export class MoLopTheoChuongTrinh {
   readonly coTheMo = computed(() => {
     const hk = this.hocKyDangChon();
     if (hk?.trang_thai === 'CLOSED') return false;
-    if (this.choPhepChinhKyThu()) return true;
     return this.thongTinKyThu()?.coTheMo ?? true;
   });
 
@@ -862,7 +823,7 @@ export class MoLopTheoChuongTrinh {
     if (!this.mau.hoc_ky_id) return 'Vui lòng chọn học kỳ cần mở lớp.';
     if (this.hocKyDangChon()?.trang_thai === 'CLOSED') return 'Học kỳ đã đóng, không thể mở thêm lớp.';
     if (!this.mau.chuong_trinh_id) return 'Vui lòng chọn chương trình đào tạo.';
-    if (!this.coTheMo()) return 'Hãy bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở lớp ngoài tiến độ tự động.';
+    if (!this.coTheMo()) return this.thongTinKyThu()?.thongBao || 'Không thể mở lớp cho chương trình và học kỳ đã chọn theo tiến độ chuẩn.';
     if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.mau.ky_thu} chưa có môn học nào.`;
     if (this.monDaChon().length === 0) return 'Hãy tích chọn ít nhất một môn học để mở lớp.';
     if (!this.hopLe()) return 'Có môn được chọn đang thiếu mã lớp hoặc sĩ số chưa hợp lệ (1–500).';
@@ -928,19 +889,6 @@ export class MoLopTheoChuongTrinh {
       this.chuongTrinhChiTiet.set(null);
       this.monDuocChon.set(new Set());
     }
-  }
-
-  batTatChinhKyThu(): void {
-    const moi = !this.choPhepChinhKyThu();
-    this.choPhepChinhKyThu.set(moi);
-    if (!moi) {
-      this.capNhatKyThuTuDong();
-    }
-  }
-
-  doiKyThuThuCong(k: number): void {
-    this.mau.ky_thu = k;
-    this.damBaoCauHinhMon(true);
   }
 
   doiSiSoMacDinh(val: number): void {
@@ -1068,11 +1016,12 @@ export class MoLopTheoChuongTrinh {
   }
 
   private capNhatKyThuTuDong(): void {
-    if (this.choPhepChinhKyThu()) return;
     const tt = this.thongTinKyThu();
     if (tt?.kyThu) {
       this.mau.ky_thu = tt.kyThu;
       this.damBaoCauHinhMon(true);
+    } else {
+      this.mau.ky_thu = 0;
     }
   }
 
@@ -1111,7 +1060,7 @@ export class MoLopTheoChuongTrinh {
     const match = khoaHoc.match(/K?(\d+)/i);
     if (!match) return null;
     const k = parseInt(match[1], 10);
-    return 1956 + k;
+    return 1955 + k;
   }
 
   private layNamHocKy(namHoc: string | undefined): number | null {

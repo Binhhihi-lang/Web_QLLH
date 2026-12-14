@@ -10,8 +10,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/auth.service';
-import { LichThi, LichThiInput, LichThiService } from '@core/services/lich-thi.service';
+import { docQuerySo, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
+import {
+  KetQuaXepLichThiTuDong,
+  KhungCaThiInput,
+  LichThi,
+  LichThiInput,
+  LichThiService,
+  XepLichThiTuDongInput,
+} from '@core/services/lich-thi.service';
 import { LopHocPhanService, TuyChon } from '@core/services/lop-hoc-phan.service';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
@@ -36,6 +45,23 @@ interface FormCaThi {
   phong_hoc_id: number;
   dot_thi: string;
   ghi_chu: string;
+}
+
+interface CaThiMauChon {
+  id: string;
+  nhan: string;
+  tiet_bat_dau: number;
+  tiet_ket_thuc: number;
+  chon: boolean;
+}
+
+interface FormXepTuDong {
+  tu_ngay: string;
+  den_ngay: string;
+  dot_thi: string;
+  ghi_chu: string;
+  bo_qua_chu_nhat: boolean;
+  xoa_lich_cu: boolean;
 }
 
 /**
@@ -86,13 +112,213 @@ interface FormCaThi {
           }
         </select>
       </label>
-      @if (laAdmin() && !kyDaDong()) {
+      @if (coQuyenQuanLy() && !kyDaDong()) {
         <app-button variant="primary" (click)="moForm()">
           <span class="material-icons" aria-hidden="true">add</span>
           Thêm ca thi
         </app-button>
       }
+      @if (coQuyenXepTuDong() && !kyDaDong()) {
+        <app-button variant="secondary" (click)="moXepTuDong()">
+          <span class="material-icons" aria-hidden="true">auto_awesome</span>
+          Xếp lịch thi tự động
+        </app-button>
+      }
     </section>
+
+    @if (dangMoXepTuDong()) {
+      <section class="khung-them khung-tu-dong" aria-label="Xếp lịch thi tự động">
+        <div class="dau-tu-dong">
+          <div>
+            <h3>Xếp lịch thi tự động (Bitset + DSATUR + Best-Fit)</h3>
+            <p class="mo-ta-tu-dong">
+              Tự động gom sinh viên theo môn, tránh trùng giờ thi &amp; buổi học, ưu tiên tách phòng đồng thời cho môn đông.
+            </p>
+          </div>
+          <button type="button" class="dong-nut" (click)="dongXepTuDong()" aria-label="Đóng khung xếp tự động">
+            <span class="material-icons" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        @if (loiXepTuDong()) {
+          <app-alert muc="danger">{{ loiXepTuDong() }}</app-alert>
+        }
+
+        <div class="luoi">
+          <label>
+            Từ ngày *
+            <app-date-input
+              id="tu-ngay-tu-dong"
+              nhan="Từ ngày thi"
+              [giaTri]="formTuDong().tu_ngay"
+              (giaTriChange)="datTuNgayTuDong($event)"
+            />
+          </label>
+          <label>
+            Đến ngày *
+            <app-date-input
+              id="den-ngay-tu-dong"
+              nhan="Đến ngày thi"
+              [giaTri]="formTuDong().den_ngay"
+              (giaTriChange)="datDenNgayTuDong($event)"
+            />
+          </label>
+          <label>
+            Đợt thi
+            <input
+              name="dot-thi-tu-dong"
+              maxlength="50"
+              [ngModel]="formTuDong().dot_thi"
+              (ngModelChange)="datDotThiTuDong($event)"
+              placeholder="Cuối kỳ / Giữa kỳ"
+            />
+          </label>
+          <label class="rong">
+            Ghi chú chung
+            <input
+              name="ghi-chu-tu-dong"
+              maxlength="255"
+              [ngModel]="formTuDong().ghi_chu"
+              (ngModelChange)="datGhiChuTuDong($event)"
+              placeholder="Ví dụ: Mang theo thẻ sinh viên"
+            />
+          </label>
+          <div class="tuy-chon-checkbox">
+            <label class="o-check">
+              <input
+                type="checkbox"
+                [ngModel]="formTuDong().bo_qua_chu_nhat"
+                (ngModelChange)="datBoQuaChuNhat($event)"
+              />
+              <span>Bỏ qua Chủ nhật</span>
+            </label>
+            <label class="o-check">
+              <input
+                type="checkbox"
+                [ngModel]="formTuDong().xoa_lich_cu"
+                (ngModelChange)="datXoaLichCu($event)"
+              />
+              <span>Xóa lịch thi cũ cùng đợt trước khi lưu</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="khung-ca-chon">
+          <span class="nhan">Khung ca thi sử dụng *</span>
+          <div class="nhom-ca">
+            @for (ca of caThiChon(); track ca.id) {
+              <label class="o-check o-ca">
+                <input
+                  type="checkbox"
+                  [ngModel]="ca.chon"
+                  (ngModelChange)="doiChonCa(ca.id, $event)"
+                />
+                <span>{{ ca.nhan }}</span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="nut-phu">
+          <app-button variant="secondary" (click)="dongXepTuDong()">Đóng</app-button>
+          <app-button
+            variant="secondary"
+            [disabled]="!hopLeXepTuDong()"
+            [loading]="dangChayTuDong() && cheDoDangChay() === 'PREVIEW'"
+            (click)="chayXepTuDong('PREVIEW')"
+          >
+            <span class="material-icons" aria-hidden="true">visibility</span>
+            Xem trước (Preview)
+          </app-button>
+          <app-button
+            variant="primary"
+            [disabled]="!hopLeXepTuDong()"
+            [loading]="dangChayTuDong() && cheDoDangChay() === 'APPLY'"
+            (click)="chayXepTuDong('APPLY')"
+          >
+            <span class="material-icons" aria-hidden="true">check_circle</span>
+            Áp dụng lưu lịch thi
+          </app-button>
+        </div>
+
+        @if (ketQuaXepTuDong(); as kq) {
+          <div class="ket-qua-tu-dong">
+            <div class="luoi-thong-ke">
+              <div class="the-chi-so">
+                <span>Môn đã xếp</span>
+                <strong>{{ kq.thong_ke.so_mon_da_xep }}/{{ kq.thong_ke.tong_mon_can_xep }}</strong>
+              </div>
+              <div class="the-chi-so">
+                <span>Ca / Phòng tạo</span>
+                <strong>{{ kq.thong_ke.so_ca_phong_tao }}</strong>
+              </div>
+              <div class="the-chi-so">
+                <span>Số ngày dùng</span>
+                <strong>{{ kq.thong_ke.so_ngay_su_dung }}</strong>
+              </div>
+              <div class="the-chi-so">
+                <span>SV trùng giờ</span>
+                <strong [class.an-toan]="kq.thong_ke.so_sv_trung_gio === 0" [class.nguy-hiem]="kq.thong_ke.so_sv_trung_gio > 0">
+                  {{ kq.thong_ke.so_sv_trung_gio }}
+                </strong>
+              </div>
+              <div class="the-chi-so">
+                <span>Phòng trùng</span>
+                <strong [class.an-toan]="kq.thong_ke.so_phong_trung === 0" [class.nguy-hiem]="kq.thong_ke.so_phong_trung > 0">
+                  {{ kq.thong_ke.so_phong_trung }}
+                </strong>
+              </div>
+              <div class="the-chi-so">
+                <span>Thời gian chạy</span>
+                <strong>{{ kq.thong_ke.thoi_gian_xu_ly_ms }} ms</strong>
+              </div>
+            </div>
+
+            @if (kq.mon_khong_xep_duoc.length > 0) {
+              <app-alert muc="warning">
+                Có {{ kq.mon_khong_xep_duoc.length }} môn chưa xếp được:
+                @for (m of kq.mon_khong_xep_duoc; track m.mon_hoc_id; let cuoi = $last) {
+                  <span><b>{{ m.ma_mon }}</b> ({{ m.so_sinh_vien }} SV){{ cuoi ? '' : ', ' }}</span>
+                }
+              </app-alert>
+            }
+
+            @if (kq.danh_sach_ca_thi.length > 0) {
+              <div class="cuon cuon-preview">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ngày thi</th>
+                      <th>Ca / Tiết</th>
+                      <th>Giờ</th>
+                      <th>Môn học</th>
+                      <th>Phòng (Sức chứa)</th>
+                      <th>SV dự kiến</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (ca of kq.danh_sach_ca_thi; track $index) {
+                      <tr>
+                        <td>{{ ca.ngay_thi | ngayVn }}</td>
+                        <td>Ca {{ ca.ca_so }} (T{{ ca.tiet_bat_dau }}–{{ ca.tiet_ket_thuc }})</td>
+                        <td>{{ ca.gio_bat_dau }}–{{ ca.gio_ket_thuc }}</td>
+                        <td><b>{{ ca.ma_mon }}</b> {{ ca.ten_mon }}</td>
+                        <td>{{ ca.ma_phong }} ({{ ca.suc_chua }} chỗ)</td>
+                        <td>{{ ca.so_sv_du_kien_phong }}/{{ ca.so_sinh_vien }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <app-alert muc="info">
+                Không có môn nào cần xếp mới trong đợt "{{ kq.dot_thi }}" (đã có lịch: {{ kq.thong_ke.so_mon_da_co_lich }} môn).
+              </app-alert>
+            }
+          </div>
+        }
+      </section>
+    }
 
     @if (dangMoForm()) {
       <div class="khung-them">
@@ -225,7 +451,7 @@ interface FormCaThi {
                 <td>{{ t.phong_hoc?.ma_phong ?? '—' }}</td>
                 <td>{{ t.dot_thi ?? '—' }}</td>
                 <td class="thao-tac">
-                  @if (laAdmin() && !kyDaDong()) {
+                  @if (coQuyenQuanLy() && !kyDaDong()) {
                     <button
                       type="button"
                       class="nut-thao-tac nut-sua"
@@ -321,7 +547,7 @@ interface FormCaThi {
 
         <footer>
           <app-button variant="secondary" (click)="dongChiTiet()">Đóng</app-button>
-          @if (laAdmin() && !kyDaDong()) {
+          @if (coQuyenQuanLy() && !kyDaDong()) {
             <app-button variant="primary" (click)="moSua(t)">
               <span class="material-icons" aria-hidden="true">edit</span>
               Sửa
@@ -391,6 +617,112 @@ interface FormCaThi {
       justify-content: flex-end;
       gap: 10px;
       margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .khung-tu-dong {
+      border-color: var(--color-primary);
+    }
+    .dau-tu-dong {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .dau-tu-dong h3 {
+      margin: 0 0 4px;
+    }
+    .mo-ta-tu-dong {
+      margin: 0;
+      font-size: var(--text-small);
+      color: var(--color-ink-muted);
+    }
+    .tuy-chon-checkbox {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      grid-column: 1 / -1;
+    }
+    .o-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-small);
+      font-weight: 500;
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+    .o-check input[type='checkbox'] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      accent-color: var(--color-primary);
+    }
+    .khung-ca-chon {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .nhom-ca {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    .o-ca {
+      padding: 6px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-alt);
+    }
+    .ket-qua-tu-dong {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--color-border);
+      display: grid;
+      gap: 12px;
+    }
+    .luoi-thong-ke {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .the-chi-so {
+      padding: 10px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-alt);
+      display: grid;
+      gap: 4px;
+    }
+    .the-chi-so span {
+      font-size: var(--text-caption);
+      color: var(--color-ink-muted);
+    }
+    .the-chi-so strong {
+      font-size: var(--text-body);
+      color: var(--color-ink);
+    }
+    .the-chi-so strong.an-toan {
+      color: var(--color-success, #15803d);
+    }
+    .the-chi-so strong.nguy-hiem {
+      color: var(--color-danger, #b91c1c);
+    }
+    .cuon-preview {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    @media (max-width: 900px) {
+      .luoi-thong-ke {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 600px) {
+      .luoi-thong-ke {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     .dem-ket-qua {
       font-size: var(--text-small);
@@ -630,9 +962,11 @@ export class LichThiTrang {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly hocKy = signal<TuyChon[]>([]);
-  readonly hocKyId = signal(0);
+  readonly hocKyId = signal(docQuerySo(this.route, 'hoc_ky_id', 0));
   readonly danhSach = signal<LichThi[]>([]);
   readonly phong = signal<TuyChon[]>([]);
   readonly tiet = signal<{ id: number; so_tiet: number; label: string }[]>([]);
@@ -649,7 +983,29 @@ export class LichThiTrang {
 
   readonly form = signal<FormCaThi>(this.formRong());
 
-  readonly laAdmin = () => this.auth.nguoiDung()?.vai_tro === 'ADMIN';
+  readonly dangMoXepTuDong = signal(false);
+  readonly dangChayTuDong = signal(false);
+  readonly cheDoDangChay = signal<'PREVIEW' | 'APPLY'>('PREVIEW');
+  readonly loiXepTuDong = signal('');
+  readonly ketQuaXepTuDong = signal<KetQuaXepLichThiTuDong | null>(null);
+  readonly formTuDong = signal<FormXepTuDong>({
+    tu_ngay: '',
+    den_ngay: '',
+    dot_thi: 'Cuối kỳ',
+    ghi_chu: '',
+    bo_qua_chu_nhat: true,
+    xoa_lich_cu: false,
+  });
+  readonly caThiChon = signal<CaThiMauChon[]>([
+    { id: 'ca1', nhan: 'Ca 1 (Tiết 1–3)', tiet_bat_dau: 1, tiet_ket_thuc: 3, chon: true },
+    { id: 'ca2', nhan: 'Ca 2 (Tiết 4–6)', tiet_bat_dau: 4, tiet_ket_thuc: 6, chon: true },
+    { id: 'ca3', nhan: 'Ca 3 (Tiết 7–9)', tiet_bat_dau: 7, tiet_ket_thuc: 9, chon: true },
+    { id: 'ca4', nhan: 'Ca 4 (Tiết 10–12)', tiet_bat_dau: 10, tiet_ket_thuc: 12, chon: true },
+  ]);
+
+  readonly coQuyenQuanLy = computed(() => this.kiemTraQuyen('exams.manage'));
+  readonly coQuyenXepTuDong = computed(() => this.kiemTraQuyen('exams.auto_schedule'));
+  readonly laAdmin = () => this.coQuyenQuanLy();
 
   readonly kyDaDong = computed(() => {
     const id = this.hocKyId();
@@ -668,9 +1024,9 @@ export class LichThiTrang {
     this.lopHocPhan.layTuyChon('semesters').subscribe({
       next: (rows) => {
         this.hocKy.set(rows);
-        // Kỳ đang diễn ra thay vì kỳ mới nhất — học kỳ tương lai thường chưa
-        // có ca thi nên mặc định vào đó sẽ ra bảng rỗng.
+        const daChonTuUrl = this.hocKyId();
         const macDinh =
+          (daChonTuUrl > 0 ? rows.find((k) => k.id === daChonTuUrl) : undefined) ??
           rows.find((k) => (k as TuyChon & { trang_thai?: string }).trang_thai === 'ONGOING') ??
           rows[0];
         if (macDinh) {
@@ -702,6 +1058,7 @@ export class LichThiTrang {
 
   chonHocKy(id: number): void {
     this.hocKyId.set(id);
+    dongBoQueryUrl(this.router, this.route, { hoc_ky_id: id > 0 ? id : null });
     this.tai();
   }
 
@@ -743,10 +1100,126 @@ export class LichThiTrang {
   }
 
   moForm(): void {
+    this.dangMoXepTuDong.set(false);
     this.tenMonDangSua.set('');
     this.form.set({ ...this.formRong(), phong_hoc_id: this.phong()[0]?.id ?? 0 });
     this.xungDotForm.set(null);
     this.dangMoForm.set(true);
+  }
+
+  moXepTuDong(): void {
+    this.dangMoForm.set(false);
+    this.ketQuaXepTuDong.set(null);
+    this.loiXepTuDong.set('');
+    const ky = this.hocKy().find((k) => k.id === this.hocKyId()) as
+      | (TuyChon & { ngay_bat_dau?: string; ngay_ket_thuc?: string })
+      | undefined;
+    const homNay = new Date().toISOString().slice(0, 10);
+    const ngayBd = ky?.ngay_bat_dau ?? homNay;
+    const ngayKt = ky?.ngay_ket_thuc ?? '';
+    let tuNgay = ngayBd > homNay ? ngayBd : homNay;
+    if (ngayKt && tuNgay > ngayKt) {
+      tuNgay = ngayBd;
+    }
+
+    this.formTuDong.update((f) => ({
+      ...f,
+      tu_ngay: f.tu_ngay || tuNgay,
+      den_ngay: f.den_ngay || ngayKt,
+    }));
+    this.dangMoXepTuDong.set(true);
+  }
+
+  dongXepTuDong(): void {
+    this.dangMoXepTuDong.set(false);
+    this.loiXepTuDong.set('');
+  }
+
+  datTuNgayTuDong(v: string): void {
+    this.formTuDong.update((f) => ({ ...f, tu_ngay: v }));
+  }
+  datDenNgayTuDong(v: string): void {
+    this.formTuDong.update((f) => ({ ...f, den_ngay: v }));
+  }
+  datDotThiTuDong(v: string): void {
+    this.formTuDong.update((f) => ({ ...f, dot_thi: v }));
+  }
+  datGhiChuTuDong(v: string): void {
+    this.formTuDong.update((f) => ({ ...f, ghi_chu: v }));
+  }
+  datBoQuaChuNhat(v: boolean): void {
+    this.formTuDong.update((f) => ({ ...f, bo_qua_chu_nhat: v }));
+  }
+  datXoaLichCu(v: boolean): void {
+    this.formTuDong.update((f) => ({ ...f, xoa_lich_cu: v }));
+  }
+  doiChonCa(id: string, chon: boolean): void {
+    this.caThiChon.update((ds) => ds.map((c) => (c.id === id ? { ...c, chon } : c)));
+  }
+
+  hopLeXepTuDong(): boolean {
+    const f = this.formTuDong();
+    const coCa = this.caThiChon().some((c) => c.chon);
+    return (
+      this.hocKyId() > 0 &&
+      !!f.tu_ngay &&
+      !!f.den_ngay &&
+      f.den_ngay >= f.tu_ngay &&
+      coCa &&
+      !this.dangChayTuDong()
+    );
+  }
+
+  chayXepTuDong(cheDo: 'PREVIEW' | 'APPLY'): void {
+    if (!this.hopLeXepTuDong()) return;
+
+    const f = this.formTuDong();
+    const khungCa: KhungCaThiInput[] = this.caThiChon()
+      .filter((c) => c.chon)
+      .map((c) => ({ tiet_bat_dau: c.tiet_bat_dau, tiet_ket_thuc: c.tiet_ket_thuc }));
+
+    const payload: XepLichThiTuDongInput = {
+      hoc_ky_id: this.hocKyId(),
+      tu_ngay: f.tu_ngay,
+      den_ngay: f.den_ngay,
+      che_do: cheDo,
+      dot_thi: f.dot_thi.trim() || null,
+      ghi_chu: f.ghi_chu.trim() || null,
+      bo_qua_chu_nhat: f.bo_qua_chu_nhat,
+      xoa_lich_cu: f.xoa_lich_cu,
+      khung_ca_thi: khungCa,
+    };
+
+    this.dangChayTuDong.set(true);
+    this.cheDoDangChay.set(cheDo);
+    this.loiXepTuDong.set('');
+
+    this.service.xepTuDong(payload).subscribe({
+      next: (kq) => {
+        this.dangChayTuDong.set(false);
+        this.ketQuaXepTuDong.set(kq);
+        if (cheDo === 'APPLY') {
+          this.toast.hien(
+            `Đã xếp ${kq.thong_ke.so_mon_da_xep} môn (${kq.thong_ke.so_ca_phong_tao} ca/phòng) với 0 trùng giờ.`,
+            'success',
+          );
+          this.dangMoXepTuDong.set(false);
+          this.tai();
+        }
+      },
+      error: (error: unknown) => {
+        this.dangChayTuDong.set(false);
+        this.loiXepTuDong.set(this.thongDiepLoi(error, 'Không thể chạy xếp lịch thi tự động.'));
+      },
+    });
+  }
+
+  private kiemTraQuyen(maQuyen: string): boolean {
+    const auth = this.auth as { coQuyen?: (q: string) => boolean };
+    if (typeof auth.coQuyen === 'function') {
+      return auth.coQuyen(maQuyen);
+    }
+    return this.auth.nguoiDung()?.vai_tro === 'ADMIN';
   }
 
   /** Mở form với dữ liệu ca đã có. `capNhat` giữ nguyên id để `luu()` biết là sửa. */

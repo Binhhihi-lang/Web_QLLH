@@ -5,14 +5,15 @@ import { ChuongTrinhDaoTao, ChuongTrinhService } from '@core/services/chuong-tri
 import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { ChuongTrinhDanhSach } from './danh-sach';
 
-const CTDT: ChuongTrinhDaoTao = {
+const CTDT: ChuongTrinhDaoTao & { so_sinh_vien?: number } = {
   id: 3,
   ma_ctdt: 'CT-KTPM-K67',
+  khoa: { id: 1, ma_khoa: 'CNTT', ten_khoa: 'Công nghệ thông tin' },
   nganh: {
     id: 4,
     ma_nganh: 'KTPM',
     ten_nganh: 'Kỹ thuật phần mềm',
-    khoa: { id: 1, ma_khoa: 'CNTT', ten_khoa: 'Công nghệ thông tin' },
+    khoa: null,
   },
   khoa_hoc: 'K67',
   ten: 'Kỹ thuật phần mềm — Khóa K67',
@@ -22,6 +23,7 @@ const CTDT: ChuongTrinhDaoTao = {
   tong_tin_chi: 132,
   so_mon_chua_gan_ky: 0,
   sinh_vien_ap_dung: 126,
+  so_sinh_vien: 126,
 };
 
 const TRANG = {

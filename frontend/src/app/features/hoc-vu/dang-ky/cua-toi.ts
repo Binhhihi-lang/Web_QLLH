@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
@@ -9,7 +10,7 @@ import { PageHeader } from '@shared/ui/page-header';
 import { StatusBadge } from '@shared/ui/status-badge';
 import { DangKyHocPhan, DangKyService, TrangThaiDangKy } from './dang-ky.service';
 
-type HocKyLuaChon = { id: number; label: string };
+type HocKyLuaChon = { id: number; label: string; trang_thai?: string; dang_mo_dang_ky?: boolean };
 
 @Component({
   selector: 'app-dang-ky-cua-toi',
@@ -29,10 +30,9 @@ type HocKyLuaChon = { id: number; label: string };
     <section class="bo-loc" aria-label="Lọc đăng ký của tôi">
       <label>
         <span>Học kỳ</span>
-        <select (change)="doiHocKy(giaTri($event))">
-          <option value="">Tất cả học kỳ</option>
+        <select [value]="hocKyId()" (change)="doiHocKy(giaTri($event))">
           @for (semester of hocKy(); track semester.id) {
-            <option [value]="semester.id" [selected]="hocKyId() === idChuoi(semester.id)">
+            <option [value]="semester.id" [selected]="hocKyId() === semester.id.toString()">
               {{ semester.label }}
             </option>
           }
@@ -40,13 +40,13 @@ type HocKyLuaChon = { id: number; label: string };
       </label>
       <label>
         <span>Trạng thái</span>
-        <select (change)="doiTrangThai(giaTri($event))">
-          <option value="" [selected]="trangThai() === ''">Tất cả trạng thái</option>
-          <option value="ACTIVE" [selected]="trangThai() === 'ACTIVE'">Đang hiệu lực</option>
-          <option value="CANCELLED" [selected]="trangThai() === 'CANCELLED'">Đã hủy</option>
+        <select [value]="trangThai()" (change)="doiTrangThai(giaTri($event))">
+          <option value="">Tất cả trạng thái</option>
+          <option value="ACTIVE">Đang hiệu lực</option>
+          <option value="CANCELLED">Đã hủy</option>
         </select>
       </label>
-      @if (hocKyId() || trangThai()) {
+      @if (trangThai()) {
         <button type="button" class="xoa-loc" (click)="xoaLoc()">
           <span class="material-icons" aria-hidden="true">filter_alt_off</span>
           Xóa lọc
@@ -104,18 +104,20 @@ type HocKyLuaChon = { id: number; label: string };
     }
   `,
   styles: `
-    :host{display:grid;gap:14px}.link{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-primary);font-size:var(--text-small);font-weight:600;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.link:hover{background:var(--color-primary-soft);border-color:var(--color-primary)}.link .material-icons{font-size:18px}.bo-loc{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px 16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg)}.bo-loc label{display:grid;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{min-width:190px;padding:9px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body)}.lop{display:grid;gap:3px;min-width:150px}.lop strong{font-size:var(--text-small);font-weight:600}.lop small,.da-huy{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:620px){.bo-loc{align-items:stretch}.bo-loc label,.bo-loc select{width:100%}}
+    :host{display:grid;gap:14px}.link{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-primary);font-size:var(--text-small);font-weight:600;text-decoration:none;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.link:hover{background:var(--color-primary-soft);border-color:var(--color-primary)}.link .material-icons{font-size:18px}.bo-loc{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,280px)) auto;align-items:end;gap:12px;padding:14px 16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg)}.bo-loc label{display:grid;min-width:0;gap:5px;color:var(--color-ink-muted);font-size:var(--text-caption);font-weight:600}.bo-loc select{width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-ink);font:400 var(--text-small) var(--font-body);text-overflow:ellipsis}.lop{display:grid;gap:3px;min-width:150px}.lop strong{font-size:var(--text-small);font-weight:600}.lop small,.da-huy{color:var(--color-ink-muted);font-size:var(--text-caption)}@media(max-width:620px){.bo-loc{grid-template-columns:1fr}}
   `,
 })
 export class DangKyCuaToi {
   private readonly service = inject(DangKyService);
   private readonly lopHocPhanService = inject(LopHocPhanService);
   private readonly toast = inject(AppToastService);
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly rows = signal<DangKyHocPhan[]>([]);
   readonly hocKy = signal<HocKyLuaChon[]>([]);
-  readonly hocKyId = signal('');
-  readonly trangThai = signal('');
+  readonly hocKyId = signal(docQueryString(this.route, 'hoc_ky_id'));
+  readonly trangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly dangTai = signal(true);
   readonly loiTai = signal<string | null>(null);
   readonly dangKyCanHuy = signal<DangKyHocPhan | null>(null);
@@ -133,10 +135,24 @@ export class DangKyCuaToi {
 
   constructor() {
     this.lopHocPhanService.layTuyChon('semesters').subscribe({
-      next: (rows) => this.hocKy.set(rows),
-      error: () => this.loiTai.set('Không thể tải danh sách học kỳ.'),
+      next: (rows) => {
+        const ds = rows as HocKyLuaChon[];
+        this.hocKy.set(ds);
+        if (!this.hocKyId() && ds.length > 0) {
+          const macDinh =
+            ds.find((k) => k.dang_mo_dang_ky) ??
+            ds.find((k) => k.trang_thai === 'UPCOMING') ??
+            ds.find((k) => k.trang_thai === 'ONGOING') ??
+            ds[0];
+          this.hocKyId.set(macDinh.id.toString());
+        }
+        this.tai();
+      },
+      error: () => {
+        this.loiTai.set('Không thể tải danh sách học kỳ.');
+        this.tai();
+      },
     });
-    this.tai();
   }
 
   giaTri(event: Event): string {
@@ -158,7 +174,6 @@ export class DangKyCuaToi {
   }
 
   xoaLoc(): void {
-    this.hocKyId.set('');
     this.trangThai.set('');
     this.tai();
   }
@@ -179,6 +194,10 @@ export class DangKyCuaToi {
       ...(this.hocKyId() ? { hoc_ky_id: Number(this.hocKyId()) } : {}),
       ...(this.trangThai() ? { trang_thai: this.trangThai() as TrangThaiDangKy } : {}),
     };
+    dongBoQueryUrl(this.router, this.route, {
+      hoc_ky_id: this.hocKyId(),
+      trang_thai: this.trangThai(),
+    });
     this.service.layCuaToi(filter).subscribe({
       next: (response) => {
         this.rows.set(response.data);

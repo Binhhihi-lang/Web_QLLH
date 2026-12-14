@@ -12,66 +12,110 @@ use Illuminate\Database\Seeder;
 
 class LopHocPhanSeeder extends Seeder
 {
+    /** Các môn cơ sở/chuyên ngành hay được mở lớp nguyện vọng (học lại / cải thiện) ở Học kỳ 3. */
+    private const MON_HOC_KY_3 = [
+        '428801', // Giải tích 1 (SV000000 - F)
+        '461762', // Cơ sở dữ liệu (SV000000 - F)
+        '396602', // Vật lý đại cương 2 (SV000000 - D)
+        '471754', // Lập trình hướng đối tượng (SV000000 - D+)
+        '428802', // Giải tích 2
+        '446601', // Đại số tuyến tính
+        '400101', // Pháp luật đại cương
+        '461727', // Tin học đại cương
+    ];
+
     /**
-     * Lớp học phần sinh THEO CHƯƠNG TRÌNH ĐÀO TẠO, không phải theo số lượng cố định.
-     *
-     * Số lớp phụ thuộc số môn mỗi kỳ trong chương trình (8 kỳ chuẩn):
-     * - 2025-2 (đã đóng): khóa K66, kỳ 1–4
-     * - 2026-1 (đang chạy): khóa K67, kỳ 5–8
-     * - 2026-2 (sắp tới, mở đợt): khóa K67, kỳ 5–8
-     *
-     * Giảng viên demo được gán cho mỗi lớp thứ 7 để có đủ dữ liệu test cho vai
-     * giảng viên (không còn phụ thuộc danh sách chỉ số cố định).
+     * Sinh lớp học phần lịch sử (K66–K70 từ 2021-1 đến 2025-2), kỳ đang chạy (2026-1),
+     * kỳ sắp tới (2026-2) và Học kỳ 3 (2025-3 đã đóng, 2026-3 đang mở đợt đăng ký).
      */
     public function run(): void
     {
         $hocKyDangDienRa = HocKy::query()->where('ma_hoc_ky', '2026-1')->firstOrFail();
-        $hocKyDaDong = HocKy::query()->where('ma_hoc_ky', '2025-2')->firstOrFail();
         $hocKySapToi = HocKy::query()->where('ma_hoc_ky', '2026-2')->firstOrFail();
         $gvDemo = GiangVien::query()->where('email', 'giangvien@example.com')->first();
 
         if (LopHocPhan::query()->exists()) {
-            $this->dongBoDuLieuHienCo($hocKyDaDong, $hocKyDangDienRa, $hocKySapToi, $gvDemo);
+            $this->dongBoDuLieuHienCo($hocKyDangDienRa, $hocKySapToi, $gvDemo);
 
             return;
         }
 
         $gvIds = GiangVien::query()->orderBy('id')->pluck('id')->all();
-        $maMonTheoId = MonHoc::query()->pluck('ma_mon', 'id');
+        $idMonTheoMa = MonHoc::query()->pluck('id', 'ma_mon')->all();
+        $maMonTheoId = array_flip($idMonTheoMa);
         $gvDemoId = $gvDemo?->id;
+
+        $chuongTrinhs = ChuongTrinhDaoTao::query()
+            ->with(['nganh', 'mon'])
+            ->where('trang_thai', true)
+            ->orderBy('id')
+            ->get();
+
+        $lopHanhChinhTheoKhoaNganh = LopHanhChinh::query()
+            ->orderBy('ma_lop')
+            ->get(['id', 'ma_lop', 'nganh_id', 'khoa_hoc', 'nam_nhap_hoc'])
+            ->groupBy(fn (LopHanhChinh $l) => $l->nganh_id.'|'.$l->khoa_hoc);
+
+        $hocKys = HocKy::query()->orderBy('ngay_bat_dau')->get();
 
         $bayGio = now();
         $rows = [];
         $dem = 0;
 
-        // Mở lớp THEO CHƯƠNG TRÌNH ĐÀO TẠO (2026-11-13) thay vì lặp ngẫu nhiên.
-        //
-        // Vì sao: nghiệp vụ đúng là "chọn chương trình của một khóa, mở cả kỳ cho
-        // khóa đó" — các môn đã nằm sẵn trong chương trình khung. Sinh mã lớp
-        // `<mã lớp hành chính>-<mã môn>` cho từng môn thuộc đúng kỳ thứ.
-        //
-        // Hai học kỳ đã qua/đang chạy lấy chương trình của khóa cũ hơn để dữ liệu
-        // nhất quán với lớp hành chính đã có.
-        $moLopTheoKy = function (HocKy $hocKy, string $khoaHoc, array $kyThus, string $trangThai) use (&$rows, &$dem, $maMonTheoId, $gvIds, $gvDemoId, $bayGio): void {
-            $chuongTrinhs = ChuongTrinhDaoTao::query()
-                ->with(['nganh', 'mon'])
-                ->where('khoa_hoc', $khoaHoc)
-                ->where('trang_thai', true)
-                ->orderBy('id')
-                ->get();
+        foreach ($hocKys as $hocKy) {
+            if ((int) $hocKy->ky_thu === 3) {
+                $hauToKy = str_replace('-', '', substr($hocKy->ma_hoc_ky, 2)); // 253 / 263
+                $trangThai = $hocKy->trang_thai === HocKy::UPCOMING
+                    ? LopHocPhan::OPEN
+                    : LopHocPhan::CLOSED;
+
+                foreach (self::MON_HOC_KY_3 as $maMon) {
+                    $monId = $idMonTheoMa[$maMon] ?? null;
+                    if ($monId === null) {
+                        continue;
+                    }
+
+                    $dem++;
+                    $rows[] = [
+                        'ma_lop_hp' => sprintf('LOPNV-%s-%s', $hauToKy, $maMon),
+                        'mon_hoc_id' => $monId,
+                        'hoc_ky_id' => $hocKy->id,
+                        'giang_vien_id' => ($gvDemoId !== null && $dem % 7 === 0)
+                            ? $gvDemoId
+                            : $gvIds[($dem - 1) % count($gvIds)],
+                        'si_so_toi_da' => 60,
+                        'trang_thai' => $trangThai,
+                        'created_at' => $bayGio,
+                        'updated_at' => $bayGio,
+                    ];
+                }
+
+                continue;
+            }
+
+            $namHocKy = $hocKy->namBatDauNamHoc();
+            $kyTrongNam = (int) $hocKy->ky_thu;
+            if ($namHocKy === null) {
+                continue;
+            }
+
+            $trangThai = $hocKy->trang_thai === HocKy::UPCOMING
+                ? LopHocPhan::OPEN
+                : LopHocPhan::CLOSED;
 
             foreach ($chuongTrinhs as $ct) {
-                $lopHanhChinh = LopHanhChinh::query()
-                    ->where('nganh_id', $ct->nganh_id)
-                    ->where('khoa_hoc', $khoaHoc)
-                    ->orderBy('ma_lop')
-                    ->first();
-
-                if ($lopHanhChinh === null) {
+                $lopHc = $lopHanhChinhTheoKhoaNganh->get($ct->nganh_id.'|'.$ct->khoa_hoc)?->first();
+                if ($lopHc === null || $lopHc->nam_nhap_hoc === null) {
                     continue;
                 }
 
-                $monTrongKy = $ct->mon->filter(fn ($m) => in_array($m->ky_thu, $kyThus, true));
+                $kyThu = (($namHocKy - $lopHc->nam_nhap_hoc) * 2) + $kyTrongNam;
+                $soKyToiDa = (int) ($ct->so_ky ?: 8);
+                if ($kyThu < 1 || $kyThu > $soKyToiDa) {
+                    continue;
+                }
+
+                $monTrongKy = $ct->mon->filter(fn ($m) => (int) $m->ky_thu === $kyThu);
 
                 foreach ($monTrongKy as $dong) {
                     $maMon = $maMonTheoId[$dong->mon_hoc_id] ?? null;
@@ -81,7 +125,7 @@ class LopHocPhanSeeder extends Seeder
 
                     $dem++;
                     $rows[] = [
-                        'ma_lop_hp' => sprintf('%s-%s', $lopHanhChinh->ma_lop, $maMon),
+                        'ma_lop_hp' => sprintf('%s-%s', $lopHc->ma_lop, $maMon),
                         'mon_hoc_id' => $dong->mon_hoc_id,
                         'hoc_ky_id' => $hocKy->id,
                         'giang_vien_id' => ($gvDemoId !== null && $dem % 7 === 0)
@@ -94,37 +138,37 @@ class LopHocPhanSeeder extends Seeder
                     ];
                 }
             }
-        };
+        }
 
-        // 2025-2 (đã đóng): khóa K66, kỳ 1–4 của chương trình 8 kỳ.
-        $moLopTheoKy($hocKyDaDong, 'K66', [1, 2, 3, 4], LopHocPhan::CLOSED);
-        // 2026-1 (đang chạy): khóa K67, kỳ 5–8 của chương trình 8 kỳ.
-        $moLopTheoKy($hocKyDangDienRa, 'K67', [5, 6, 7, 8], LopHocPhan::CLOSED);
-        // 2026-2 (sắp tới, đang mở đợt): khóa K67, kỳ 5–8 — lớp OPEN để đăng ký.
-        $moLopTheoKy($hocKySapToi, 'K67', [5, 6, 7, 8], LopHocPhan::OPEN);
-
-        foreach (array_chunk($rows, 50) as $chunk) {
+        foreach (array_chunk($rows, 200) as $chunk) {
             LopHocPhan::query()->insert($chunk);
         }
     }
 
     private function dongBoDuLieuHienCo(
-        HocKy $hocKyDaDong,
         HocKy $hocKyDangDienRa,
         HocKy $hocKySapToi,
         ?GiangVien $gvDemo,
     ): void {
-        LopHocPhan::query()
-            ->whereIn('hoc_ky_id', [$hocKyDaDong->id, $hocKyDangDienRa->id])
-            ->update(['trang_thai' => LopHocPhan::CLOSED]);
+        $closedAndOngoingIds = HocKy::query()
+            ->whereIn('trang_thai', [HocKy::CLOSED, HocKy::ONGOING])
+            ->pluck('id');
+        if ($closedAndOngoingIds->isNotEmpty()) {
+            LopHocPhan::query()
+                ->whereIn('hoc_ky_id', $closedAndOngoingIds)
+                ->update(['trang_thai' => LopHocPhan::CLOSED]);
+        }
 
-        LopHocPhan::query()
-            ->where('hoc_ky_id', $hocKySapToi->id)
-            ->update(['trang_thai' => LopHocPhan::OPEN]);
+        $upcomingIds = HocKy::query()
+            ->where('trang_thai', HocKy::UPCOMING)
+            ->pluck('id');
+        if ($upcomingIds->isNotEmpty()) {
+            LopHocPhan::query()
+                ->whereIn('hoc_ky_id', $upcomingIds)
+                ->update(['trang_thai' => LopHocPhan::OPEN]);
+        }
 
         if ($gvDemo !== null) {
-            // Gán giảng viên demo cho một phần lớp của kỳ đang chạy để có dữ liệu
-            // test cho vai giảng viên. Mỗi lớp thứ 7, giống cách `run()` làm.
             $idCuaGvDemo = LopHocPhan::query()
                 ->where('hoc_ky_id', $hocKyDangDienRa->id)
                 ->orderBy('id')

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ChuongTrinhDaoTao;
+use App\Models\ChuongTrinhMon;
 use App\Models\GiangVien;
 use App\Models\Khoa;
 use App\Models\LopHanhChinh;
@@ -283,6 +285,41 @@ class KhoaNganhTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 1);
 
+        // Lọc môn học theo ngành (đi qua chương trình đào tạo của ngành).
+        $monThuocNganh = MonHoc::factory()->create(['khoa_id' => $khoa->id]);
+        $monKhacNganh = MonHoc::factory()->create(['khoa_id' => $khoa->id]);
+        $ctNganh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-TEST-NGANH',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K66',
+            'ten' => 'CT Test Nganh',
+            'trang_thai' => true,
+        ]);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $ctNganh->id,
+            'mon_hoc_id' => $monThuocNganh->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+        ]);
+        $ctNganhKhac = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-TEST-NGANH-KHAC',
+            'nganh_id' => $nganhKhac->id,
+            'khoa_hoc' => 'K66',
+            'ten' => 'CT Test Nganh Khac',
+            'trang_thai' => true,
+        ]);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $ctNganhKhac->id,
+            'mon_hoc_id' => $monKhacNganh->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+        ]);
+
+        $this->getJson("/api/subjects?nganh_id={$nganh->id}")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $monThuocNganh->id);
+
         $this->getJson("/api/teachers?nganh_id={$nganh->id}")
             ->assertOk()
             ->assertJsonPath('meta.total', 1);
@@ -342,11 +379,11 @@ class KhoaNganhTest extends TestCase
         $this->seed(KhoaNganhSeeder::class);
 
         $this->assertSame(1, Khoa::query()->count());
-        $this->assertSame(5, Nganh::query()->count());
+        $this->assertSame(6, Nganh::query()->count());
         $this->assertSame('CNTT', Khoa::query()->value('ma_khoa'));
 
-        // Cả 5 ngành đều thuộc khoa CNTT.
-        $this->assertSame(5, Nganh::query()->whereHas(
+        // Cả 6 ngành đều thuộc khoa CNTT.
+        $this->assertSame(6, Nganh::query()->whereHas(
             'khoa',
             fn ($khoa) => $khoa->where('ma_khoa', 'CNTT'),
         )->count());
@@ -368,8 +405,8 @@ class KhoaNganhTest extends TestCase
         $this->assertSame(MonHoc::query()->count(), MonHoc::query()
             ->whereIn('khoa_id', Khoa::query()->pluck('id'))->count());
 
-        // Lớp hành chính: 20 lớp, không lớp nào thiếu ngành, và ngành phải nằm trong danh mục.
-        $this->assertSame(20, LopHanhChinh::query()->count());
+        // Lớp hành chính: 108 lớp (6 khóa K66–K71 × 6 ngành × 3 lớp), không lớp nào thiếu ngành.
+        $this->assertSame(108, LopHanhChinh::query()->count());
         $this->assertSame(0, LopHanhChinh::query()->whereNull('nganh_id')->count());
         $this->assertSame(
             LopHanhChinh::query()->count(),

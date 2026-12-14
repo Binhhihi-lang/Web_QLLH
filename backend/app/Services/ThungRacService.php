@@ -109,11 +109,13 @@ class ThungRacService
         // Kiểm tra ràng buộc bản ghi cha
         $this->kiemTraRangBuocCha($type, $record);
 
-        if (in_array('restored_by', $record->getFillable(), true) || property_exists($record, 'restored_by')) {
+        if (array_key_exists('restored_by', $record->getAttributes())) {
             $record->restored_by = $nguoiThucHien->id;
         }
 
         $record->restore();
+
+        $nhanDoiTuong = mb_strtolower(NhatKy::DOI_TUONG[$record->getTable()] ?? $type);
 
         // Ghi nhật ký hệ thống
         NhatKy::ghi(
@@ -122,7 +124,7 @@ class ThungRacService
             hanhDong: NhatKy::KHOI_PHUC,
             giaTriCu: null,
             giaTriMoi: $record->toArray(),
-            ghiChu: "Khôi phục {$type} #{$record->id} từ thùng rác",
+            ghiChu: "Khôi phục {$nhanDoiTuong} #{$record->id} từ thùng rác",
             nguoiThucHienId: $nguoiThucHien->id,
         );
 

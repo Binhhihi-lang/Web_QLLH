@@ -39,6 +39,7 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
           [hoTen]="nguoiDung()?.name ?? ''"
           [email]="nguoiDung()?.email ?? ''"
           [vaiTro]="nguoiDung()?.vai_tro ?? ''"
+          [avatarUrl]="nguoiDung()?.avatar_url ?? null"
           (moMenu)="moDrawer.set(true)"
           (hanhDong)="khiChonHanhDong($event)"
         />
@@ -134,6 +135,8 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
     .noi-dung {
       flex: 1;
+      min-width: 0;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 22px 24px 28px;
     }

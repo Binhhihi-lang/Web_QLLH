@@ -95,6 +95,7 @@ import { PageHeader } from '@shared/ui/page-header';
                   <th scope="col">Tổng kết</th>
                   <th scope="col">Điểm chữ</th>
                   <th scope="col">Hệ 4</th>
+                  <th scope="col">Dự thi</th>
                   <th scope="col">Kết quả</th>
                 </tr>
               </thead>
@@ -102,14 +103,42 @@ import { PageHeader } from '@shared/ui/page-header';
                 @for (mon of bang.mon_hoc; track mon.ma_mon) {
                   <tr>
                     <td class="ma-mon">{{ mon.ma_mon }}</td>
-                    <td>{{ mon.ten_mon }}</td>
+                    <td>
+                      <div class="ten-mon-wrap">
+                        <span>{{ mon.ten_mon }}</span>
+                        @if (mon.loai_hoc_phan === 'THUC_TAP') {
+                          <span class="nhan-tu-chon">Thực tập · chỉ tính điểm tổng kết</span>
+                        } @else if (mon.loai_hoc_phan === 'DO_AN') {
+                          <span class="nhan-tu-chon">Đồ án · chỉ tính điểm tổng kết</span>
+                        }
+                        @if (mon.loai_mon === 'DIEU_KIEN') {
+                          <span class="nhan-tu-chon nhan-dieu-kien">Điều kiện · không tính GPA & TC tích lũy</span>
+                        } @else if (mon.tinh_gpa === false || mon.bat_buoc === false) {
+                          <span class="nhan-tu-chon">Tự chọn · không tính GPA</span>
+                        }
+                      </div>
+                    </td>
                     <td>{{ mon.so_tin_chi }}</td>
-                    <td>{{ hienSo(mon.diem_chuyen_can) }}</td>
-                    <td>{{ hienSo(mon.diem_giua_ky) }}</td>
-                    <td>{{ hienSo(mon.diem_cuoi_ky) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_chuyen_can) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_giua_ky) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_cuoi_ky) }}</td>
                     <td><strong>{{ hienSo(mon.diem_tong_ket) }}</strong></td>
                     <td>{{ mon.diem_chu ?? '—' }}</td>
                     <td>{{ hienSo(mon.diem_he_4) }}</td>
+                    <td>
+                      @if (mon.chi_nhap_diem_tong_ket || mon.duoc_du_thi === null || mon.duoc_du_thi === undefined) {
+                        <span class="chua-co-diem">—</span>
+                      } @else if (mon.duoc_du_thi === false) {
+                        <div class="cot-du-thi">
+                          <span class="ket-qua cam-thi" [title]="mon.ly_do_cam_thi || ''">Cấm thi</span>
+                          @if (mon.ly_do_cam_thi) {
+                            <small class="ly-do-cam-thi">{{ mon.ly_do_cam_thi }}</small>
+                          }
+                        </div>
+                      } @else {
+                        <span class="ket-qua dat">Được thi</span>
+                      }
+                    </td>
                     <td>
                       @if (mon.ket_qua) {
                         <span class="ket-qua" [class.dat]="mon.ket_qua === 'DAT'">
@@ -305,6 +334,31 @@ import { PageHeader } from '@shared/ui/page-header';
       font-variant-numeric: tabular-nums;
     }
 
+    .ten-mon-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nhan-tu-chon {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--color-border);
+      background: var(--color-surface-alt);
+      color: var(--color-ink-muted);
+      font-size: var(--text-caption);
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .nhan-dieu-kien {
+      background: var(--color-warning-soft);
+      border-color: transparent;
+      color: var(--color-on-warning-soft, var(--color-warning));
+    }
+
     .ket-qua {
       display: inline-flex;
       padding: 4px 8px;
@@ -323,6 +377,23 @@ import { PageHeader } from '@shared/ui/page-header';
     .chua-co-diem {
       color: var(--color-ink-muted);
       font-size: var(--text-caption);
+    }
+
+    .cot-du-thi {
+      display: grid;
+      gap: 2px;
+      justify-items: start;
+    }
+
+    .ket-qua.cam-thi {
+      background: var(--color-danger-soft);
+      color: var(--color-on-danger-soft);
+    }
+
+    .ly-do-cam-thi {
+      color: var(--color-danger);
+      font-size: 11px;
+      line-height: 1.3;
     }
 
     .rong {

@@ -94,6 +94,42 @@
                 <mxCell id="uc1_gv_baonghi" value="Báo nghỉ Buổi học &amp; Đề xuất Lịch dạy bù" style="ellipse;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;fontColor=#1b5e20;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
                     <mxGeometry x="1400" y="460" width="330" height="68" as="geometry"/>
                 </mxCell>
+                <mxCell id="uc1_mh06" value="UC-MH-06: Phân loại `loai_hoc_phan` &amp; Cập nhật Số tiết" style="ellipse;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#4338ca;fontColor=#1e1b4b;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
+                    <mxGeometry x="1050" y="1100" width="300" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_diem02" value="UC-DIEM-02: Cảnh báo Cấm thi theo `diem.ty_le_vang_cam_thi`" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#b91c1c;fontColor=#7f1d1d;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
+                    <mxGeometry x="1400" y="1100" width="300" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_dk03" value="UC-DK-03: Đăng ký Đồ án Tốt nghiệp (UNRESOLVED_DEBT_FOR_THESIS)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#047857;fontColor=#064e3b;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
+                    <mxGeometry x="1050" y="1180" width="300" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_dk04" value="UC-DK-04: Chặn Trùng môn đang học (SUBJECT_IN_PROGRESS) &amp; Đã xong CTĐT" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0369a1;fontColor=#0c4a6e;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
+                    <mxGeometry x="1400" y="1180" width="300" height="68" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_mh06_admin" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_admin" target="uc1_mh06" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_diem02_admin" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_admin" target="uc1_diem02" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_diem02_gv" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_gv" target="uc1_diem02" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_diem02_sv" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_sv" target="uc1_diem02" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_dk03_sv" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_sv" target="uc1_dk03" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_dk03_admin" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_admin" target="uc1_dk03" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_dk04_sv" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_sv" target="uc1_dk04" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="uc1_a_dk04_admin" value="" style="endArrow=none;startArrow=none;html=1;rounded=1;strokeColor=#334155;strokeWidth=1.4;" parent="1" source="uc1_act_admin" target="uc1_dk04" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
                 <mxCell id="uc1_sv_dash" value="Xem Dashboard Sinh viên, Thời khóa biểu Tuần &amp; Lịch thi" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff3e0;strokeColor=#ef6c00;fontColor=#e65100;strokeWidth=1.5;fontSize=11;fontStyle=1;" parent="uc1_sys" vertex="1">
                     <mxGeometry x="1400" y="660" width="330" height="68" as="geometry"/>
                 </mxCell>

@@ -4,15 +4,16 @@
 
 ---
 
-## 1. Cấu trúc 5 tầng của QLLH Harness
+## 1. Cấu trúc 6 tầng của QLLH Harness
 
 | Tầng | Thành phần | Tác dụng |
 |---|---|---|
-| **1. Rules phân tầng** | `AGENTS.md`, `backend/AGENTS.md`, `frontend/AGENTS.md` | Tự động nạp đúng quy ước khi AI chạm vào `backend/` hoặc `frontend/`, tránh phình context. |
-| **2. Skills theo nhu cầu** | `.agents/skills/qllh-orchestrator/`<br>`.agents/skills/qllh-feature-workflow/`<br>`.agents/skills/qllh-quality-gate/` | Chỉ nạp chi tiết khi điều phối đa agent, code tính năng 8 bước, gỡ lỗi 8 bước hoặc chạy cổng kiểm tra. |
-| **3. Safety Hooks** | `.agents/hooks.json`<br>`.agents/hooks/pre-tool-guard.ps1` | Tự động **chặn** `migrate:fresh`, `db:wipe`, sửa `.vscode/settings.json`; **hỏi xác nhận** trước khi chạy `git commit`, `git push`, `git reset --hard`, `git clean -f`, `migrate:rollback`. |
-| **4. Script tự động hóa** | `tools/qllh-context.ps1`<br>`tools/qllh-gate.ps1` | Nạp nhanh bản đồ file theo module + cảnh báo ranh giới sở hữu; chạy cổng Pint/PHPUnit/Angular Build/Vitest với output cô đọng. |
-| **5. Playbook điều phối** | `docs/13-ai-harness-playbook.md` (file này) | Bộ prompt mẫu cho PM và các thành viên trong nhóm. |
+| **1. Rules phân tầng** | `AGENTS.md`, `backend/AGENTS.md`, `frontend/AGENTS.md` | Tự động nạp đúng quy ước + bảng phân vai công cụ khi AI chạm vào `backend/` hoặc `frontend/`, tránh phình context. |
+| **2. Bộ nhớ liên phiên** | `.agents/workspace/ROADMAP.json`<br>`.agents/workspace/HANDOFF.md` | Chống quên giữa các session: chốt lộ trình tính năng dạng JSON (`passes: true/false`) và lưu quyết định kiến trúc/điểm dừng phiên trước. |
+| **3. Skills theo nhu cầu** | `.agents/skills/qllh-orchestrator/`<br>`.agents/skills/qllh-feature-workflow/`<br>`.agents/skills/qllh-quality-gate/` | Chỉ nạp chi tiết khi điều phối đa agent, code tính năng 8 bước (chốt kiến trúc & Reuse-First), gỡ lỗi 8 bước hoặc chạy cổng kiểm tra + autoreview. |
+| **4. Safety Hooks** | `.agents/hooks.json`<br>`.agents/hooks/pre-tool-guard.ps1` | Tự động **chặn** `migrate:fresh`, `db:wipe`, sửa `.vscode/settings.json`; **hỏi xác nhận** trước khi chạy `git commit`, `git push`, `git reset --hard`, `git clean -f`, `migrate:rollback`. |
+| **5. Công cụ tốc độ & Đồ thị** | `agy-fast` + `codebase-memory` + `Tavily`<br>`tools/qllh-context.ps1`, `tools/qllh-gate.ps1` | `codebase-memory` định vị call-chain & soát tác động (`detect_changes`); `agy-fast` gom tìm kiếm/sửa/check; `tools/qllh-*.ps1` kiểm ranh giới sở hữu & cổng nghiệm thu. |
+| **6. Playbook điều phối** | `docs/13-ai-harness-playbook.md` (file này) | Bộ prompt mẫu cho PM và các thành viên trong nhóm. |
 
 ---
 
@@ -52,8 +53,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/qllh-gate.ps1 -Target 
 ### Mẫu 3: Review nhánh thành viên (Tiến / Đạt / Đức Anh) trước khi merge
 > Dùng `qllh-quality-gate` để kiểm tra nhánh hiện tại:
 > 1. Chạy `tools/qllh-context.ps1` để kiểm tra xem các file thay đổi có vượt ranh giới sở hữu trong `docs/phan-cong-cong-viec.md` không.
-> 2. Đối chiếu API với `docs/04-api-contract.md`, kiểm tra `LoiNghiepVu`, N+1 query (BE) và `menu-route-nhat-quan` / `shared/ui` (FE).
+> 2. Chạy `codebase-memory` `detect_changes` và đối chiếu API với `docs/04-api-contract.md`, kiểm tra `LoiNghiepVu`, N+1 query (BE) và `menu-route-nhat-quan` / `shared/ui` (FE).
 > 3. Chạy `tools/qllh-gate.ps1 -Target changed` và tổng hợp thành danh sách: Chặn merge / Nên sửa / Đạt.
+
+### Mẫu 4: Bắt đầu phiên mới không bị "quên" & Bàn giao cuối phiên
+> Đầu phiên: Đọc `.agents/workspace/HANDOFF.md` và `.agents/workspace/ROADMAP.json`, chạy `tools/qllh-context.ps1 -Module <module>`. Chốt 1 hạng mục nguyên tử + phương án tái sử dụng trước khi code.
+> Cuối phiên: Chạy `tools/qllh-gate.ps1 -Target changed` + `codebase-memory` `detect_changes`, rồi cập nhật lại `ROADMAP.json` và `HANDOFF.md`.
 
 ---
 

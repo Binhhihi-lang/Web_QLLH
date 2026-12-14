@@ -67,4 +67,10 @@ export const heThongRoutes: Routes = [
     data: { roles: ['ADMIN'], title: 'Nhật ký hệ thống' },
     loadComponent: () => import('@features/he-thong/nhat-ky/nhat-ky').then((m) => m.NhatKyPage),
   },
+  {
+    path: 'phan-quyen',
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'], permissions: ['roles.manage'], ma: 'SCR-52', title: 'Phân quyền RBAC' },
+    loadComponent: () => import('@features/he-thong/phan-quyen/phan-quyen').then((m) => m.PhanQuyenPage),
+  },
 ];

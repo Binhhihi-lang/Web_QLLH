@@ -1,5 +1,6 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { ChuongTrinhDaoTao, ChuongTrinhInput, ChuongTrinhService } from '@core/services/chuong-trinh.service';
 import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { TuyChonNganh } from '@core/models/dao-tao.model';
@@ -152,9 +153,17 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       </ng-template>
 
       <ng-template appOTuyChinh="khoa" let-row>
-        <span class="cat" [title]="row.nganh?.khoa?.ten_khoa || ''">
-          {{ row.nganh?.khoa?.ten_khoa || '—' }}
+        <span class="cat" [title]="row.khoa?.ten_khoa || row.nganh?.khoa?.ten_khoa || ''">
+          {{ row.khoa?.ten_khoa || row.nganh?.khoa?.ten_khoa || '—' }}
         </span>
+      </ng-template>
+
+      <ng-template appOTuyChinh="sinh_vien_ap_dung" let-row>
+        <span class="so">{{ row.sinh_vien_ap_dung ?? row.so_sinh_vien ?? 0 }}</span>
+      </ng-template>
+
+      <ng-template appOTuyChinh="tong_tin_chi" let-row>
+        <span class="so">{{ row.tong_tin_chi_toi_thieu ?? row.tong_tin_chi }}</span>
       </ng-template>
 
       <ng-template appOTuyChinh="thoi_gian" let-row>
@@ -631,6 +640,7 @@ export class ChuongTrinhDanhSach {
   private readonly service = inject(ChuongTrinhService);
   private readonly khoaNganh = inject(KhoaNganhService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
 
   readonly dangTai = signal(true);
@@ -638,9 +648,14 @@ export class ChuongTrinhDanhSach {
   readonly rows = signal<ChuongTrinhDaoTao[]>([]);
   readonly meta = signal<MetaTrang | null>(null);
 
-  readonly tuKhoa = signal('');
-  readonly locTam = signal<GiaTriLoc>({ ...LOC_RONG });
-  readonly loc = signal<GiaTriLoc>({ ...LOC_RONG });
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  private readonly locBanDau: GiaTriLoc = {
+    nganh: docQueryString(this.route, 'nganh_id'),
+    khoaHoc: docQueryString(this.route, 'khoa_hoc'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  };
+  readonly locTam = signal<GiaTriLoc>({ ...this.locBanDau });
+  readonly loc = signal<GiaTriLoc>({ ...this.locBanDau });
 
   readonly dsNganh = signal<TuyChonNganh[]>([]);
   /** Danh sách khóa có trong dữ liệu — nạp một lần từ trang đầu, đủ lớn (100). */
@@ -684,14 +699,14 @@ export class ChuongTrinhDanhSach {
     { khoa: 'khoa_hoc', nhan: 'Khóa', rong: '85px' },
     { khoa: 'thoi_gian', nhan: 'Thời gian', rong: '120px' },
     { khoa: 'so_mon', nhan: 'Số môn', can_phai: true, rong: '90px' },
-    { khoa: 'tong_tin_chi', nhan: 'Tín chỉ', can_phai: true, rong: '90px' },
+    { khoa: 'tong_tin_chi', nhan: 'Tín chỉ tối thiểu', can_phai: true, rong: '130px' },
     { khoa: 'sinh_vien_ap_dung', nhan: 'SV áp dụng', can_phai: true, rong: '110px' },
     { khoa: 'trang_thai', nhan: 'Trạng thái', rong: '150px' },
     { khoa: 'thao_tac', nhan: 'Thao tác', rong: '120px' },
   ]);
 
-  private trang = 1;
-  private coTrang = 25;
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang = docQuerySo(this.route, 'per_page', 25, [10, 25, 50, 100]);
 
   constructor() {
     this.tai();
@@ -746,6 +761,20 @@ export class ChuongTrinhDanhSach {
     this.loi.set(null);
 
     const f = this.loc();
+
+    dongBoQueryUrl(
+      this.router,
+      this.route,
+      {
+        page: this.trang,
+        per_page: this.coTrang,
+        q: this.tuKhoa(),
+        nganh_id: f.nganh,
+        khoa_hoc: f.khoaHoc,
+        trang_thai: f.trangThai,
+      },
+      { macDinhPerPage: 25 },
+    );
 
     this.service
       .layDanhSach({

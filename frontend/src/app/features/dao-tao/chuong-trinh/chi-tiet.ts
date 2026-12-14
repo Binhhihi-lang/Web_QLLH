@@ -7,6 +7,7 @@ import {
   ChuongTrinhService,
   DongImportChuongTrinh,
   KetQuaImportChuongTrinh,
+  LoaiMonChuongTrinh,
 } from '@core/services/chuong-trinh.service';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { TuyChonMonHoc } from '@core/models/dao-tao.model';
@@ -17,11 +18,15 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
 import { StatusBadge } from '@shared/ui/status-badge';
+import { tongTinChiToiThieu } from '@shared/utils/tong-tin-chi';
 
 interface NhomKy {
   /** Khoá ổn định cho `track` — `'chua-gan'` hoặc `'k1'`. */
   khoa: string;
   nhan: string;
+  tieuDe: string;
+  soMon: number;
+  tongTinChi: number;
   mon: ChuongTrinhMon[];
 }
 
@@ -102,25 +107,47 @@ interface NhomKy {
                 <th>Mã môn</th>
                 <th>Tên môn</th>
                 <th class="can-phai">TC</th>
+                <th class="can-phai">Tiết LT</th>
+                <th class="can-phai">Tiết TH</th>
                 <th>Loại</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              @for (nhom of nhomMon(); track nhom.khoa) {
+              @for (nhom of nhomMon(); track nhom.khoa; let nhomIdx = $index) {
+                <tr class="hang-ky" [class.hang-ky--chua-gan]="nhom.khoa === 'chua-gan'">
+                  <td colspan="8">
+                    <div class="dau-ky-bang">
+                      <span class="ten-ky-bang">{{ nhom.tieuDe }}</span>
+                      <span class="thong-ke-ky-bang">
+                        <span class="badge-ky">{{ nhom.soMon }} môn</span>
+                        <span class="badge-ky badge-ky--tc">{{ nhom.tongTinChi }} tín chỉ</span>
+                      </span>
+                    </div>
+                  </td>
+                </tr>
                 @for (m of nhom.mon; track m.id; let i = $index) {
-                  <tr [class.chua-gan]="m.ky_thu === null">
+                  <tr
+                    [class.chua-gan]="m.ky_thu === null"
+                    [class.nhom-le]="m.ky_thu !== null && nhomIdx % 2 === 1"
+                    [class.hang-cuoi-nhom]="i === nhom.mon.length - 1"
+                  >
                     @if (i === 0) {
                       <td [attr.rowspan]="nhom.mon.length" class="cot-ky">{{ nhom.nhan }}</td>
                     }
                     <td class="ma">{{ m.mon_hoc.ma_mon }}</td>
                     <td>{{ m.mon_hoc.ten_mon }}</td>
                     <td class="can-phai">{{ m.mon_hoc.so_tin_chi }}</td>
+                    <td class="can-phai">{{ m.mon_hoc.so_tiet_ly_thuyet ?? 0 }}</td>
+                    <td class="can-phai">{{ m.mon_hoc.so_tiet_thuc_hanh ?? 0 }}</td>
                     <td>
                       <app-status-badge
-                        [value]="m.bat_buoc ? 'ACTIVE' : 'INACTIVE'"
-                        [label]="m.bat_buoc ? 'Bắt buộc' : 'Tự chọn'"
+                        [mau]="mauLoaiMon(m)"
+                        [label]="nhanLoaiMon(m)"
                       />
+                      @if (nhanNhomTuChon(m); as nhom) {
+                        <span class="nhom-tu-chon">{{ nhom }}</span>
+                      }
                     </td>
                     <td>
                       <button
@@ -193,11 +220,35 @@ interface NhomKy {
 
               <label class="truong">
                 <span>Loại môn</span>
-                <select [value]="batBuocLo() ? 'true' : 'false'" (change)="doiLoaiLo($event)">
-                  <option value="true" [selected]="batBuocLo()">Bắt buộc</option>
-                  <option value="false" [selected]="!batBuocLo()">Tự chọn</option>
+                <select [value]="loaiMonLo()" (change)="doiLoaiLo($event)">
+                  <option value="BAT_BUOC" [selected]="loaiMonLo() === 'BAT_BUOC'">Bắt buộc</option>
+                  <option value="TU_CHON" [selected]="loaiMonLo() === 'TU_CHON'">Tự chọn</option>
+                  <option value="DIEU_KIEN" [selected]="loaiMonLo() === 'DIEU_KIEN'">Điều kiện (không tính GPA/TC)</option>
                 </select>
               </label>
+
+              @if (loaiMonLo() === 'TU_CHON') {
+                <label class="truong">
+                  <span>Cụm tự chọn</span>
+                  <input
+                    type="text"
+                    maxlength="40"
+                    placeholder="VD: HK8"
+                    [value]="nhomTuChonLo()"
+                    (input)="nhomTuChonLo.set($any($event.target).value)"
+                  />
+                </label>
+                <label class="truong">
+                  <span>Phương án</span>
+                  <input
+                    type="text"
+                    maxlength="40"
+                    placeholder="VD: TC1"
+                    [value]="toHopTuChonLo()"
+                    (input)="toHopTuChonLo.set($any($event.target).value)"
+                  />
+                </label>
+              }
             </div>
 
             <app-search-input
@@ -254,8 +305,8 @@ interface NhomKy {
           <div class="hop hop--rong" role="dialog" aria-modal="true" aria-labelledby="td-import">
             <h2 id="td-import">Import môn từ CSV</h2>
             <p class="phu-hop">
-              Mỗi dòng một môn: <code>ma_mon,ky_thu,bat_buoc</code>. Ví dụ
-              <code>MATH101,1,1</code>. Cột <code>ky_thu</code> để trống nghĩa là chưa gán kỳ.
+              Mỗi dòng một môn: <code>ma_mon,ky_thu,loai_mon</code> (<code>1</code> / <code>BAT_BUOC</code>, <code>0</code> / <code>TU_CHON</code>, hoặc <code>DIEU_KIEN</code>). Ví dụ
+              <code>MATH101,1,BAT_BUOC</code>. Cột <code>ky_thu</code> để trống nghĩa là chưa gán kỳ.
             </p>
 
             <label class="truong">
@@ -342,9 +393,10 @@ interface NhomKy {
 
               <label class="truong">
                 <span>Loại môn</span>
-                <select [value]="loaiMoi() ? 'true' : 'false'" (change)="doiLoaiMoi($event)">
-                  <option value="true" [selected]="loaiMoi()">Bắt buộc</option>
-                  <option value="false" [selected]="!loaiMoi()">Tự chọn</option>
+                <select [value]="loaiMoi()" (change)="doiLoaiMoi($event)">
+                  <option value="BAT_BUOC" [selected]="loaiMoi() === 'BAT_BUOC'">Bắt buộc</option>
+                  <option value="TU_CHON" [selected]="loaiMoi() === 'TU_CHON'">Tự chọn</option>
+                  <option value="DIEU_KIEN" [selected]="loaiMoi() === 'DIEU_KIEN'">Điều kiện (không tính GPA/TC)</option>
                 </select>
               </label>
             </div>
@@ -418,42 +470,108 @@ interface NhomKy {
 
     .bang-mon thead th {
       text-align: left;
-      font-weight: 600;
+      font-weight: 700;
       font-size: var(--text-caption);
       text-transform: uppercase;
       letter-spacing: 0.03em;
-      color: var(--color-ink-muted);
+      color: var(--color-ink);
       background: var(--color-surface-alt);
-      padding: 10px 14px;
+      padding: 11px 14px;
       white-space: nowrap;
-      border-bottom: 1px solid var(--color-border);
+      border-bottom: 2px solid var(--color-border);
     }
 
     .bang-mon tbody td {
       padding: 9px 14px;
-      border-bottom: 1px solid var(--color-border-soft);
+      border-bottom: 1px solid var(--color-border);
       color: var(--color-ink);
       vertical-align: middle;
     }
 
-    .bang-mon tbody tr:hover {
-      background: var(--color-surface-alt);
+    .bang-mon tbody tr.hang-ky td {
+      background: var(--color-primary-soft);
+      border-top: 2px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+      padding: 9px 14px;
     }
 
-    /* Nhóm chưa gán kỳ nằm cuối bảng — tô nền để không lẫn với các kỳ thật. */
-    .bang-mon tbody tr.chua-gan {
+    .bang-mon tbody tr.hang-ky--chua-gan td {
       background: var(--color-warning-soft);
     }
 
-    .bang-mon tbody tr.chua-gan:hover {
+    .dau-ky-bang {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ten-ky-bang {
+      font-weight: 700;
+      font-size: var(--text-small);
+      color: var(--color-ink);
+    }
+
+    .thong-ke-ky-bang {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-ky {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: var(--text-caption);
+      font-weight: 700;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-ink);
+    }
+
+    .badge-ky--tc {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #fff;
+    }
+
+    .nhom-tu-chon {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--color-ink-muted);
+      white-space: nowrap;
+    }
+
+    .bang-mon tbody tr.nhom-le td {
+      background: color-mix(in srgb, var(--color-primary-soft) 30%, var(--color-surface));
+    }
+
+    .bang-mon tbody tr:not(.hang-ky):hover td {
+      background: color-mix(in srgb, var(--color-primary-soft) 50%, var(--color-surface));
+    }
+
+    .bang-mon tbody tr.hang-cuoi-nhom td {
+      border-bottom: 2px solid var(--color-border);
+    }
+
+    /* Nhóm chưa gán kỳ nằm cuối bảng — tô nền để không lẫn với các kỳ thật. */
+    .bang-mon tbody tr.chua-gan td {
+      background: var(--color-warning-soft);
+    }
+
+    .bang-mon tbody tr.chua-gan:hover td {
       background: var(--color-warning-soft);
     }
 
     .cot-ky {
       width: 96px;
-      font-weight: 600;
+      font-weight: 700;
       white-space: nowrap;
       vertical-align: top;
+      background: var(--color-surface-alt);
+      border-right: 1px solid var(--color-border);
     }
 
     .bang-mon thead th.cot-ky {
@@ -787,7 +905,9 @@ export class ChuongTrinhChiTiet {
   readonly daChon = signal<Set<number>>(new Set());
   readonly dangTaiMon = signal(false);
   readonly kyThuLo = signal<number | null>(null);
-  readonly batBuocLo = signal(true);
+  readonly loaiMonLo = signal<LoaiMonChuongTrinh>('BAT_BUOC');
+  readonly nhomTuChonLo = signal('');
+  readonly toHopTuChonLo = signal('');
   readonly dangLuuMon = signal(false);
   readonly loiThemMon = signal('');
 
@@ -801,7 +921,7 @@ export class ChuongTrinhChiTiet {
   // ---- Dialog gán kỳ thứ ----
   readonly dangSuaKy = signal<ChuongTrinhMon | null>(null);
   readonly kyMoi = signal<number | null>(null);
-  readonly loaiMoi = signal(true);
+  readonly loaiMoi = signal<LoaiMonChuongTrinh>('BAT_BUOC');
   readonly dangLuuKy = signal(false);
   readonly loiSuaKy = signal('');
 
@@ -831,28 +951,84 @@ export class ChuongTrinhChiTiet {
     const nhom: NhomKy[] = [];
     for (const m of mon) {
       const khoa = m.ky_thu === null ? 'chua-gan' : `k${m.ky_thu}`;
-      const cuoi = nhom[nhom.length - 1];
-      if (cuoi && cuoi.khoa === khoa) {
-        cuoi.mon.push(m);
-      } else {
+      if (!nhom.length || nhom[nhom.length - 1].khoa !== khoa) {
         nhom.push({
           khoa,
           nhan: m.ky_thu === null ? 'Chưa gán' : `Kỳ ${m.ky_thu}`,
-          mon: [m],
+          tieuDe: m.ky_thu === null ? 'Chưa gán kỳ' : `Học kỳ ${m.ky_thu}`,
+          soMon: 0,
+          tongTinChi: 0,
+          mon: [],
         });
       }
+      nhom[nhom.length - 1].mon.push(m);
+      nhom[nhom.length - 1].soMon += 1;
+    }
+    // Tín chỉ của kỳ = tín chỉ tối thiểu: bỏ điều kiện, mỗi cụm tự chọn cộng 1 phương án.
+    for (const n of nhom) {
+      n.tongTinChi = tongTinChiToiThieu(n.mon);
     }
     return nhom;
   });
 
-  readonly soBatBuoc = computed(() => (this.ctdt()?.mon ?? []).filter((m) => m.bat_buoc).length);
-  readonly soTuChon = computed(() => (this.ctdt()?.mon ?? []).filter((m) => !m.bat_buoc).length);
+  loaiCuaMon(m: ChuongTrinhMon): LoaiMonChuongTrinh {
+    return m.loai_mon ?? (m.bat_buoc ? 'BAT_BUOC' : 'TU_CHON');
+  }
+
+  nhanLoaiMon(m: ChuongTrinhMon): string {
+    switch (this.loaiCuaMon(m)) {
+      case 'DIEU_KIEN':
+        return 'Điều kiện';
+      case 'TU_CHON':
+        return 'Tự chọn';
+      default:
+        return 'Bắt buộc';
+    }
+  }
+
+  /** "HK8 · TC1" cho môn tự chọn có khai nhóm; chuỗi rỗng nếu không. */
+  nhanNhomTuChon(m: ChuongTrinhMon): string {
+    if (this.loaiCuaMon(m) !== 'TU_CHON' || !m.nhom_tu_chon) return '';
+
+    return m.to_hop_tu_chon ? `${m.nhom_tu_chon} · ${m.to_hop_tu_chon}` : m.nhom_tu_chon;
+  }
+
+  mauLoaiMon(m: ChuongTrinhMon): 'success' | 'warning' | 'neutral' {
+    switch (this.loaiCuaMon(m)) {
+      case 'DIEU_KIEN':
+        return 'warning';
+      case 'TU_CHON':
+        return 'neutral';
+      default:
+        return 'success';
+    }
+  }
+
+  readonly soBatBuoc = computed(
+    () => (this.ctdt()?.mon ?? []).filter((m) => this.loaiCuaMon(m) === 'BAT_BUOC').length,
+  );
+  readonly soTuChon = computed(
+    () => (this.ctdt()?.mon ?? []).filter((m) => this.loaiCuaMon(m) === 'TU_CHON').length,
+  );
+  readonly soDieuKien = computed(
+    () => (this.ctdt()?.mon ?? []).filter((m) => this.loaiCuaMon(m) === 'DIEU_KIEN').length,
+  );
   readonly soMonChuaGanKy = computed(() => this.ctdt()?.so_mon_chua_gan_ky ?? 0);
 
   readonly tomTat = computed(() => {
     const ct = this.ctdt();
     if (!ct) return '';
-    return `${ct.so_nam ?? 4} năm (${ct.so_ky ?? 8} kỳ) · ${ct.so_mon} môn · ${ct.tong_tin_chi} tín chỉ · ${this.soBatBuoc()} bắt buộc · ${this.soTuChon()} tự chọn · ${ct.sinh_vien_ap_dung} sinh viên áp dụng`;
+    const dieuKien = this.soDieuKien();
+    const phanLoai =
+      dieuKien > 0
+        ? `${this.soBatBuoc()} bắt buộc · ${this.soTuChon()} tự chọn · ${dieuKien} điều kiện`
+        : `${this.soBatBuoc()} bắt buộc · ${this.soTuChon()} tự chọn`;
+    // Tổng "tối thiểu để tốt nghiệp" mới là 180/130 đúng quy chế: bắt buộc + một
+    // phương án mỗi cụm tự chọn, không tính môn điều kiện. Con số thô lớn hơn vì
+    // cộng mọi phương án tự chọn và cả GDQP/GDTC.
+    const toiThieu = ct.tong_tin_chi_toi_thieu ?? ct.tong_tin_chi;
+    const thieuChiTiet = toiThieu !== ct.tong_tin_chi ? ` (khung ${ct.tong_tin_chi})` : '';
+    return `${ct.so_nam ?? 4} năm (${ct.so_ky ?? 8} kỳ) · ${ct.so_mon} môn · ${toiThieu} tín chỉ tối thiểu${thieuChiTiet} · ${phanLoai} · ${ct.sinh_vien_ap_dung} sinh viên áp dụng`;
   });
 
   /** Môn chưa có trong chương trình — tránh thêm trùng (backend cũng chặn). */
@@ -940,7 +1116,9 @@ export class ChuongTrinhChiTiet {
     const ct = this.ctdt();
     const kyDau = ct?.mon?.find((m) => m.ky_thu !== null)?.ky_thu ?? null;
     this.kyThuLo.set(kyDau);
-    this.batBuocLo.set(true);
+    this.loaiMonLo.set('BAT_BUOC');
+    this.nhomTuChonLo.set('');
+    this.toHopTuChonLo.set('');
     this.dangThemMon.set(true);
     this.timMon('');
   }
@@ -983,7 +1161,8 @@ export class ChuongTrinhChiTiet {
   }
 
   doiLoaiLo(su: Event): void {
-    this.batBuocLo.set((su.target as HTMLSelectElement).value === 'true');
+    const val = (su.target as HTMLSelectElement).value as LoaiMonChuongTrinh;
+    this.loaiMonLo.set(val);
   }
 
   luuThemMon(): void {
@@ -993,9 +1172,17 @@ export class ChuongTrinhChiTiet {
 
     this.dangLuuMon.set(true);
     this.loiThemMon.set('');
+    const loaiMon = this.loaiMonLo();
 
     this.service
-      .themMon(id, { mon_hoc_ids: ids, ky_thu: this.kyThuLo(), bat_buoc: this.batBuocLo() })
+      .themMon(id, {
+        mon_hoc_ids: ids,
+        ky_thu: this.kyThuLo(),
+        bat_buoc: loaiMon !== 'TU_CHON',
+        loai_mon: loaiMon,
+        nhom_tu_chon: loaiMon === 'TU_CHON' ? this.nhomTuChonLo().trim() || null : null,
+        to_hop_tu_chon: loaiMon === 'TU_CHON' ? this.toHopTuChonLo().trim() || null : null,
+      })
       .subscribe({
         next: () => {
           this.dangLuuMon.set(false);
@@ -1080,17 +1267,27 @@ export class ChuongTrinhChiTiet {
       .filter((dong) => dong.length > 0 && !dong.startsWith('#'))
       .map((dong) => dong.split(/[,;\t]/).map((o) => o.trim()))
       .filter((o) => o[0] && o[0].toLowerCase() !== 'ma_mon')
-      .map((o) => ({
-        ma_mon: o[0],
-        ky_thu: o[1] ? Number(o[1]) || null : null,
-        bat_buoc: this.docBatBuoc(o[2]),
-      }));
+      .map((o) => {
+        const loai = this.docLoaiMonCsv(o[2]);
+        return {
+          ma_mon: o[0],
+          ky_thu: o[1] ? Number(o[1]) || null : null,
+          bat_buoc: loai === undefined ? undefined : loai !== 'TU_CHON',
+          loai_mon: loai,
+        };
+      });
   }
 
-  private docBatBuoc(o: string | undefined): boolean | undefined {
+  private docLoaiMonCsv(o: string | undefined): LoaiMonChuongTrinh | undefined {
     if (o === undefined || o === '') return undefined;
     const giaTri = o.toLowerCase();
-    return !['0', 'false', 'tu_chon', 'tu chon', 'tự chọn'].includes(giaTri);
+    if (['dieu_kien', 'dieu kien', 'điều kiện', 'dk'].includes(giaTri)) {
+      return 'DIEU_KIEN';
+    }
+    if (['0', 'false', 'tu_chon', 'tu chon', 'tự chọn', 'tc'].includes(giaTri)) {
+      return 'TU_CHON';
+    }
+    return 'BAT_BUOC';
   }
 
   // ---------------- Gán kỳ thứ / đổi loại ----------------
@@ -1099,7 +1296,7 @@ export class ChuongTrinhChiTiet {
     this.menuMo.set(null);
     this.loiSuaKy.set('');
     this.kyMoi.set(m.ky_thu);
-    this.loaiMoi.set(m.bat_buoc);
+    this.loaiMoi.set(this.loaiCuaMon(m));
     this.dangSuaKy.set(m);
   }
 
@@ -1115,7 +1312,7 @@ export class ChuongTrinhChiTiet {
   }
 
   doiLoaiMoi(su: Event): void {
-    this.loaiMoi.set((su.target as HTMLSelectElement).value === 'true');
+    this.loaiMoi.set((su.target as HTMLSelectElement).value as LoaiMonChuongTrinh);
   }
 
   luuSuaKy(): void {
@@ -1125,21 +1322,28 @@ export class ChuongTrinhChiTiet {
 
     this.dangLuuKy.set(true);
     this.loiSuaKy.set('');
+    const loaiMon = this.loaiMoi();
 
-    this.service.capNhatMon(id, m.id, { ky_thu: this.kyMoi(), bat_buoc: this.loaiMoi() }).subscribe({
-      next: () => {
-        this.dangLuuKy.set(false);
-        this.dangSuaKy.set(null);
-        this.baoThanhCong(`Đã cập nhật môn ${m.mon_hoc.ma_mon}.`);
-        this.tai(id);
-      },
-      error: (e: { error?: { message?: string } }) => {
-        this.dangLuuKy.set(false);
-        const msg = e?.error?.message ?? 'Không cập nhật được môn. Kiểm tra kết nối rồi thử lại.';
-        this.loiSuaKy.set(msg);
-        this.toast.hien(msg, 'danger');
-      },
-    });
+    this.service
+      .capNhatMon(id, m.id, {
+        ky_thu: this.kyMoi(),
+        bat_buoc: loaiMon !== 'TU_CHON',
+        loai_mon: loaiMon,
+      })
+      .subscribe({
+        next: () => {
+          this.dangLuuKy.set(false);
+          this.dangSuaKy.set(null);
+          this.baoThanhCong(`Đã cập nhật môn ${m.mon_hoc.ma_mon}.`);
+          this.tai(id);
+        },
+        error: (e: { error?: { message?: string } }) => {
+          this.dangLuuKy.set(false);
+          const msg = e?.error?.message ?? 'Không cập nhật được môn. Kiểm tra kết nối rồi thử lại.';
+          this.loiSuaKy.set(msg);
+          this.toast.hien(msg, 'danger');
+        },
+      });
   }
 
   /** Đổi bắt buộc ↔ tự chọn một chạm, giữ nguyên kỳ thứ hiện tại. */
@@ -1147,14 +1351,22 @@ export class ChuongTrinhChiTiet {
     const id = Number(this.id());
     this.menuMo.set(null);
     if (!Number.isFinite(id)) return;
+    const loaiHienTai = this.loaiCuaMon(m);
+    const loaiTiepTheo: LoaiMonChuongTrinh = loaiHienTai === 'BAT_BUOC' ? 'TU_CHON' : 'BAT_BUOC';
 
-    this.service.capNhatMon(id, m.id, { ky_thu: m.ky_thu, bat_buoc: !m.bat_buoc }).subscribe({
-      next: () => {
-        this.baoThanhCong(
-          `Môn ${m.mon_hoc.ma_mon} đã đổi thành ${m.bat_buoc ? 'tự chọn' : 'bắt buộc'}.`,
-        );
-        this.tai(id);
-      },
+    this.service
+      .capNhatMon(id, m.id, {
+        ky_thu: m.ky_thu,
+        bat_buoc: loaiTiepTheo !== 'TU_CHON',
+        loai_mon: loaiTiepTheo,
+      })
+      .subscribe({
+        next: () => {
+          this.baoThanhCong(
+            `Môn ${m.mon_hoc.ma_mon} đã đổi thành ${loaiTiepTheo === 'TU_CHON' ? 'tự chọn' : 'bắt buộc'}.`,
+          );
+          this.tai(id);
+        },
       error: (e: { error?: { message?: string } }) => {
         const msg = e?.error?.message ?? 'Không đổi được loại môn.';
         this.thongBaoMuc.set('danger');

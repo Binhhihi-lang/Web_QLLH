@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\BuoiHoc;
 use App\Models\HocKy;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use App\Models\PhongHoc;
 use App\Models\TietHoc;
 use Illuminate\Database\Seeder;
@@ -29,7 +30,13 @@ class BuoiHocSeeder extends Seeder
      */
     public function run(): void
     {
-        if (BuoiHoc::query()->exists()) {
+        $lopHocPhans = LopHocPhan::query()
+            ->whereDoesntHave('buoiHoc')
+            ->whereHas('monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
+            ->orderBy('id')
+            ->get(['id', 'hoc_ky_id']);
+
+        if ($lopHocPhans->isEmpty()) {
             return;
         }
 
@@ -48,22 +55,20 @@ class BuoiHocSeeder extends Seeder
 
         $phongIds = PhongHoc::query()->orderBy('id')->pluck('id')->all();
 
-        $lopHocPhans = LopHocPhan::query()
-            ->orderBy('id')
-            ->get(['id', 'hoc_ky_id']);
-
         $ngayBatDauTheoKy = HocKy::query()->pluck('ngay_bat_dau', 'id');
 
         $bayGio = now();
         $rows = [];
         $soKhung = count($khungGio);
+        $daCoLich = LopHocPhan::query()->whereHas('buoiHoc')->count();
 
         // Đếm số lớp đã nhận mỗi cặp (học kỳ, thứ, khung tiết). Lớp thứ n của một
         // cặp lấy phòng thứ n, nên hai lớp cùng cặp không bao giờ trùng phòng —
         // lịch demo trông như lịch thật thay vì 4 lớp chen một phòng.
         $daDung = [];
 
-        foreach ($lopHocPhans as $index => $lop) {
+        foreach ($lopHocPhans as $offset => $lop) {
+            $index = $daCoLich + $offset;
             $slot = $index % (5 * $soKhung);
             $thu = 2 + intdiv($slot, $soKhung); // Thứ 2 → Thứ 6
             $khung = $khungGio[$slot % $soKhung];
@@ -102,7 +107,7 @@ class BuoiHocSeeder extends Seeder
             }
         }
 
-        foreach (array_chunk($rows, 100) as $chunk) {
+        foreach (array_chunk($rows, 1000) as $chunk) {
             BuoiHoc::query()->insert($chunk);
         }
     }

@@ -412,4 +412,64 @@ class ChuongTrinhDaoTaoTest extends TestCase
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $conLai->id);
     }
+
+    /**
+     * Tổng tối thiểu để tốt nghiệp = bắt buộc + 1 phương án mỗi cụm tự chọn,
+     * bỏ môn điều kiện. Áp cho cả chi tiết lẫn danh sách (hai đường tính khác nhau).
+     */
+    public function test_tong_tin_chi_toi_thieu_bo_dieu_kien_va_chi_cong_mot_phuong_an_tu_chon(): void
+    {
+        $nganh = Nganh::factory()->create(['ma_nganh' => 'KTPM']);
+        $chuongTrinh = ChuongTrinhDaoTao::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K68',
+        ]);
+
+        $batBuoc = MonHoc::factory()->create(['ma_mon' => 'BB1001', 'so_tin_chi' => 100]);
+
+        $taoMon = function (MonHoc $mon, array $thuocTinh) use ($chuongTrinh): void {
+            ChuongTrinhMon::query()->create([
+                'chuong_trinh_id' => $chuongTrinh->id,
+                'mon_hoc_id' => $mon->id,
+                'ky_thu' => 1,
+                ...$thuocTinh,
+            ]);
+        };
+
+        $taoMon($batBuoc, ['loai_mon' => ChuongTrinhMon::BAT_BUOC, 'bat_buoc' => true]);
+
+        // Cụm HK8: mỗi phương án 20 TC (2 môn × 10 TC) — chỉ cộng 20.
+        foreach (['A', 'B'] as $toHop) {
+            foreach ([1, 2] as $thuTu) {
+                $mon = MonHoc::factory()->create([
+                    'ma_mon' => "TC{$toHop}{$thuTu}",
+                    'so_tin_chi' => 10,
+                ]);
+                $taoMon($mon, [
+                    'loai_mon' => ChuongTrinhMon::TU_CHON,
+                    'bat_buoc' => false,
+                    'nhom_tu_chon' => 'HK8',
+                    'to_hop_tu_chon' => $toHop,
+                ]);
+            }
+        }
+
+        $dieuKien = MonHoc::factory()->create(['ma_mon' => 'GDQP', 'so_tin_chi' => 8]);
+        $taoMon($dieuKien, ['loai_mon' => ChuongTrinhMon::DIEU_KIEN, 'bat_buoc' => true]);
+
+        // Tổng thô: 100 + 40 + 8 = 148; tối thiểu: 100 + 20 = 120.
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/curriculums/{$chuongTrinh->id}")
+            ->assertOk()
+            ->assertJsonPath('data.tong_tin_chi', 148)
+            ->assertJsonPath('data.tong_tin_chi_toi_thieu', 120)
+            // Tín chỉ của kỳ không cộng môn điều kiện.
+            ->assertJsonPath('data.mon.0.ky_thu', 1);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/curriculums')
+            ->assertOk()
+            ->assertJsonPath('data.0.tong_tin_chi', 148)
+            ->assertJsonPath('data.0.tong_tin_chi_toi_thieu', 120);
+    }
 }

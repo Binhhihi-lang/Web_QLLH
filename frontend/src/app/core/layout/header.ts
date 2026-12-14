@@ -99,7 +99,18 @@ import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
             [attr.aria-expanded]="moDropdown()"
             aria-haspopup="menu"
           >
-            <span class="avatar">{{ chuVietTat() }}</span>
+            <span class="avatar">
+              @if (anhDaiDienHopLe() && !loiAnh()) {
+                <img
+                  [src]="anhDaiDienHopLe()!"
+                  [alt]="hoTen()"
+                  referrerpolicy="no-referrer"
+                  (error)="loiAnh.set(true)"
+                />
+              } @else {
+                {{ chuVietTat() }}
+              }
+            </span>
             <span class="thong-tin">
               <strong>{{ hoTen() }}</strong>
               <small>{{ tenVaiTro() }}</small>
@@ -312,13 +323,24 @@ import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      display: grid;
-      place-items: center;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       flex: none;
       background: var(--color-primary-soft);
       color: var(--color-on-primary-soft);
       font-weight: 700;
       font-size: 12px;
+    }
+
+    .avatar img {
+      width: 32px;
+      height: 32px;
+      min-width: 0;
+      min-height: 0;
+      object-fit: cover;
+      display: block;
     }
 
     .thong-tin {
@@ -458,9 +480,16 @@ export class Header implements OnDestroy {
   readonly email = input('admin@university.edu.vn');
   readonly vaiTro = input('ADMIN');
   readonly hocKy = input('Học kỳ 1 · 2025-2026');
+  readonly avatarUrl = input<string | null>(null);
+  readonly anhDaiDienHopLe = computed(() => this.avatarUrl()?.trim() || null);
+  readonly loiAnh = signal(false);
   private readonly menuService = inject(MenuService);
   private readonly thongBaoService = inject(ThongBaoService);
   readonly soChuaDoc = this.thongBaoService.soChuaDoc;
+  private readonly datLaiLoiAnhKhiDoiUrl = effect(() => {
+    this.anhDaiDienHopLe();
+    this.loiAnh.set(false);
+  });
   private readonly taiLaiMenuHeaderKhiThayDoi = effect(() => {
     this.menuService.phienBan();
     this.taiMenuHeader();

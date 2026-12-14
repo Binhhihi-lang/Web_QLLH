@@ -27,13 +27,21 @@ export interface NganhTrongChuongTrinh {
   khoa: KhoaTrongChuongTrinh | null;
 }
 
+export type LoaiMonChuongTrinh = 'BAT_BUOC' | 'TU_CHON' | 'DIEU_KIEN';
+
 export interface ChuongTrinhMon {
   /** `id` dòng `chuong_trinh_mon` — dùng cho PUT/DELETE môn. */
   id: number;
   /** 1–10; null = chưa gán kỳ, sinh viên không thấy môn này khi đăng ký. */
   ky_thu: number | null;
-  /** true = bắt buộc, false = tự chọn. */
+  /** true = bắt buộc / điều kiện, false = tự chọn. */
   bat_buoc: boolean;
+  /** BAT_BUOC = bắt buộc tính GPA; TU_CHON = tự chọn không tính GPA; DIEU_KIEN = bắt buộc không tính GPA & TC tích lũy. */
+  loai_mon?: LoaiMonChuongTrinh;
+  /** Cụm tự chọn (một điểm chọn); null với môn bắt buộc/điều kiện. */
+  nhom_tu_chon?: string | null;
+  /** Phương án trong cụm — mỗi cụm sinh viên chọn đúng một phương án. */
+  to_hop_tu_chon?: string | null;
   mon_hoc: MonHocRutGon;
 }
 
@@ -41,6 +49,7 @@ export interface ChuongTrinhDaoTao {
   id: number;
   ma_ctdt: string;
   nganh: NganhTrongChuongTrinh | null;
+  khoa?: KhoaTrongChuongTrinh | null;
   khoa_hoc: string;
   ma_lop_hanh_chinh_goi_y?: string | null;
   ten: string;
@@ -49,10 +58,14 @@ export interface ChuongTrinhDaoTao {
   mo_ta: string | null;
   trang_thai: boolean;
   so_mon: number;
+  /** Tổng thô mọi môn trong khung (gồm tự chọn + điều kiện). */
   tong_tin_chi: number;
+  /** Tổng tối thiểu để tốt nghiệp: bắt buộc + 1 phương án mỗi cụm tự chọn, bỏ điều kiện. */
+  tong_tin_chi_toi_thieu?: number;
   /** Số môn chưa gán kỳ thứ — màn chi tiết cảnh báo khi > 0. */
   so_mon_chua_gan_ky: number;
   sinh_vien_ap_dung: number;
+  so_sinh_vien?: number;
   /** Chỉ có ở `GET /curriculums/{id}` — danh sách không trả để nhẹ payload. */
   mon?: ChuongTrinhMon[];
 }
@@ -85,11 +98,17 @@ export interface ThemMonVaoChuongTrinhInput {
   mon_hoc_ids: number[];
   ky_thu?: number | null;
   bat_buoc?: boolean;
+  loai_mon?: LoaiMonChuongTrinh;
+  nhom_tu_chon?: string | null;
+  to_hop_tu_chon?: string | null;
 }
 
 export interface CapNhatMonTrongChuongTrinhInput {
   ky_thu: number | null;
   bat_buoc: boolean;
+  loai_mon?: LoaiMonChuongTrinh;
+  nhom_tu_chon?: string | null;
+  to_hop_tu_chon?: string | null;
 }
 
 /** Một dòng CSV gửi lên `POST /curriculums/{id}/import`. */
@@ -97,6 +116,9 @@ export interface DongImportChuongTrinh {
   ma_mon: string;
   ky_thu?: number | null;
   bat_buoc?: boolean;
+  loai_mon?: LoaiMonChuongTrinh;
+  nhom_tu_chon?: string | null;
+  to_hop_tu_chon?: string | null;
 }
 
 export interface KetQuaImportDong {
@@ -127,27 +149,34 @@ export class ChuongTrinhService {
   private readonly goc = `${this.api}/curriculums`;
 
   layDanhSach(boLoc: BoLocChuongTrinh): Observable<PaginatedResponse<ChuongTrinhDaoTao>> {
-    return this.http.get<PaginatedResponse<ChuongTrinhDaoTao>>(this.goc, {
-      params: this.taoParams(boLoc),
-    });
+    return this.http
+      .get<PaginatedResponse<ChuongTrinhDaoTao>>(this.goc, {
+        params: this.taoParams(boLoc),
+      })
+      .pipe(
+        map((res) => ({
+          ...res,
+          data: res.data.map((ct) => this.chuanHoaChuongTrinh(ct)),
+        })),
+      );
   }
 
   layMot(id: number): Observable<ChuongTrinhDaoTao> {
     return this.http
       .get<{ data: ChuongTrinhDaoTao }>(`${this.goc}/${id}`)
-      .pipe(map(({ data }) => data));
+      .pipe(map(({ data }) => this.chuanHoaChuongTrinh(data)));
   }
 
   tao(input: ChuongTrinhInput): Observable<ChuongTrinhDaoTao> {
     return this.http
       .post<{ data: ChuongTrinhDaoTao }>(this.goc, input)
-      .pipe(map(({ data }) => data));
+      .pipe(map(({ data }) => this.chuanHoaChuongTrinh(data)));
   }
 
   capNhat(id: number, input: ChuongTrinhInput): Observable<ChuongTrinhDaoTao> {
     return this.http
       .put<{ data: ChuongTrinhDaoTao }>(`${this.goc}/${id}`, input)
-      .pipe(map(({ data }) => data));
+      .pipe(map(({ data }) => this.chuanHoaChuongTrinh(data)));
   }
 
   xoa(id: number): Observable<void> {
@@ -158,7 +187,7 @@ export class ChuongTrinhService {
   themMon(id: number, input: ThemMonVaoChuongTrinhInput): Observable<ChuongTrinhDaoTao> {
     return this.http
       .post<{ data: ChuongTrinhDaoTao }>(`${this.goc}/${id}/subjects`, input)
-      .pipe(map(({ data }) => data));
+      .pipe(map(({ data }) => this.chuanHoaChuongTrinh(data)));
   }
 
   capNhatMon(
@@ -168,7 +197,7 @@ export class ChuongTrinhService {
   ): Observable<ChuongTrinhDaoTao> {
     return this.http
       .put<{ data: ChuongTrinhDaoTao }>(`${this.goc}/${id}/subjects/${monId}`, input)
-      .pipe(map(({ data }) => data));
+      .pipe(map(({ data }) => this.chuanHoaChuongTrinh(data)));
   }
 
   xoaMon(id: number, monId: number): Observable<void> {
@@ -209,7 +238,7 @@ export class ChuongTrinhService {
             (nhom.mon ?? []).map((m) => ({ ...m, ky_thu: m.ky_thu ?? nhom.ky_thu })),
           );
 
-          return { ...ct, mon };
+          return this.chuanHoaChuongTrinh({ ...ct, mon });
         }),
         catchError((loi: unknown) => {
           if (loi instanceof HttpErrorResponse && loi.status === 404) return of(null);
@@ -219,6 +248,18 @@ export class ChuongTrinhService {
   }
 
   /** Chuẩn hoá kết quả import: nhận cả dạng tổng hợp lẫn mảng dòng thô. */
+  private chuanHoaChuongTrinh(
+    ct: ChuongTrinhDaoTao & { so_sinh_vien?: number; khoa?: KhoaTrongChuongTrinh | null },
+  ): ChuongTrinhDaoTao {
+    const khoa = ct.khoa ?? ct.nganh?.khoa ?? null;
+    return {
+      ...ct,
+      khoa,
+      nganh: ct.nganh ? { ...ct.nganh, khoa } : null,
+      sinh_vien_ap_dung: ct.sinh_vien_ap_dung ?? ct.so_sinh_vien ?? 0,
+    };
+  }
+
   private chuanHoaKetQuaImport(
     data: KetQuaImportChuongTrinh | KetQuaImportDong[],
   ): KetQuaImportChuongTrinh {
