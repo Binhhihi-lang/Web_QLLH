@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\NganhController;
 use App\Http\Controllers\Api\NguoiDungController;
 use App\Http\Controllers\Api\NhatKyController;
 use App\Http\Controllers\Api\OptionController;
+use App\Http\Controllers\Api\PhanQuyenController;
 use App\Http\Controllers\Api\PhongHocController;
 use App\Http\Controllers\Api\SinhVienController;
 use App\Http\Controllers\Api\ThongBaoController;
@@ -259,10 +260,11 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     });
 
     Route::prefix('exams')->group(function () {
-        Route::get('/', [LichThiController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
-        Route::post('/', [LichThiController::class, 'store'])->middleware('vai.tro:ADMIN');
-        Route::put('{lichThi}', [LichThiController::class, 'update'])->middleware('vai.tro:ADMIN');
-        Route::delete('{lichThi}', [LichThiController::class, 'destroy'])->middleware('vai.tro:ADMIN');
+        Route::get('/', [LichThiController::class, 'index'])->middleware('quyen:exams.view');
+        Route::post('auto-schedule', [LichThiController::class, 'autoSchedule'])->middleware('quyen:exams.auto_schedule');
+        Route::post('/', [LichThiController::class, 'store'])->middleware('quyen:exams.manage');
+        Route::put('{lichThi}', [LichThiController::class, 'update'])->middleware('quyen:exams.manage');
+        Route::delete('{lichThi}', [LichThiController::class, 'destroy'])->middleware('quyen:exams.manage');
     });
 
     /*
@@ -288,27 +290,27 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     | Nhập điểm & Chốt điểm mở cho GIANG_VIEN phụ trách lớp và ADMIN; Mở khóa điểm chỉ ADMIN.
     */
     Route::prefix('sections')->group(function () {
-        Route::get('/', [LopHocPhanController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
-        Route::post('/', [LopHocPhanController::class, 'store'])->middleware('vai.tro:ADMIN');
+        Route::get('/', [LopHocPhanController::class, 'index'])->middleware('quyen:sections.view');
+        Route::post('/', [LopHocPhanController::class, 'store'])->middleware('quyen:sections.manage');
         // Mở lớp hàng loạt theo chương trình + kỳ thứ (2026-11-13). Đặt trước
         // `{lopHocPhan}` để không bị hiểu nhầm thành tham số đường dẫn.
         Route::post('open-by-curriculum', [LopHocPhanController::class, 'moLopTheoChuongTrinh'])
-            ->middleware('vai.tro:ADMIN');
-        Route::post('{lopHocPhan}/finalize', [LopHocPhanController::class, 'chotDiem'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
-        Route::post('{lopHocPhan}/unlock', [LopHocPhanController::class, 'moKhoaDiem'])->middleware('vai.tro:ADMIN');
+            ->middleware('quyen:sections.manage');
+        Route::post('{lopHocPhan}/finalize', [LopHocPhanController::class, 'chotDiem'])->middleware('quyen:grades.lock');
+        Route::post('{lopHocPhan}/unlock', [LopHocPhanController::class, 'moKhoaDiem'])->middleware('quyen:grades.unlock');
         // Sinh viên xem roster lớp mình đã đăng ký (chỉ mã + tên, lọc ở controller);
         // Policy chặn sinh viên chưa đăng ký ACTIVE.
-        Route::get('{lopHocPhan}/students', [LopHocPhanController::class, 'danhSachSinhVien'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
-        Route::get('{lopHocPhan}/sessions', [BuoiHocController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
-        Route::post('{lopHocPhan}/sessions/generate', [BuoiHocController::class, 'generate'])->middleware('vai.tro:ADMIN');
-        Route::post('{lopHocPhan}/sessions', [BuoiHocController::class, 'store'])->middleware('vai.tro:ADMIN');
-        Route::get('{lopHocPhan}/grades', [LopHocPhanController::class, 'bangDiem'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
-        Route::put('{lopHocPhan}/grades', [LopHocPhanController::class, 'capNhatDiemHangLoat'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
-        Route::get('{lopHocPhan}/attendance-summary', [LopHocPhanController::class, 'thongKeChuyenCan'])->middleware('vai.tro:ADMIN,GIANG_VIEN');
-        Route::patch('{lopHocPhan}/status', [LopHocPhanController::class, 'capNhatTrangThai'])->middleware('vai.tro:ADMIN');
-        Route::get('{lopHocPhan}', [LopHocPhanController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
-        Route::put('{lopHocPhan}', [LopHocPhanController::class, 'update'])->middleware('vai.tro:ADMIN');
-        Route::delete('{lopHocPhan}', [LopHocPhanController::class, 'destroy'])->middleware('vai.tro:ADMIN');
+        Route::get('{lopHocPhan}/students', [LopHocPhanController::class, 'danhSachSinhVien'])->middleware('quyen:sections.view');
+        Route::get('{lopHocPhan}/sessions', [BuoiHocController::class, 'index'])->middleware('quyen:sections.view');
+        Route::post('{lopHocPhan}/sessions/generate', [BuoiHocController::class, 'generate'])->middleware('quyen:sessions.manage');
+        Route::post('{lopHocPhan}/sessions', [BuoiHocController::class, 'store'])->middleware('quyen:sessions.manage');
+        Route::get('{lopHocPhan}/grades', [LopHocPhanController::class, 'bangDiem'])->middleware('quyen:grades.view,grades.edit');
+        Route::put('{lopHocPhan}/grades', [LopHocPhanController::class, 'capNhatDiemHangLoat'])->middleware('quyen:grades.edit');
+        Route::get('{lopHocPhan}/attendance-summary', [LopHocPhanController::class, 'thongKeChuyenCan'])->middleware('quyen:grades.view,attendance.manage');
+        Route::patch('{lopHocPhan}/status', [LopHocPhanController::class, 'capNhatTrangThai'])->middleware('quyen:sections.manage');
+        Route::get('{lopHocPhan}', [LopHocPhanController::class, 'show'])->middleware('quyen:sections.view');
+        Route::put('{lopHocPhan}', [LopHocPhanController::class, 'update'])->middleware('quyen:sections.manage');
+        Route::delete('{lopHocPhan}', [LopHocPhanController::class, 'destroy'])->middleware('quyen:sections.manage');
     });
 
     /*
@@ -324,6 +326,16 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
         Route::delete('{nguoiDung}', [NguoiDungController::class, 'destroy']);
         Route::patch('{nguoiDung}/status', [NguoiDungController::class, 'capNhatTrangThai']);
         Route::post('{nguoiDung}/reset-password', [NguoiDungController::class, 'datLaiMatKhau']);
+    });
+
+    Route::prefix('rbac')->middleware('quyen:roles.manage')->group(function () {
+        Route::get('roles', [PhanQuyenController::class, 'danhSachVaiTro']);
+        Route::post('roles', [PhanQuyenController::class, 'taoVaiTro']);
+        Route::put('roles/{role}', [PhanQuyenController::class, 'capNhatVaiTro']);
+        Route::delete('roles/{role}', [PhanQuyenController::class, 'xoaVaiTro']);
+        Route::get('permissions', [PhanQuyenController::class, 'danhSachQuyen']);
+        Route::get('users/{user}/roles', [PhanQuyenController::class, 'xemVaiTroNguoiDung']);
+        Route::put('users/{user}/roles', [PhanQuyenController::class, 'ganVaiTroNguoiDung']);
     });
 
     Route::get('/user', function (Request $request) {

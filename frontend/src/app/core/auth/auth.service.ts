@@ -43,6 +43,23 @@ export class AuthService {
 
   readonly nguoiDung = signal<NguoiDung | null>(null);
   readonly daDangNhap = computed(() => this.token() !== null);
+  readonly quyen = computed(() => new Set(this.nguoiDung()?.quyen ?? []));
+
+  coQuyen(maQuyen: string): boolean {
+    const user = this.nguoiDung();
+    if (!user) return false;
+    if (user.vai_tro === 'ADMIN') return true;
+    return this.quyen().has(maQuyen);
+  }
+
+  coBatKyQuyen(cacQuyen: readonly string[]): boolean {
+    const user = this.nguoiDung();
+    if (!user) return false;
+    if (user.vai_tro === 'ADMIN') return true;
+    if (cacQuyen.length === 0) return true;
+    const tap = this.quyen();
+    return cacQuyen.some((q) => tap.has(q));
+  }
 
   layToken(): string | null {
     const token = this.docToken();

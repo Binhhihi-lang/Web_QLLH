@@ -56,6 +56,8 @@ class NhatKy extends Model
         'cau_hinh' => 'Cấu hình',
         'chuong_trinh_dao_tao' => 'Chương trình đào tạo',
         'lich_thi' => 'Lịch thi',
+        'roles' => 'Vai trò RBAC',
+        'user_role' => 'Phân quyền người dùng',
     ];
 
     protected $fillable = [

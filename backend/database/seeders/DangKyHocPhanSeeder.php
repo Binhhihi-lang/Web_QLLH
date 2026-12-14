@@ -29,6 +29,7 @@ class DangKyHocPhanSeeder extends Seeder
 
         if (DangKyHocPhan::query()->exists()) {
             $this->boSungDangKyChoSinhVienDemo($demoSvId, $demoSvUserId ?? $adminId, $dangKyLuc, $bayGio);
+            LopHocPhan::dongBoSiSoHienTai();
 
             return;
         }
@@ -139,6 +140,7 @@ class DangKyHocPhanSeeder extends Seeder
         }
 
         $this->boSungDangKyChoSinhVienDemo($demoSvId, $demoSvUserId ?? $adminId, $dangKyLuc, $bayGio);
+        LopHocPhan::dongBoSiSoHienTai();
     }
 
     private function boSungDangKyChoSinhVienDemo(

@@ -65,6 +65,11 @@ class QuanLyLichThiService
         $duLieu = $this->chuanHoa($duLieu);
 
         return DB::transaction(function () use ($duLieu, $nguoiThucHienId) {
+            $hocKy = HocKy::query()->lockForUpdate()->findOrFail($duLieu['hoc_ky_id']);
+            if ($hocKy->trang_thai === HocKy::CLOSED) {
+                throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã kết thúc, không xếp lịch thi được.');
+            }
+
             PhongHoc::query()->lockForUpdate()->findOrFail($duLieu['phong_hoc_id']);
             $this->kiemTraTrungPhong($duLieu, null);
             $this->kiemTraTrungPhongVoiBuoiHoc($duLieu);
@@ -105,6 +110,11 @@ class QuanLyLichThiService
         }
 
         return DB::transaction(function () use ($caThi, $duLieu, $nguoiThucHienId) {
+            $hocKy = HocKy::query()->lockForUpdate()->findOrFail($duLieu['hoc_ky_id']);
+            if ($hocKy->trang_thai === HocKy::CLOSED) {
+                throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã kết thúc, không thể thay đổi lịch thi.');
+            }
+
             PhongHoc::query()->lockForUpdate()->findOrFail($duLieu['phong_hoc_id']);
             $this->kiemTraTrungPhong($duLieu, $caThi->id);
             $this->kiemTraTrungPhongVoiBuoiHoc($duLieu);
@@ -125,6 +135,11 @@ class QuanLyLichThiService
         }
 
         DB::transaction(function () use ($caThi, $nguoiThucHienId) {
+            $hocKy = HocKy::query()->lockForUpdate()->findOrFail($caThi->hoc_ky_id);
+            if ($hocKy->trang_thai === HocKy::CLOSED) {
+                throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã kết thúc, không thể thay đổi lịch thi.');
+            }
+
             $caThi->delete();
             NhatKy::ghi('lich_thi', $caThi->id, NhatKy::XOA, nguoiThucHienId: $nguoiThucHienId);
         });
@@ -157,14 +172,6 @@ class QuanLyLichThiService
         }
 
         if ($kiemTraQuaKhu && $ngay < now()->startOfDay()->toDateString()) {
-            throw new LoiNghiepVu(
-                'PAST_DATE',
-                'Không thể xếp lịch thi cho ngày đã qua.',
-                errors: ['ngay_thi' => ['Chọn ngày từ hôm nay trở đi.']],
-            );
-        }
-
-        if ($ngay < now()->startOfDay()->toDateString()) {
             throw new LoiNghiepVu(
                 'PAST_DATE',
                 'Không thể xếp lịch thi cho ngày đã qua.',
@@ -349,6 +356,13 @@ class QuanLyLichThiService
             ->whereDate('t.ngay_thi', $duLieu['ngay_thi'])
             ->whereTime('t.gio_bat_dau', '<', $gioKetThuc)
             ->whereTime('t.gio_ket_thuc', '>', $gioBatDau)
+            ->where(function ($q) use ($duLieu) {
+                $q->where('t.mon_hoc_id', '!=', $duLieu['mon_hoc_id'])
+                    ->orWhere('t.hoc_ky_id', '!=', $duLieu['hoc_ky_id'])
+                    ->orWhereDate('t.ngay_thi', '!=', $duLieu['ngay_thi'])
+                    ->orWhere('t.gio_bat_dau', '!=', $duLieu['gio_bat_dau'])
+                    ->orWhere('t.gio_ket_thuc', '!=', $duLieu['gio_ket_thuc']);
+            })
             ->when($boQuaId !== null, fn ($q) => $q->where('t.id', '!=', $boQuaId))
             ->distinct()
             ->select(

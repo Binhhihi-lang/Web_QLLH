@@ -87,13 +87,23 @@ export const roleGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const roles = route.data['roles'] as VaiTro[] | undefined;
+  const permissions = route.data['permissions'] as string[] | undefined;
   const ownTeacherProfile = route.data['ownTeacherProfile'] === true;
-  const allowed = coQuyenVaoRoute(
+  const roleAllowed = coQuyenVaoRoute(
     auth.nguoiDung(),
     roles,
     ownTeacherProfile,
     route.paramMap.get('id'),
   );
+  const permAllowed = permissions && permissions.length > 0 ? auth.coBatKyQuyen(permissions) : true;
 
-  return allowed || router.parseUrl('/dashboard');
+  return (roleAllowed && permAllowed) || router.parseUrl('/dashboard');
 };
+
+export function permissionGuard(cacQuyen: string[]): CanActivateFn {
+  return () => {
+    const auth = inject(AuthService);
+    const router = inject(Router);
+    return auth.coBatKyQuyen(cacQuyen) || router.parseUrl('/dashboard');
+  };
+}

@@ -26,6 +26,8 @@ export interface NguoiDung {
   vai_tro: VaiTro;
   trang_thai: boolean;
   must_change_password: boolean;
+  quyen?: string[];
+  pham_vi_khoa_ids?: number[];
   ho_so: HoSoNguoiDung | null;
 }
 

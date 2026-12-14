@@ -3,7 +3,12 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
-import { LichThi, LichThiInput, LichThiService } from '@core/services/lich-thi.service';
+import {
+  KetQuaXepLichThiTuDong,
+  LichThi,
+  LichThiInput,
+  LichThiService,
+} from '@core/services/lich-thi.service';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
 import { LichThiTrang } from './danh-sach';
 
@@ -15,6 +20,7 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
     tao: ReturnType<typeof vi.fn>;
     capNhat: ReturnType<typeof vi.fn>;
     xoa: ReturnType<typeof vi.fn>;
+    xepTuDong: ReturnType<typeof vi.fn>;
   };
 
   const caThi: LichThi = {
@@ -32,19 +38,70 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
     ghi_chu: 'Sinh viên mang máy tính',
   };
 
-  async function taoTrang(vaiTro = 'ADMIN', rows: LichThi[] = [caThi]) {
+  const ketQuaTuDongMau: KetQuaXepLichThiTuDong = {
+    che_do: 'PREVIEW',
+    hoc_ky_id: 3,
+    dot_thi: 'Cuối kỳ',
+    thong_ke: {
+      tong_sinh_vien: 120,
+      tong_mon_can_xep: 2,
+      so_mon_da_co_lich: 0,
+      so_mon_da_xep: 2,
+      so_mon_chua_xep: 0,
+      so_ca_phong_tao: 2,
+      so_ngay_su_dung: 1,
+      so_sv_trung_gio: 0,
+      so_phong_trung: 0,
+      thoi_gian_xu_ly_ms: 4.5,
+    },
+    danh_sach_ca_thi: [
+      {
+        mon_hoc_id: 5,
+        ma_mon: 'INT3306',
+        ten_mon: 'Phát triển ứng dụng Web',
+        so_sinh_vien: 60,
+        so_sv_du_kien_phong: 60,
+        ngay_thi: '2026-12-20',
+        ca_so: 1,
+        tiet_bat_dau: 1,
+        tiet_ket_thuc: 3,
+        gio_bat_dau: '06:30',
+        gio_ket_thuc: '09:10',
+        phong_hoc_id: 2,
+        ma_phong: 'A101',
+        ten_phong: 'Phòng A101',
+        suc_chua: 70,
+        dot_thi: 'Cuối kỳ',
+        ghi_chu: 'Tự động xếp (60 SV)',
+      },
+    ],
+    mon_khong_xep_duoc: [],
+  };
+
+  async function taoTrang(vaiTro = 'ADMIN', rows: LichThi[] = [caThi], quyen?: string[]) {
     service = {
       layDanhSach: vi.fn(() => of(rows)),
       tao: vi.fn((duLieu: LichThiInput) => of({ ...caThi, ...duLieu, id: 12 })),
       capNhat: vi.fn((id: number, duLieu: Partial<LichThiInput>) => of({ ...caThi, ...duLieu, id })),
       xoa: vi.fn(() => of(undefined)),
+      xepTuDong: vi.fn((duLieu) =>
+        of({ ...ketQuaTuDongMau, che_do: duLieu.che_do }),
+      ),
     };
+
+    const authStub =
+      quyen !== undefined
+        ? {
+            nguoiDung: signal({ vai_tro: vaiTro, quyen }),
+            coQuyen: (q: string) => vaiTro === 'ADMIN' || quyen.includes(q),
+          }
+        : { nguoiDung: signal({ vai_tro: vaiTro }) };
 
     await TestBed.configureTestingModule({
       imports: [LichThiTrang],
       providers: [
         { provide: LichThiService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: signal({ vai_tro: vaiTro }) } },
+        { provide: AuthService, useValue: authStub },
         {
           provide: LopHocPhanService,
           useValue: {
@@ -194,5 +251,39 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
     fixture.detectChanges();
 
     expect(than().textContent).toContain('Phòng A101');
+  });
+
+  it('tài khoản có quyền exams.auto_schedule mở được khung xếp lịch tự động và chạy Preview/Apply', async () => {
+    await taoTrang('GIANG_VIEN', [caThi], ['exams.view', 'exams.auto_schedule']);
+
+    expect(than().textContent).toContain('Xếp lịch thi tự động');
+    expect(than().textContent).not.toContain('Thêm ca thi');
+
+    component.moXepTuDong();
+    component.datTuNgayTuDong('2026-12-20');
+    component.datDenNgayTuDong('2026-12-30');
+    component.chayXepTuDong('PREVIEW');
+    fixture.detectChanges();
+
+    expect(service.xepTuDong).toHaveBeenCalledWith(
+      expect.objectContaining({ che_do: 'PREVIEW', tu_ngay: '2026-12-20', den_ngay: '2026-12-30' }),
+    );
+    expect(than().textContent).toContain('2/2');
+    expect(than().textContent).toContain('INT3306');
+
+    component.chayXepTuDong('APPLY');
+    fixture.detectChanges();
+
+    expect(service.xepTuDong).toHaveBeenCalledWith(
+      expect.objectContaining({ che_do: 'APPLY' }),
+    );
+    expect(component.dangMoXepTuDong()).toBe(false);
+  });
+
+  it('sinh viên không thấy nút xếp lịch thi tự động', async () => {
+    await taoTrang('SINH_VIEN', [caThi], ['exams.view']);
+
+    expect(than().textContent).not.toContain('Xếp lịch thi tự động');
+    expect(than().textContent).not.toContain('Thêm ca thi');
   });
 });

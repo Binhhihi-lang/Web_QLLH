@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\QuanLy\XepLichThiTuDongRequest;
 use App\Http\Resources\LichThiResource;
 use App\Models\LichThi;
 use App\Services\QuanLyLichThiService;
+use App\Services\XepLichThiTuDongService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,10 @@ class LichThiController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __construct(private readonly QuanLyLichThiService $service) {}
+    public function __construct(
+        private readonly QuanLyLichThiService $service,
+        private readonly XepLichThiTuDongService $autoScheduler,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -63,5 +68,21 @@ class LichThiController extends Controller
         $this->service->xoa($lichThi, $request->user()->id);
 
         return $this->success(null, 'Xóa ca thi thành công.');
+    }
+
+    public function autoSchedule(XepLichThiTuDongRequest $request): JsonResponse
+    {
+        Gate::authorize('xepTuDong', LichThi::class);
+
+        $ketQua = $this->autoScheduler->xepLichTuDong(
+            $request->validated(),
+            $request->user()->id,
+        );
+
+        $thongDiep = $ketQua['che_do'] === XepLichThiTuDongService::CHE_DO_PREVIEW
+            ? 'Đã chạy thử thuật toán xếp lịch thi tự động.'
+            : 'Đã xếp và lưu lịch thi tự động thành công.';
+
+        return $this->success($ketQua, $thongDiep);
     }
 }

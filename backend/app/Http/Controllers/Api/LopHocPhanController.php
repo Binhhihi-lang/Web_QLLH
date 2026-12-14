@@ -11,6 +11,8 @@ use App\Http\Resources\LopHocPhanResource;
 use App\Models\BuoiHoc;
 use App\Models\DangKyHocPhan;
 use App\Models\LopHocPhan;
+use App\Models\Role;
+use App\Services\CacheLopHocPhanService;
 use App\Services\QuanLyLopHocPhanService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +28,10 @@ class LopHocPhanController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __construct(private readonly QuanLyLopHocPhanService $service) {}
+    public function __construct(
+        private readonly QuanLyLopHocPhanService $service,
+        private readonly CacheLopHocPhanService $cacheLop,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -47,56 +52,84 @@ class LopHocPhanController extends Controller
 
         $nguoiDung = $request->user();
 
-        $truyVan = LopHocPhan::query()
-            ->with($this->quanHeChiTiet())
-            // Đếm sẵn số đăng ký ACTIVE để LopHocPhanResource không phát sinh N+1.
-            ->withCount([
-                'dangKyHocPhan as dang_ky_active_count' => fn ($truyVan) => $truyVan
-                    ->where('trang_thai', DangKyHocPhan::ACTIVE),
-            ]);
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
 
-        // FR-08.02 — phạm vi xem theo vai trò.
-        if ($nguoiDung->laGiangVien()) {
-            $truyVan->where('giang_vien_id', $nguoiDung->giangVien?->id);
-        } elseif ($nguoiDung->laSinhVien()) {
-            $sinhVienId = $nguoiDung->sinhVien?->id;
-            $truyVan->where(fn ($truyVan) => $truyVan
-                ->where('trang_thai', LopHocPhan::OPEN)
-                ->orWhereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
-                    ->where('sinh_vien_id', $sinhVienId)
-                    ->where('trang_thai', DangKyHocPhan::ACTIVE)));
+        $thucThiTruyVan = function () use ($request, $nguoiDung, $coQuyenToanTruong): array {
+            $truyVan = LopHocPhan::query()
+                ->with($this->quanHeChiTiet());
+
+            // FR-08.02 — phạm vi xem theo vai trò & RBAC Data Scope theo Khoa.
+            if (! $coQuyenToanTruong) {
+                if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                    $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                    $gvId = $nguoiDung->giangVien?->id;
+                    $truyVan->where(function ($q) use ($phamViKhoa, $gvId) {
+                        $q->whereHas('monHoc', fn ($mon) => $mon->whereIn('khoa_id', $phamViKhoa));
+                        if ($gvId !== null) {
+                            $q->orWhere('giang_vien_id', $gvId);
+                        }
+                    });
+                } elseif ($nguoiDung->laGiangVien()) {
+                    $truyVan->where('giang_vien_id', $nguoiDung->giangVien?->id);
+                } elseif ($nguoiDung->laSinhVien()) {
+                    $sinhVienId = $nguoiDung->sinhVien?->id;
+                    $truyVan->where(fn ($truyVan) => $truyVan
+                        ->where('trang_thai', LopHocPhan::OPEN)
+                        ->orWhereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
+                            ->where('sinh_vien_id', $sinhVienId)
+                            ->where('trang_thai', DangKyHocPhan::ACTIVE)));
+                }
+            }
+
+            $truyVan
+                ->when($request->filled('q'), fn ($truyVan) => $truyVan->where(function ($tim) use ($request) {
+                    $tuKhoa = '%'.$request->string('q')->toString().'%';
+                    $tim->where('ma_lop_hp', 'like', $tuKhoa)
+                        ->orWhereHas('monHoc', fn ($mon) => $mon
+                            ->where('ten_mon', 'like', $tuKhoa)
+                            ->orWhere('ma_mon', 'like', $tuKhoa))
+                        ->orWhereHas('giangVien', fn ($gv) => $gv->where('ho_ten', 'like', $tuKhoa));
+                }))
+                ->when($request->filled('hoc_ky_id'), fn ($truyVan) => $truyVan->where('hoc_ky_id', $request->integer('hoc_ky_id')))
+                ->when($request->filled('mon_hoc_id'), fn ($truyVan) => $truyVan->where('mon_hoc_id', $request->integer('mon_hoc_id')))
+                ->when($request->filled('giang_vien_id'), fn ($truyVan) => $truyVan->where('giang_vien_id', $request->integer('giang_vien_id')))
+                ->when($request->filled('trang_thai'), fn ($truyVan) => $truyVan->where('trang_thai', $request->string('trang_thai')->toString()))
+                ->when($request->has('con_cho'), function ($truyVan) use ($request) {
+                    $chiLayConCho = $request->boolean('con_cho');
+                    $truyVan->whereColumn('si_so_hien_tai', $chiLayConCho ? '<' : '>=', 'si_so_toi_da');
+                })
+                ->orderBy($request->input('sort_by', 'id'), $request->input('sort_dir', 'asc'));
+
+            $duLieu = LopHocPhanResource::collection(
+                $truyVan->paginate($request->integer('per_page', 10))->withQueryString(),
+            )->response()->getData(true);
+
+            return [
+                'success' => true,
+                'message' => 'Thành công',
+                'data' => $duLieu['data'],
+                'meta' => $duLieu['meta'] ?? null,
+                'links' => $duLieu['links'] ?? null,
+            ];
+        };
+
+        $coTheCache = $request->input('trang_thai') === LopHocPhan::OPEN
+            && ($coQuyenToanTruong || $nguoiDung->laSinhVien());
+
+        if ($coTheCache) {
+            $hocKyId = $request->filled('hoc_ky_id') ? $request->integer('hoc_ky_id') : null;
+            $thamSo = $request->query();
+            ksort($thamSo);
+            $keyHash = sha1(json_encode($thamSo, JSON_UNESCAPED_UNICODE) ?: '');
+            $ketQua = $this->cacheLop->rememberDanhSachLopMo($keyHash, $hocKyId, $thucThiTruyVan);
+
+            return response()->json($ketQua['payload'], 200)
+                ->header('X-Cache', $ketQua['hit'] ? 'HIT' : 'MISS');
         }
 
-        $truyVan
-            ->when($request->filled('q'), fn ($truyVan) => $truyVan->where(function ($tim) use ($request) {
-                $tuKhoa = '%'.$request->string('q')->toString().'%';
-                $tim->where('ma_lop_hp', 'like', $tuKhoa)
-                    ->orWhereHas('monHoc', fn ($mon) => $mon
-                        ->where('ten_mon', 'like', $tuKhoa)
-                        ->orWhere('ma_mon', 'like', $tuKhoa))
-                    ->orWhereHas('giangVien', fn ($gv) => $gv->where('ho_ten', 'like', $tuKhoa));
-            }))
-            ->when($request->filled('hoc_ky_id'), fn ($truyVan) => $truyVan->where('hoc_ky_id', $request->integer('hoc_ky_id')))
-            ->when($request->filled('mon_hoc_id'), fn ($truyVan) => $truyVan->where('mon_hoc_id', $request->integer('mon_hoc_id')))
-            ->when($request->filled('giang_vien_id'), fn ($truyVan) => $truyVan->where('giang_vien_id', $request->integer('giang_vien_id')))
-            ->when($request->filled('trang_thai'), fn ($truyVan) => $truyVan->where('trang_thai', $request->string('trang_thai')->toString()))
-            ->when($request->has('con_cho'), function ($truyVan) use ($request) {
-                $chiLayConCho = $request->boolean('con_cho');
-
-                $truyVan->whereRaw(
-                    'si_so_toi_da '.(! $chiLayConCho ? '<=' : '>').' (
-                        select count(*) from dang_ky_hoc_phan
-                        where dang_ky_hoc_phan.lop_hoc_phan_id = lop_hoc_phan.id
-                          and dang_ky_hoc_phan.trang_thai = ?
-                    )',
-                    [DangKyHocPhan::ACTIVE],
-                );
-            })
-            ->orderBy($request->input('sort_by', 'id'), $request->input('sort_dir', 'asc'));
-
-        return $this->successPhanTrang(
-            LopHocPhanResource::collection($truyVan->paginate($request->integer('per_page', 10))->withQueryString()),
-        );
+        return response()->json($thucThiTruyVan(), 200);
     }
 
     public function store(LopHocPhanRequest $request): JsonResponse

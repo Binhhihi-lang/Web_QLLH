@@ -356,18 +356,19 @@ erDiagram
 | hoc_ky_id | bigint unsigned | no | FK `hoc_ky.id`, `restrictOnDelete` |
 | giang_vien_id | bigint unsigned | no | FK `giang_vien.id`, `restrictOnDelete` |
 | si_so_toi_da | smallint unsigned | no | > 0 |
+| si_so_hien_tai | smallint unsigned | no | mặc định `0`; cập nhật nguyên tử (Atomic Conditional Update) khi ĐK/hủy |
 | trang_thai | varchar(20) | no | `OPEN`, `CLOSED`, `CANCELLED` |
 | chot_diem_luc | datetime | yes | null = chưa chốt |
 | chot_diem_boi | bigint unsigned | yes | FK `users.id`, `nullOnDelete` |
 | deleted_at, deleted_by, restored_by | | yes | |
 | created_at, updated_at | timestamp | yes | |
 
-**Index:** `unique(hoc_ky_id, ma_lop_hp)`, `index(mon_hoc_id)`, `index(giang_vien_id)`, `index(trang_thai)`, `index(deleted_at)`.
+**Index:** `unique(hoc_ky_id, ma_lop_hp)`, `index(mon_hoc_id)`, `index(giang_vien_id)`, `index(trang_thai)`, `index(deleted_at)`, `index(hoc_ky_id, trang_thai, si_so_hien_tai)` (`idx_lhp_hk_tt_siso`).
 
 > `unique(hoc_ky_id, ma_lop_hp)` **không** lọc `deleted_at`, nên bản ghi xóa mềm vẫn giữ chỗ mã — đúng BR-01.
 > Mã môn nằm ngay trong `ma_lop_hp` nên ràng buộc này vẫn đủ: hai lớp khác môn không thể trùng mã,
 > không cần thêm `mon_hoc_id` vào unique key.
-> Không lưu `si_so_hien_tai`; tính bằng `count` đăng ký ACTIVE (tránh lệch dữ liệu).
+> `si_so_hien_tai` được cập nhật nguyên tử ngay trong transaction đăng ký/hủy (và đồng bộ về 0 khi hủy lớp), tránh chạy `COUNT(*)` lặp lại trên mọi request; có lệnh `php artisan qllh:sync-si-so` để đối chiếu lại khi cần.
 > **`nam_thu` đã bị xoá 2026-11-12.** Đây từng là ràng buộc thô ở cấp lớp (ADR-016), nhưng nó chặn
 > luôn sinh viên khóa trước đăng ký học lại vào lớp khóa dưới. Luật thay thế: chặn môn đã **đạt**
 > (BR-33), cho phép môn **chưa đạt**. Xem `docs/11`.
@@ -735,8 +736,10 @@ Nếu mẫu số = 0 → trả `null`, UI hiển thị "—".
 
 ### 5.4. Sĩ số hiện tại
 
+- Cột `lop_hoc_phan.si_so_hien_tai` lưu số đăng ký `ACTIVE` theo thời gian thực bằng Atomic Conditional Update (`UPDATE ... SET si_so_hien_tai = si_so_hien_tai + 1 WHERE id = ? AND trang_thai = 'OPEN' AND si_so_hien_tai < si_so_toi_da`), đảm bảo bất biến:
+
 ```
-si_so_hien_tai = count(dang_ky_hoc_phan WHERE lop_hoc_phan_id = ? AND trang_thai = 'ACTIVE')
+si_so_hien_tai = count(dang_ky_hoc_phan WHERE lop_hoc_phan_id = ? AND trang_thai = 'ACTIVE') <= si_so_toi_da
 ```
 
 ### 5.5. Trùng lịch
@@ -806,6 +809,8 @@ migration — chi tiết lý do và kết luận "không bắt buộc" nằm ở
 2026_10_28_000100_noi_dai_cot_url_menu                          (varchar 255 → 2048)
 2026_10_30_000100_tao_bang_khoa_va_nganh                        (ADR-020)
 2026_10_30_000200_them_khoa_nganh_vao_mon_hoc_giang_vien_lop_hanh_chinh  (ADR-020, có chuyển dữ liệu)
+2026_12_14_000100_create_rbac_tables                                (Phase 1 RBAC: roles, permissions, role_permission, user_role)
+2026_12_14_000200_them_si_so_hien_tai_vao_lop_hoc_phan              (Phase 3: cột si_so_hien_tai + idx_lhp_hk_tt_siso + backfill)
 ```
 
 Migration cũ của `lop_hocs`, `sinh_viens`, `menus` đã **xóa** (dữ liệu chỉ là seed), thay bằng bộ mới. Xem [07-decisions.md](07-decisions.md) ADR-003.

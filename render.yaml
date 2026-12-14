@@ -46,5 +46,19 @@ services:
         value: https://classroom-hub.nhom4.workers.dev
       - key: RUN_SEED
         value: "false" # DB Aiven đã có dữ liệu sẵn, giữ false để không seed đè
+      - key: CACHE_STORE
+        value: database # Đổi thành redis khi nối Upstash Redis (REDIS_SCHEME=tls)
+      - key: REDIS_CLIENT
+        value: phpredis
+      - key: REDIS_SCHEME
+        value: tls
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PORT
+        value: "6379"
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: SECTIONS_CACHE_TTL
+        value: "8"
       - key: CLOUDINARY_URL
         sync: false # Tuỳ chọn: cloudinary://API_KEY:API_SECRET@CLOUD_NAME

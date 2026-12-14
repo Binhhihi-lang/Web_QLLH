@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CacheLopHocPhanService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +55,18 @@ class BuoiHoc extends Model
             'tiet_bat_dau' => 'integer',
             'tiet_ket_thuc' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        $xoaCache = static function (BuoiHoc $buoi): void {
+            if (app()->bound(CacheLopHocPhanService::class)) {
+                app(CacheLopHocPhanService::class)->xoaCacheLop((int) $buoi->lop_hoc_phan_id);
+            }
+        };
+
+        static::saved($xoaCache);
+        static::deleted($xoaCache);
     }
 
     public function lopHocPhan(): BelongsTo

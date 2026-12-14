@@ -2,7 +2,8 @@
 #
 # Bao gồm:
 # - mysql: MySQL 8.4 (utf8mb4, collation chuẩn theo ADR-003)
-# - backend: Laravel REST API (PHP 8.2+ / PHP-FPM)
+# - redis: Redis 7 (cache danh sách lớp học phần + metadata)
+# - backend: Laravel REST API (Nginx + PHP-FPM 32 workers + phpredis + OPcache)
 # - frontend: Nginx phục vụ Angular SPA và reverse-proxy /api sang backend
 #
 # Cách chạy:
@@ -27,6 +28,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       - --sql-require-primary-key=ON
+      - --max-connections=300
     volumes:
       - mysql_staging_data:/var/lib/mysql
     healthcheck:
@@ -45,6 +47,19 @@ services:
       retries: 10
       start_period: 15s
 
+  redis:
+    image: redis:7-alpine
+    container_name: qllh-staging-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
   backend:
     build:
       context: ./backend
@@ -53,6 +68,8 @@ services:
     restart: unless-stopped
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       APP_ENV: staging
@@ -64,13 +81,15 @@ services:
       DB_DATABASE: ${DB_DATABASE:-QLLopHoc}
       DB_USERNAME: ${DB_USERNAME:-qllh_user}
       DB_PASSWORD: ${DB_PASSWORD:-root}
+      CACHE_STORE: redis
+      REDIS_CLIENT: phpredis
+      REDIS_SCHEME: tcp
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SECTIONS_CACHE_TTL: "8"
+      RUN_SEED: "true"
     ports:
       - "8000:8000"
-    # Thêm --no-reload giúp tiến trình HTTP dùng các biến DB do Docker Compose truyền vào
-    command: >
-      sh -c "php artisan migrate --force &&
-             php artisan db:seed --force &&
-             php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
 
   frontend:
     build:

@@ -55,6 +55,7 @@ class MenuSeeder extends Seeder
 
             // --- Sidebar: Hệ thống ---
             ['ten' => 'Người dùng', 'url' => '/nguoi-dung', 'vi_tri' => 'sidebar', 'nhom' => 'Hệ thống', 'vai_tro' => [User::ADMIN], 'thu_tu' => 30],
+            ['ten' => 'Phân quyền', 'url' => '/phan-quyen', 'vi_tri' => 'sidebar', 'nhom' => 'Hệ thống', 'vai_tro' => [User::ADMIN], 'thu_tu' => 35],
             ['ten' => 'Menu', 'url' => '/menu', 'vi_tri' => 'sidebar', 'nhom' => 'Hệ thống', 'vai_tro' => [User::ADMIN], 'thu_tu' => 31],
             ['ten' => 'Cấu hình', 'url' => '/cau-hinh', 'vi_tri' => 'sidebar', 'nhom' => 'Hệ thống', 'vai_tro' => [User::ADMIN], 'thu_tu' => 32],
             ['ten' => 'Nhật ký', 'url' => '/nhat-ky', 'vi_tri' => 'sidebar', 'nhom' => 'Hệ thống', 'vai_tro' => [User::ADMIN], 'thu_tu' => 33],

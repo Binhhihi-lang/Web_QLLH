@@ -46,6 +46,7 @@ const MENU_MOCK: MenuMock[] = [
   { id: 22, ten: 'Khoa', url: '/khoa', vi_tri: 'sidebar', nhom: 'Đào tạo', vai_tro: ['ADMIN'], thu_tu: 26, trang_thai: true },
   { id: 23, ten: 'Ngành', url: '/nganh', vi_tri: 'sidebar', nhom: 'Đào tạo', vai_tro: ['ADMIN'], thu_tu: 27, trang_thai: true },
   { id: 13, ten: 'Người dùng', url: '/nguoi-dung', vi_tri: 'sidebar', nhom: 'Hệ thống', vai_tro: ['ADMIN'], thu_tu: 30, trang_thai: true },
+  { id: 27, ten: 'Phân quyền', url: '/phan-quyen', vi_tri: 'sidebar', nhom: 'Hệ thống', vai_tro: ['ADMIN'], thu_tu: 35, trang_thai: true },
   { id: 14, ten: 'Menu', url: '/menu', vi_tri: 'sidebar', nhom: 'Hệ thống', vai_tro: ['ADMIN'], thu_tu: 31, trang_thai: true },
   { id: 15, ten: 'Cấu hình', url: '/cau-hinh', vi_tri: 'sidebar', nhom: 'Hệ thống', vai_tro: ['ADMIN'], thu_tu: 32, trang_thai: true },
   { id: 16, ten: 'Nhật ký', url: '/nhat-ky', vi_tri: 'sidebar', nhom: 'Hệ thống', vai_tro: ['ADMIN'], thu_tu: 33, trang_thai: true },
