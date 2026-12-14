@@ -145,6 +145,14 @@ Mỗi test dùng `RefreshDatabase`, `travelTo` khi cần cố định giờ, fac
 | BR-29 | `HuyLopTest` | Lớp đã chốt điểm không hủy được |
 | BR-30 | `KhoaTaiKhoanTest` | Khóa đơn lẻ và hàng loạt đều xóa `personal_access_tokens` |
 | BR-31 | `HangLoatTest` | Từng dòng độc lập; rỗng → 422; quá 500 → 422; id không tồn tại → `NOT_FOUND` |
+| BR-32 | `CauHinhHocKyTest` | Cấu hình điểm theo kỳ; khoá sau khi ONGOING |
+| BR-33 | `DangKyHocPhanTest` | Môn đã đạt → 409 `SUBJECT_ALREADY_PASSED`; môn chưa đạt được học lại |
+| BR-34 | `DangKyHocPhanTest` | Kích hoạt lại đăng ký đã hủy bị chặn khi đã có điểm/điểm danh |
+| BR-35 | `DiemTest` | `DO_AN`/`THUC_TAP` chỉ nhập `diem_tong_ket`; CC/GK/CK = null; `THUC_TAP` không có lịch/phòng |
+| BR-36 | `DiemTest` | Cấm thi theo tỷ lệ vắng không phép; đọc ngưỡng `diem.ty_le_vang_cam_thi`; không khoá nhập điểm |
+| BR-37 | `DangKyHocPhanTest` | Đăng ký Đồ án TN khi còn nợ → 422 `UNRESOLVED_DEBT_FOR_THESIS` |
+| BR-38 | `DangKyHocPhanTest` | Đang học cùng môn kỳ khác → 409 `SUBJECT_IN_PROGRESS`; đã xong CTĐT → 409 `SUBJECT_ALREADY_PASSED` |
+| BR-39 | `ChuongTrinhDaoTaoTest`, `TongTinChiToiThieuTest` | `loai_mon`/`nhom_tu_chon`/`to_hop_tu_chon`; tín chỉ tối thiểu tính từ CTĐT |
 
 ---
 
@@ -165,6 +173,8 @@ Mỗi test dùng `RefreshDatabase`, `travelTo` khi cần cố định giờ, fac
 | `TinhGpaTest` | 2 môn 3 tín chỉ, hệ 4 là 3.0 và 2.0 | `gpa_he_4 = 2.50` |
 | `TinhGpaTest` | có môn F (0.0) | vẫn tính vào GPA |
 | `TinhGpaTest` | 0 tín chỉ | `null` |
+| `DiemTest` | `DO_AN` nhập trực tiếp `diem_tong_ket = 7.5` | `diem_chu = B`, `diem_he_4 = 3.0`, CC/GK/CK = null |
+| `DiemTest` | Vắng không phép vượt `so_tiet_vang_toi_da` | `duoc_du_thi = false`, `ly_do_cam_thi` có số tiết X/Y và tối đa Z |
 | `TinhGpaTest` | môn X học 2 lần: 5.0 và 8.0 (3 tín chỉ) | chỉ tính 8.0 một lần |
 | `TinhGpaTest` | môn X học 2 lần: 8.0 và 5.0 | vẫn tính 8.0 (điểm cao nhất, không phải lần cuối) |
 | `NamThuTest` | nhập học 2023, kỳ thuộc năm học 2026-2027 | `nam_thu = 4` |
@@ -223,6 +233,8 @@ File `tests/smoke.http` (REST Client) hoặc Postman collection:
 8. ADMIN xóa mềm một sinh viên → xem thùng rác → khôi phục.
 
 Mỗi bước khẳng định mã trạng thái và một trường dữ liệu then chốt.
+
+**Kết quả gần nhất (2026-12-13):** Newman chạy **268 request / 475 assertion / 512 test-script, 0 fail**; k6 smoke 4/4 pass, load 1 req/s p95 859 ms (xem `docs/09` §12.4).
 
 ---
 

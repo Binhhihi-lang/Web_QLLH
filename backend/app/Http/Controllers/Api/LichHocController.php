@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\LichHoc\LichHocRequest;
 use App\Http\Resources\LichHocResource;
 use App\Models\BuoiHoc;
+use App\Models\MonHoc;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 
@@ -15,7 +16,8 @@ class LichHocController extends Controller
 
     public function index(LichHocRequest $request): JsonResponse
     {
-        $query = BuoiHoc::query()->whereHas('lopHocPhan')
+        $query = BuoiHoc::query()
+            ->whereHas('lopHocPhan.monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
             ->with([
                 'lopHocPhan.monHoc' => fn ($query) => $query->withTrashed(),
                 'lopHocPhan.hocKy' => fn ($query) => $query->withTrashed(),

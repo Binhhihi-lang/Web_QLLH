@@ -314,9 +314,17 @@ class NenTangTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $soLop = LopHocPhan::query()->count();
+        $soLop = LopHocPhan::query()
+            ->whereHas('monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
+            ->count();
         $this->assertGreaterThan(0, $soLop);
         $this->assertSame($soLop * 17, BuoiHoc::query()->count());
+        $this->assertSame(
+            0,
+            BuoiHoc::query()
+                ->whereHas('lopHocPhan.monHoc', fn ($q) => $q->where('loai_hoc_phan', MonHoc::THUC_TAP))
+                ->count(),
+        );
 
         $hocKy2026_2 = HocKy::query()->where('ma_hoc_ky', '2026-2')->firstOrFail();
         $this->assertGreaterThan(0, BuoiHoc::query()

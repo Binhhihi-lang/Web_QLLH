@@ -7,6 +7,8 @@ export interface DiemMonHoc {
   ma_mon: string;
   ten_mon: string;
   so_tin_chi: number;
+  loai_hoc_phan?: 'LY_THUYET' | 'THUC_HANH' | 'DO_AN' | 'THUC_TAP';
+  chi_nhap_diem_tong_ket?: boolean;
   diem_chuyen_can: number | null;
   diem_giua_ky: number | null;
   diem_cuoi_ky: number | null;
@@ -18,6 +20,10 @@ export interface DiemMonHoc {
   bat_buoc?: boolean;
   tinh_gpa?: boolean;
   tinh_tin_chi_tich_luy?: boolean;
+  duoc_du_thi?: boolean | null;
+  so_tiet_vang?: number;
+  so_tiet_vang_toi_da?: number | null;
+  ly_do_cam_thi?: string | null;
   /**
    * Trung bình `diem_tong_ket` của mọi đăng ký ACTIVE trong lớp học phần, làm
    * tròn 2 chữ số (hợp đồng §14c). `null` = chưa ai được chấm.

@@ -96,32 +96,39 @@ Lỗi validation (422):
 | `AUTH_INVALID` | 401 | Sai email hoặc mật khẩu |
 | `UNAUTHENTICATED` | 401 | Chưa đăng nhập, token sai hoặc đã hết hạn |
 | `ACCOUNT_LOCKED` | 403 | Tài khoản bị khóa |
+| `ROLE_MISMATCH` | 403 | Đăng nhập nhầm cổng vai trò |
 | `MUST_CHANGE_PASSWORD` | 403 | Phải đổi mật khẩu trước khi dùng chức năng khác |
 | `FORBIDDEN` | 403 | Không có quyền |
 | `NOT_FOUND` | 404 | Không tìm thấy |
 | `VALIDATION_ERROR` | 422 | Lỗi validate theo trường |
-| `TOO_MANY_REQUESTS` | 429 | Quá giới hạn đăng nhập (5 lần/phút) |
+| `TOO_MANY_REQUESTS` | 429 | Quá giới hạn tần suất: API chung 120 request/phút; đăng nhập 5 lần/phút ở production (60 lần/phút ở môi trường khác) |
 | `UPLOAD_FAILED` | 502 | Cloudinary từ chối hoặc không phản hồi |
 | `UPLOAD_NOT_CONFIGURED` | 503 | Máy chủ thiếu `CLOUDINARY_NAME` / `API_KEY` / `API_SECRET` |
-| `DUPLICATE_CODE` | 422 | Mã đã tồn tại (kể cả bản ghi đã xóa) |
+| `DUPLICATE_CODE` | 409 | Mã đã tồn tại (kể cả bản ghi đã xóa) |
 | `DUPLICATE_EMAIL` | 422 | Email đã tồn tại trên toàn hệ thống |
 | `SEMESTER_CLOSED` | 409 | Học kỳ đã đóng, chỉ đọc — **áp cho mọi vai trò, kể cả ADMIN** (2026-11-12, docs/11 V3) |
 | `SEMESTER_HAS_SECTIONS` | 409 | Học kỳ còn lớp học phần |
 | `DELETE_BLOCKED` | 409 | Không xóa được do phụ thuộc đang hoạt động |
 | `SECTION_FULL` | 409 | Lớp học phần đã đủ sĩ số |
 | `SECTION_NOT_OPEN` | 409 | Lớp không nhận đăng ký |
+| `INTERNSHIP_NO_SCHEDULE` | 409 | Học phần `THUC_TAP` không có lịch học/phòng học |
 | `DUPLICATE_ENROLLMENT` | 409 | Đã đăng ký lớp này |
 | `DUPLICATE_SUBJECT_IN_SEMESTER` | 409 | Đã đăng ký lớp khác cùng môn trong học kỳ |
 | `SCHEDULE_CONFLICT` | 409 | Có xung đột lịch; tùy API, lỗi trả chi tiết buổi/đối tượng bị trùng |
 | `OUTSIDE_REGISTRATION` | 409 | Ngoài đợt đăng ký |
 | `STUDENT_INACTIVE` | 409 | Sinh viên không hoạt động |
 | `HAS_GRADE_OR_ATTENDANCE` | 409 | Đã có điểm/điểm danh, không tự hủy được |
+| `ENROLLMENT_NOT_IN_SECTION` | 422 | Đăng ký không thuộc lớp học phần tương ứng |
 | `GRADE_LOCKED` | 409 | Lớp đã chốt điểm |
+| `GRADE_ENTRY_NOT_OPEN` | 409 | Chưa đến ngày bắt đầu nhập điểm |
 | `NO_ACTIVE_ENROLLMENTS` | 409 | Lớp chưa có đăng ký đang hoạt động, không thể chốt điểm |
 | `GRADE_INCOMPLETE` | 409 | Chưa đủ điểm thành phần để chốt |
 | `RESTORE_PARENT_DELETED` | 409 | Bản ghi cha đã bị xóa |
 | `ATTENDANCE_EDIT_EXPIRED` | 409 | Quá hạn sửa điểm danh |
-| `SUBJECT_ALREADY_PASSED` | 409 | Sinh viên đã đạt môn này ở kỳ trước, không đăng ký lại được (BR-33) |
+| `ATTENDANCE_NOT_ALLOWED` | 409 | Không được phép điểm danh buổi/lớp này |
+| `SUBJECT_ALREADY_PASSED` | 409 | Sinh viên đã đạt môn này ở kỳ trước, không đăng ký lại được (BR-33); cũng dùng khi sinh viên đã hoàn thành toàn bộ CTĐT (BR-38) |
+| `SUBJECT_IN_PROGRESS` | 409 | Sinh viên đang có đăng ký ACTIVE cùng môn ở lớp khác chưa có kết quả điểm (BR-38) |
+| `UNRESOLVED_DEBT_FOR_THESIS` | 422 | Đăng ký Đồ án tốt nghiệp khi còn môn nợ hoặc chưa hoàn thành môn bắt buộc các kỳ trước (BR-37) |
 | `SUBJECT_CHANGE_BLOCKED` | 409 | Không đổi môn của lớp đã có đăng ký ACTIVE (FR-08.03) |
 | `SEMESTER_CHANGE_BLOCKED` | 409 | Không đổi học kỳ của lớp đã có đăng ký ACTIVE (FR-08.03) |
 | `SEMESTER_TRANSITION_INVALID` | 409 | Chuyển trạng thái học kỳ không hợp lệ (chỉ tiến, một kỳ ONGOING) |
@@ -567,7 +574,6 @@ Response chi tiết:
   "giang_vien": { "id": 5, "ma_gv": "GV005", "ho_ten": "Trần Thị B" },
   "si_so_toi_da": 60,
   "si_so_hien_tai": 42,
-  "nam_thu": 4,
   "trang_thai": "OPEN",
   "da_chot_diem": false,
   "chot_diem_luc": null,
@@ -922,13 +928,20 @@ hoặc đăng ký không ACTIVE/không thuộc lớp. Các endpoint nhập đi�
       "ma_mon": "INT3306",
       "ten_mon": "Lập trình web",
       "so_tin_chi": 3,
+      "loai_hoc_phan": "LY_THUYET",
+      "chi_nhap_diem_tong_ket": false,
       "diem_chuyen_can": 8.5,
       "diem_giua_ky": 7.0,
       "diem_cuoi_ky": 8.0,
       "diem_tong_ket": 7.88,
       "diem_chu": "B",
       "diem_he_4": 3.0,
-      "ket_qua": "DAT"
+      "ket_qua": "DAT",
+      "diem_tb_lop": 7.4,
+      "duoc_du_thi": true,
+      "so_tiet_vang": 1,
+      "so_tiet_vang_toi_da": 9,
+      "ly_do_cam_thi": null
     }
   ],
   "gpa_he_10": 7.88,
@@ -938,6 +951,8 @@ hoặc đăng ký không ACTIVE/không thuộc lớp. Các endpoint nhập đi�
 ```
 
 > Học lại một môn: chỉ tính lần có `diem_tong_ket` cao nhất (BR-28, ADR-018).
+> `loai_hoc_phan` ∈ `LY_THUYET`/`THUC_HANH`/`DO_AN`/`THUC_TAP`. Với `DO_AN`/`THUC_TAP`: `chi_nhap_diem_tong_ket = true`, CC/GK/CK = `null`, `duoc_du_thi = null` (BR-35).
+> `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi` là cảnh báo theo `cau_hinh` `diem.ty_le_vang_cam_thi`; chỉ tính vắng không phép và **không khoá nhập điểm** (BR-36).
 
 ### `GET /api/me/gpa` — response
 
@@ -1110,7 +1125,7 @@ Dashboard ADMIN (`GET /api/dashboard/admin`) — đủ dữ liệu cho SCR-03:
   "lop_sap_mo": [
     { "id": 31, "ma_lop_hp": "INT2215-2026-1-31", "ten_mon_hoc": "Lập trình web",
       "ten_giang_vien": "Nguyễn Văn An", "si_so": "38/45", "ty_le": 84,
-      "trang_thai": "OPEN", "nam_thu": 4 }
+      "trang_thai": "OPEN" }
   ],
   "dang_ky_gan_day": [
     { "id": 1, "ma_sv": "2100001", "ho_ten": "Nguyễn Văn An",
@@ -1209,15 +1224,15 @@ Ví dụ (số liệu tính tại thời điểm `2026-11-08 20:00`, học kỳ 
     "lop_phu_trach": [
       { "id": 61, "ma_lop_hp": "68PM2-INT3306",
         "ma_mon": "INT3306", "ten_mon": "Lập trình web", "so_tin_chi": 3,
-        "si_so": "38/45", "ty_le": 84, "nam_thu": 3,
+        "si_so": "38/45", "ty_le": 84,
         "trang_thai": "OPEN", "da_chot_diem": false, "diem_tb_lop": 7.83 },
       { "id": 62, "ma_lop_hp": "INT2204-2026-1-62",
         "ma_mon": "INT2204", "ten_mon": "Cơ sở dữ liệu", "so_tin_chi": 3,
-        "si_so": "41/45", "ty_le": 91, "nam_thu": 3,
+        "si_so": "41/45", "ty_le": 91,
         "trang_thai": "OPEN", "da_chot_diem": false, "diem_tb_lop": null },
       { "id": 63, "ma_lop_hp": "MAT1093-2026-1-63",
         "ma_mon": "MAT1093", "ten_mon": "Đại số tuyến tính", "so_tin_chi": 3,
-        "si_so": "39/50", "ty_le": 78, "nam_thu": 3,
+        "si_so": "39/50", "ty_le": 78,
         "trang_thai": "CLOSED", "da_chot_diem": true, "diem_tb_lop": 6.45 }
     ],
     "buoi_sap_toi": [
@@ -1299,7 +1314,6 @@ nào → `viec_can_lam: []`.
 | `the_so_lieu[].khoa` | string | `lop_phu_trach`, `sinh_vien_phu_trach`, `buoi_sap_toi`, `buoi_chua_diem_danh` — FE cần map thêm 4 khoá này sang icon |
 | `lop_phu_trach[].si_so` | string | Dạng `"38/45"`, hiển thị trực tiếp — cùng quy ước với dashboard ADMIN |
 | `lop_phu_trach[].ty_le` | int 0–100 | Độ dài thanh tiến trình |
-| `lop_phu_trach[].nam_thu` | int \| null | `null` = lớp phục vụ mọi năm (BR-23) |
 | `lop_phu_trach[].da_chot_diem` | bool | `chot_diem_luc !== null` |
 | `lop_phu_trach[].diem_tb_lop` | number \| null | Trung bình `diem_tong_ket` của mọi đăng ký `ACTIVE` trong lớp, thang 10, làm tròn 2 chữ số. `null` = **chưa ai được chấm điểm** (không phải `0`) — FE bỏ lớp đó khỏi biểu đồ "Điểm TB lớp phụ trách" chứ không vẽ cột 0 |
 | `buoi_sap_toi[].thu` | int 2–8 | 2 = Thứ 2 … 7 = Thứ 7, 8 = Chủ nhật |
@@ -1590,7 +1604,7 @@ Bộ lọc: `q`, `deleted_by`, `deleted_tu`, `deleted_den`, `page`, `per_page`.
 | GET | `/api/options/teachers` | `[{ id, label }]` |
 | GET | `/api/options/rooms` | `[{ id, label, suc_chua }]` |
 | GET | `/api/options/admin-classes` | `[{ id, label, khoa_hoc, nganh_id, nganh }]` (`nganh` là **tên** ngành) |
-| GET | `/api/options/sections` | `[{ id, label, con_cho, nam_thu }]` |
+| GET | `/api/options/sections` | `[{ id, label, con_cho }]` |
 | GET | `/api/options/khoa` | `[{ id, label, ma_khoa }]` |
 | GET | `/api/options/nganh` | `[{ id, label, khoa_id, ma_nganh }]` — nhận thêm `?khoa_id=` để lọc |
 

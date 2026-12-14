@@ -13,18 +13,18 @@ Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
 | [02-use-cases.md](02-use-cases.md) | Use case + tiêu chí chấp nhận | ✅ Đã chốt | Luồng nghiệp vụ, điều kiện biên |
 | [03-data-model.md](03-data-model.md) | ERD, bảng, cột, kiểu, index, ràng buộc | ✅ Đã chốt | Schema database, quy tắc xóa mềm |
 | [04-api-contract.md](04-api-contract.md) | Quy ước API + danh sách endpoint | ✅ Đã chốt | Hợp đồng FE ↔ BE |
-| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **68 path / 105 operation** (đo 2026-11-08; thêm `/dashboard/teacher`, `/dashboard/student`), máy đọc của 132 operation đặc tả | 🚧 Đang bổ sung | Máy đọc hợp đồng API |
+| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **103 path / 151 operation** (đo 2026-12-13), phủ đủ 151 route `/api` sau đối chiếu `route:list` | ✅ Dùng được | Máy đọc hợp đồng API |
 | [postman/](postman/) | Collection **74 request** + hướng dẫn test API độc lập | ✅ Dùng được | Test backend không cần FE |
 | [05-screens.md](05-screens.md) | Danh sách màn hình + điều hướng Angular | ✅ Đã chốt | Cấu trúc frontend |
 | [06-test-plan.md](06-test-plan.md) | Ma trận FR/BR → test case | ✅ Đã chốt | Kiểm thử |
 | [07-decisions.md](07-decisions.md) | Nhật ký quyết định kiến trúc (ADR) | ✅ Đã chốt | Lý do các lựa chọn |
 | [08-roadmap.md](08-roadmap.md) | Kế hoạch triển khai 10 tuần | ✅ Đã chốt | Thứ tự công việc |
 | [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống: sơ đồ tổng thể, backend, frontend, ERD, chỉ số sức khoẻ, phát hiện (3 chặn deploy / 15 nên sửa / 5 ghi nhận) — đo 2026-11-09 | ✅ Dùng được | Bức tranh kỹ thuật để review, bàn giao, thuyết trình |
-| [09-kien-truc-he-thong.html](09-kien-truc-he-thong.html) | Bản trực quan của `09` (mở bằng trình duyệt, tự chứa, có dark mode) | ✅ Dùng được | Trình bày, đọc nhanh |
 | [10-quy-trinh-lam-viec.md](10-quy-trinh-lam-viec.md) | Quy trình vận hành, 6 luật và số đo kinh tế đa agent | ✅ Dùng được | Điều phối công việc, QA |
 | [11-dac-ta-phan-quyen-khoa-ky-dashboard.md](11-dac-ta-phan-quyen-khoa-ky-dashboard.md) | Đặc tả phân quyền, khóa kỳ và dashboard | ✅ Dùng được | Phân quyền & dashboard |
 | [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | ✅ Đã triển khai | Hệ thống thông báo |
 | [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
+| [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) | Phân loại học phần, điểm Đồ án/Thực tập, cảnh báo Cấm thi, điều kiện đăng ký Đồ án tốt nghiệp | ✅ Đã triển khai | Nghiệp vụ điểm & đăng ký |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
 
 > **Lưu ý dọn tài liệu (2026-11-26):** Đã gỡ bỏ các bản nháp/trùng lặp cũ (`tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`, `design/duyet-mau*.html`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
@@ -102,8 +102,8 @@ Rà soát nghiệp vụ toàn bộ tài liệu, sửa mâu thuẫn nội bộ v�
 ## Cập nhật triển khai và phân công (2026-10-26)
 
 - Phân công màn hình đã thống nhất: Đức Anh phụ trách đào tạo SCR-10–24; Đạt phụ trách học vụ SCR-25–43 và dashboard/quản trị SCR-03–05, SCR-47–51; PM phụ trách xác thực, màn toàn cục và thùng rác. Chi tiết tại [phan-cong-cong-viec.md](phan-cong-cong-viec.md).
-- Backend hiện có **136 route** (`php artisan route:list`, 2026-11-09) — đã có đủ `dashboard/teacher` + `dashboard/student`. Lệch còn lại: 5 route chưa đặc tả (`logs` 3, `audit-logs` 1, `user` 1) và 1 operation đặc tả chưa code (`me/schedule`, không tồn tại — dùng `/api/schedules`). Chi tiết từng nhóm: [04-api-contract.md](04-api-contract.md) §18; phân tích đầy đủ: [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
-- Postman có 74 request (đo 2026-10-26, chưa cập nhật lại sau đợt lịch học/lịch thi). OpenAPI có **68 path / 105 operation** — vẫn thiếu so với 132 operation đặc tả; không so sánh số path trực tiếp với tổng endpoint trong hợp đồng.
+- Backend hiện có **156 route** (`php artisan route:list`, 2026-12-13) — trong đó **151 route `/api`**. OpenAPI đã phủ **103 path / 151 operation**, đối chiếu `route:list`: **0 route `/api` thiếu**. Chi tiết từng nhóm: [04-api-contract.md](04-api-contract.md) §18; phân tích đầy đủ: [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
+- Postman collection: chạy Newman **268 request / 475 assertion / 512 test-script — 0 fail** (2026-12-13). Collection tự lưu token, khôi phục mật khẩu demo và dùng fixture duy nhất nên chạy lại được nhiều lần. Rate limit: API chung 120 request/phút; đăng nhập 5/phút production, 60/phút môi trường khác. Hướng dẫn: [postman/HUONG-DAN-TEST.md](postman/HUONG-DAN-TEST.md).
 - Nhánh `pm-menu-cau-hinh`: FE đã xong SCR-47 (quản lý menu) và SCR-48 (sửa menu; thêm menu bằng form tại chỗ ở `/menu`). Đường dẫn không khớp route nay tách hai kết cục — URL có trong menu ra trang "chưa làm" trong layout, URL không ai khai ra 404 đứng riêng ngoài layout (xem [05-screens.md](05-screens.md) §2).
 
 ## Cập nhật v0.5 (2026-11-26)

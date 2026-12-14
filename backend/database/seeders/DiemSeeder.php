@@ -4,9 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
+use App\Models\DiemDanh;
 use App\Models\GiangVien;
 use App\Models\HocKy;
+use App\Models\LichSuDiem;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use App\Models\SinhVien;
 use App\Services\QuanLyCauHinhService;
 use Illuminate\Database\Seeder;
@@ -118,6 +121,9 @@ class DiemSeeder extends Seeder
                 ->whereIn('hoc_ky_id', $hocKySapTois)
                 ->update(['chot_diem_luc' => null]);
         }
+
+        // 4. Nhất quán dữ liệu Đồ án tốt nghiệp: sinh viên còn môn nợ F chưa trả thì không có đăng ký/điểm ĐATN.
+        $this->dongBoDoAnTotNghiepChoSinhVienConNo();
     }
 
     /**
@@ -145,6 +151,10 @@ class DiemSeeder extends Seeder
             'dang_ky_hoc_phan.id',
             'dang_ky_hoc_phan.sinh_vien_id',
             'mon_hoc.ma_mon',
+            'mon_hoc.ten_mon',
+            'mon_hoc.loai_hoc_phan',
+            'mon_hoc.so_tiet_ly_thuyet',
+            'mon_hoc.so_tiet_thuc_hanh',
         ]);
 
         $bayGio = now();
@@ -165,12 +175,18 @@ class DiemSeeder extends Seeder
             );
 
             [$chu, $he4, $xepLoai, $dat] = $this->quyDoi($tongKet, $bangQuyDoi);
+            $loaiHocPhan = $dangKy->loai_hoc_phan ?: MonHoc::suyRaLoaiHocPhan(
+                (string) $dangKy->ten_mon,
+                (int) ($dangKy->so_tiet_ly_thuyet ?? 0),
+                (int) ($dangKy->so_tiet_thuc_hanh ?? 0),
+            );
+            $chiTongKet = in_array($loaiHocPhan, [MonHoc::DO_AN, MonHoc::THUC_TAP], true);
 
             $rows[] = [
                 'dang_ky_hoc_phan_id' => $dangKy->id,
-                'diem_chuyen_can' => $cc,
-                'diem_giua_ky' => $gk,
-                'diem_cuoi_ky' => $ck,
+                'diem_chuyen_can' => $chiTongKet ? null : $cc,
+                'diem_giua_ky' => $chiTongKet ? null : $gk,
+                'diem_cuoi_ky' => $chiTongKet ? null : $ck,
                 'diem_tong_ket' => $tongKet,
                 'diem_chu' => $chu,
                 'xep_loai' => $xepLoai,
@@ -229,5 +245,62 @@ class DiemSeeder extends Seeder
         }
 
         throw new LogicException('Bảng quy đổi điểm không bao phủ điểm tổng kết.');
+    }
+
+    private function dongBoDoAnTotNghiepChoSinhVienConNo(): void
+    {
+        $doAnTotNghiepIds = MonHoc::query()
+            ->where('ten_mon', 'like', '%Đồ án tốt nghiệp%')
+            ->pluck('id')
+            ->all();
+
+        if ($doAnTotNghiepIds === []) {
+            return;
+        }
+
+        $daDatTheoSvMon = Diem::query()
+            ->join('dang_ky_hoc_phan', 'dang_ky_hoc_phan.id', '=', 'diem.dang_ky_hoc_phan_id')
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::DAT)
+            ->get(['dang_ky_hoc_phan.sinh_vien_id', 'lop_hoc_phan.mon_hoc_id'])
+            ->mapWithKeys(fn ($r) => [$r->sinh_vien_id.'|'.$r->mon_hoc_id => true])
+            ->all();
+
+        $svConNoIds = Diem::query()
+            ->join('dang_ky_hoc_phan', 'dang_ky_hoc_phan.id', '=', 'diem.dang_ky_hoc_phan_id')
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->where('dang_ky_hoc_phan.trang_thai', DangKyHocPhan::ACTIVE)
+            ->where('diem.ket_qua', Diem::KHONG_DAT)
+            ->whereNotIn('lop_hoc_phan.mon_hoc_id', $doAnTotNghiepIds)
+            ->get(['dang_ky_hoc_phan.sinh_vien_id', 'lop_hoc_phan.mon_hoc_id'])
+            ->filter(fn ($r) => ! isset($daDatTheoSvMon[$r->sinh_vien_id.'|'.$r->mon_hoc_id]))
+            ->pluck('sinh_vien_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($svConNoIds === []) {
+            return;
+        }
+
+        $dkCanGoIds = DangKyHocPhan::query()
+            ->join('lop_hoc_phan', 'lop_hoc_phan.id', '=', 'dang_ky_hoc_phan.lop_hoc_phan_id')
+            ->whereIn('dang_ky_hoc_phan.sinh_vien_id', $svConNoIds)
+            ->whereIn('lop_hoc_phan.mon_hoc_id', $doAnTotNghiepIds)
+            ->pluck('dang_ky_hoc_phan.id')
+            ->all();
+
+        if ($dkCanGoIds === []) {
+            return;
+        }
+
+        $diemCanGoIds = Diem::query()->whereIn('dang_ky_hoc_phan_id', $dkCanGoIds)->pluck('id')->all();
+        if ($diemCanGoIds !== []) {
+            LichSuDiem::query()->whereIn('diem_id', $diemCanGoIds)->delete();
+            Diem::query()->whereIn('id', $diemCanGoIds)->delete();
+        }
+        DiemDanh::query()->whereIn('dang_ky_hoc_phan_id', $dkCanGoIds)->delete();
+        DangKyHocPhan::query()->whereIn('id', $dkCanGoIds)->delete();
     }
 }

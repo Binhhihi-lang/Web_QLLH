@@ -14,6 +14,7 @@ use App\Models\HocKy;
 use App\Models\LichSuDiem;
 use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use App\Models\NhatKy;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -32,9 +33,15 @@ class QuanLyLopHocPhanService
         private readonly QuanLyCauHinhService $cauHinhService,
         private readonly ThongBaoService $thongBaoService,
         private readonly ?QuanLyBuoiHocService $buoiHocService = null,
+        private readonly ?QuanLyDiemService $diemService = null,
         ?CacheLopHocPhanService $cacheLop = null,
     ) {
         $this->cacheLop = $cacheLop ?? app(CacheLopHocPhanService::class);
+    }
+
+    private function layDiemService(): QuanLyDiemService
+    {
+        return $this->diemService ?? app(QuanLyDiemService::class);
     }
 
     /**
@@ -462,7 +469,7 @@ class QuanLyLopHocPhanService
         ?string $lyDo = null,
     ): array {
         return DB::transaction(function () use ($lop, $cacDong, $nguoiThucHienId, $lyDo) {
-            $lop = LopHocPhan::query()->lockForUpdate()->findOrFail($lop->id);
+            $lop = LopHocPhan::query()->with(['hocKy', 'monHoc'])->lockForUpdate()->findOrFail($lop->id);
             $this->chanKhiHocKyDaDong($lop->hocKy);
             $this->chanKhiChuaDenNgayNhapDiem($lop->hocKy);
 
@@ -477,6 +484,9 @@ class QuanLyLopHocPhanService
             if (! is_array($trongSo) || ! is_array($bangQuyDoi) || $bangQuyDoi === []) {
                 throw new LogicException('Thiếu cấu hình trọng số hoặc bảng quy đổi điểm.');
             }
+
+            $chiNhapTongKet = $lop->monHoc?->chiNhapDiemTongKet() ?? false;
+            $diemService = $this->layDiemService();
 
             foreach ($cacDong as $dong) {
                 $dangKy = $lop->dangKyHocPhan()
@@ -495,37 +505,69 @@ class QuanLyLopHocPhanService
                     $cacGiaTriCu[$truong] = $diem->getAttribute($truong);
                 }
 
-                $thanhPhanThayDoi = ! $diemDaTonTai;
-                foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky'] as $truong) {
-                    if ($this->giaTriDiemAudit($cacGiaTriCu[$truong]) !== $this->giaTriDiemAudit($dong[$truong])) {
-                        $thanhPhanThayDoi = true;
-                        break;
+                if ($chiNhapTongKet) {
+                    $tongKetMoi = array_key_exists('diem_tong_ket', $dong)
+                        ? $this->soHoacNull($dong['diem_tong_ket'])
+                        : null;
+                    if ($tongKetMoi !== null) {
+                        $tongKetMoi = round($tongKetMoi, 2);
                     }
+
+                    $tongKetThayDoi = ! $diemDaTonTai
+                        || $this->giaTriDiemAudit($cacGiaTriCu['diem_tong_ket']) !== $this->giaTriDiemAudit($tongKetMoi);
+
+                    $ketQuaDiem = $tongKetThayDoi
+                        ? $diemService->quyDoiTuDiemTongKet($tongKetMoi, $bangQuyDoi)
+                        : array_intersect_key($cacGiaTriCu, array_flip([
+                            'diem_tong_ket',
+                            'diem_chu',
+                            'xep_loai',
+                            'diem_he_4',
+                            'ket_qua',
+                        ]));
+
+                    $cacGiaTriMoi = [
+                        'diem_chuyen_can' => null,
+                        'diem_giua_ky' => null,
+                        'diem_cuoi_ky' => null,
+                        ...$ketQuaDiem,
+                        'quy_doi_diem_id' => $tongKetThayDoi
+                            ? ($tongKetMoi === null ? null : $phienBanQuyDoi->id)
+                            : $cacGiaTriCu['quy_doi_diem_id'],
+                    ];
+                } else {
+                    $thanhPhanThayDoi = ! $diemDaTonTai;
+                    foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky'] as $truong) {
+                        if ($this->giaTriDiemAudit($cacGiaTriCu[$truong]) !== $this->giaTriDiemAudit($dong[$truong])) {
+                            $thanhPhanThayDoi = true;
+                            break;
+                        }
+                    }
+
+                    $ketQuaDiem = $thanhPhanThayDoi
+                        ? $this->tinhKetQuaDiem($dong, $trongSo, $bangQuyDoi)
+                        : array_intersect_key($cacGiaTriCu, array_flip([
+                            'diem_tong_ket',
+                            'diem_chu',
+                            'xep_loai',
+                            'diem_he_4',
+                            'ket_qua',
+                        ]));
+
+                    $cacGiaTriMoi = [
+                        'diem_chuyen_can' => $dong['diem_chuyen_can'],
+                        'diem_giua_ky' => $dong['diem_giua_ky'],
+                        'diem_cuoi_ky' => $dong['diem_cuoi_ky'],
+                        ...$ketQuaDiem,
+                        'quy_doi_diem_id' => $thanhPhanThayDoi
+                            ? ($dong['diem_chuyen_can'] === null
+                                || $dong['diem_giua_ky'] === null
+                                || $dong['diem_cuoi_ky'] === null
+                                ? null
+                                : $phienBanQuyDoi->id)
+                            : $cacGiaTriCu['quy_doi_diem_id'],
+                    ];
                 }
-
-                $ketQuaDiem = $thanhPhanThayDoi
-                    ? $this->tinhKetQuaDiem($dong, $trongSo, $bangQuyDoi)
-                    : array_intersect_key($cacGiaTriCu, array_flip([
-                        'diem_tong_ket',
-                        'diem_chu',
-                        'xep_loai',
-                        'diem_he_4',
-                        'ket_qua',
-                    ]));
-
-                $cacGiaTriMoi = [
-                    'diem_chuyen_can' => $dong['diem_chuyen_can'],
-                    'diem_giua_ky' => $dong['diem_giua_ky'],
-                    'diem_cuoi_ky' => $dong['diem_cuoi_ky'],
-                    ...$ketQuaDiem,
-                    'quy_doi_diem_id' => $thanhPhanThayDoi
-                        ? ($dong['diem_chuyen_can'] === null
-                            || $dong['diem_giua_ky'] === null
-                            || $dong['diem_cuoi_ky'] === null
-                            ? null
-                            : $phienBanQuyDoi->id)
-                        : $cacGiaTriCu['quy_doi_diem_id'],
-                ];
 
                 $diem->fill($cacGiaTriMoi);
                 $diem->save();
@@ -692,14 +734,33 @@ class QuanLyLopHocPhanService
      */
     public function bangDiem(LopHocPhan $lop): array
     {
-        return $lop->dangKyHocPhan()
+        $lop->loadMissing('monHoc');
+        $monHoc = $lop->monHoc;
+        $chiNhapTongKet = $monHoc?->chiNhapDiemTongKet() ?? false;
+        $dangKys = $lop->dangKyHocPhan()
             ->where('trang_thai', DangKyHocPhan::ACTIVE)
             ->with(['sinhVien.lopHanhChinh', 'diem'])
             ->orderBy('id')
-            ->get()
-            ->map(function (DangKyHocPhan $dangKy) use ($lop) {
+            ->get();
+
+        $monTheoDangKy = $dangKys
+            ->mapWithKeys(fn (DangKyHocPhan $dk) => [$dk->id => $monHoc])
+            ->all();
+        $duThiTheoDangKy = $this->layDiemService()->tinhDieuKienDuThiTheoDangKy(
+            $dangKys->pluck('id')->all(),
+            $monTheoDangKy,
+        );
+
+        return $dangKys
+            ->map(function (DangKyHocPhan $dangKy) use ($lop, $monHoc, $chiNhapTongKet, $duThiTheoDangKy) {
                 /** @var Diem|null $diem */
                 $diem = $dangKy->diem;
+                $duThi = $duThiTheoDangKy[$dangKy->id] ?? [
+                    'duoc_du_thi' => $chiNhapTongKet ? null : true,
+                    'so_tiet_vang' => 0,
+                    'so_tiet_vang_toi_da' => null,
+                    'ly_do_cam_thi' => null,
+                ];
 
                 return [
                     'id' => $diem?->id,
@@ -712,9 +773,11 @@ class QuanLyLopHocPhanService
                         'lop' => $dangKy->sinhVien->lopHanhChinh?->ten_lop,
                         'dang_ky_hoc_phan_id' => $dangKy->id,
                     ],
-                    'diem_chuyen_can' => $this->soHoacNull($diem?->diem_chuyen_can),
-                    'diem_giua_ky' => $this->soHoacNull($diem?->diem_giua_ky),
-                    'diem_cuoi_ky' => $this->soHoacNull($diem?->diem_cuoi_ky),
+                    'loai_hoc_phan' => $monHoc?->loai_hoc_phan ?? MonHoc::LY_THUYET,
+                    'chi_nhap_diem_tong_ket' => $chiNhapTongKet,
+                    'diem_chuyen_can' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_chuyen_can),
+                    'diem_giua_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_giua_ky),
+                    'diem_cuoi_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_cuoi_ky),
                     'diem_tong_ket' => $this->soHoacNull($diem?->diem_tong_ket),
                     'diem_chu' => $diem?->diem_chu,
                     'xep_loai' => $diem?->xep_loai,
@@ -722,6 +785,10 @@ class QuanLyLopHocPhanService
                     'diem_he_4' => $this->soHoacNull($diem?->diem_he_4),
                     'ket_qua' => $diem?->ket_qua,
                     'da_chot_diem' => $lop->daChotDiem(),
+                    'duoc_du_thi' => $duThi['duoc_du_thi'],
+                    'so_tiet_vang' => $duThi['so_tiet_vang'],
+                    'so_tiet_vang_toi_da' => $duThi['so_tiet_vang_toi_da'],
+                    'ly_do_cam_thi' => $duThi['ly_do_cam_thi'],
                 ];
             })
             ->all();
@@ -791,11 +858,16 @@ class QuanLyLopHocPhanService
      */
     public function danhSachThieuDiemThanhPhan(LopHocPhan $lop): array
     {
+        $lop->loadMissing('monHoc');
+        $chiNhapTongKet = $lop->monHoc?->chiNhapDiemTongKet() ?? false;
+
         return $lop->dangKyHocPhan()
             ->where('trang_thai', DangKyHocPhan::ACTIVE)
             ->with(['sinhVien', 'diem'])
             ->get()
-            ->filter(fn (DangKyHocPhan $dangKy) => $dangKy->diem === null || ! $dangKy->diem->duDiemThanhPhan())
+            ->filter(fn (DangKyHocPhan $dangKy) => $chiNhapTongKet
+                ? ($dangKy->diem === null || $dangKy->diem->diem_tong_ket === null)
+                : ($dangKy->diem === null || ! $dangKy->diem->duDiemThanhPhan()))
             ->map(fn (DangKyHocPhan $dangKy) => [
                 'dang_ky_hoc_phan_id' => $dangKy->id,
                 'ma_sv' => $dangKy->sinhVien?->ma_sv,

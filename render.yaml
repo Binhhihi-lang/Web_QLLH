@@ -43,7 +43,7 @@ services:
       - key: SANCTUM_EXPIRATION_MINUTES
         value: "10080"
       - key: CORS_ALLOWED_ORIGINS
-        value: https://qllh-frontend.chutienbinh2005thtb.workers.dev
+        value: https://classroom-hub.nhom4.workers.dev
       - key: RUN_SEED
         value: "false" # DB Aiven đã có dữ liệu sẵn, giữ false để không seed đè
       - key: CACHE_STORE

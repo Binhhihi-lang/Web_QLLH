@@ -159,6 +159,8 @@ export interface LichHocTomTat {
 export interface LopHocPhan {
   id: number;
   ma_lop_hp: string;
+  lop_du_kien?: string | null;
+  khong_co_lich_hoc?: boolean;
   mon_hoc: MonHocRutGon;
   hoc_ky: HocKyRutGon;
   giang_vien: GiangVienRutGon | null;
@@ -172,11 +174,15 @@ export interface LopHocPhan {
   lich_hoc_tom_tat?: LichHocTomTat[];
 }
 
+export type LoaiHocPhan = 'LY_THUYET' | 'THUC_HANH' | 'DO_AN' | 'THUC_TAP';
+
 export interface MonHocRutGon {
   id: number;
   ma_mon: string;
   ten_mon: string;
   so_tin_chi: number;
+  loai_hoc_phan?: LoaiHocPhan;
+  chi_nhap_diem_tong_ket?: boolean;
   so_tiet_ly_thuyet?: number;
   so_tiet_thuc_hanh?: number;
 }

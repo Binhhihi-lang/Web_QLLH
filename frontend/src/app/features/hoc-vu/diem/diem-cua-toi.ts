@@ -95,6 +95,7 @@ import { PageHeader } from '@shared/ui/page-header';
                   <th scope="col">Tổng kết</th>
                   <th scope="col">Điểm chữ</th>
                   <th scope="col">Hệ 4</th>
+                  <th scope="col">Dự thi</th>
                   <th scope="col">Kết quả</th>
                 </tr>
               </thead>
@@ -105,6 +106,11 @@ import { PageHeader } from '@shared/ui/page-header';
                     <td>
                       <div class="ten-mon-wrap">
                         <span>{{ mon.ten_mon }}</span>
+                        @if (mon.loai_hoc_phan === 'THUC_TAP') {
+                          <span class="nhan-tu-chon">Thực tập · chỉ tính điểm tổng kết</span>
+                        } @else if (mon.loai_hoc_phan === 'DO_AN') {
+                          <span class="nhan-tu-chon">Đồ án · chỉ tính điểm tổng kết</span>
+                        }
                         @if (mon.loai_mon === 'DIEU_KIEN') {
                           <span class="nhan-tu-chon nhan-dieu-kien">Điều kiện · không tính GPA & TC tích lũy</span>
                         } @else if (mon.tinh_gpa === false || mon.bat_buoc === false) {
@@ -113,12 +119,26 @@ import { PageHeader } from '@shared/ui/page-header';
                       </div>
                     </td>
                     <td>{{ mon.so_tin_chi }}</td>
-                    <td>{{ hienSo(mon.diem_chuyen_can) }}</td>
-                    <td>{{ hienSo(mon.diem_giua_ky) }}</td>
-                    <td>{{ hienSo(mon.diem_cuoi_ky) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_chuyen_can) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_giua_ky) }}</td>
+                    <td>{{ mon.chi_nhap_diem_tong_ket ? '—' : hienSo(mon.diem_cuoi_ky) }}</td>
                     <td><strong>{{ hienSo(mon.diem_tong_ket) }}</strong></td>
                     <td>{{ mon.diem_chu ?? '—' }}</td>
                     <td>{{ hienSo(mon.diem_he_4) }}</td>
+                    <td>
+                      @if (mon.chi_nhap_diem_tong_ket || mon.duoc_du_thi === null || mon.duoc_du_thi === undefined) {
+                        <span class="chua-co-diem">—</span>
+                      } @else if (mon.duoc_du_thi === false) {
+                        <div class="cot-du-thi">
+                          <span class="ket-qua cam-thi" [title]="mon.ly_do_cam_thi || ''">Cấm thi</span>
+                          @if (mon.ly_do_cam_thi) {
+                            <small class="ly-do-cam-thi">{{ mon.ly_do_cam_thi }}</small>
+                          }
+                        </div>
+                      } @else {
+                        <span class="ket-qua dat">Được thi</span>
+                      }
+                    </td>
                     <td>
                       @if (mon.ket_qua) {
                         <span class="ket-qua" [class.dat]="mon.ket_qua === 'DAT'">
@@ -357,6 +377,23 @@ import { PageHeader } from '@shared/ui/page-header';
     .chua-co-diem {
       color: var(--color-ink-muted);
       font-size: var(--text-caption);
+    }
+
+    .cot-du-thi {
+      display: grid;
+      gap: 2px;
+      justify-items: start;
+    }
+
+    .ket-qua.cam-thi {
+      background: var(--color-danger-soft);
+      color: var(--color-on-danger-soft);
+    }
+
+    .ly-do-cam-thi {
+      color: var(--color-danger);
+      font-size: 11px;
+      line-height: 1.3;
     }
 
     .rong {

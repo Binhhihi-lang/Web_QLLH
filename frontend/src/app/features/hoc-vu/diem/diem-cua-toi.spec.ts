@@ -162,4 +162,40 @@ describe('DiemCuaToi', () => {
     expect(badges.length).toBe(1);
     expect(badges[0].textContent.trim()).toBe('Tự chọn · không tính GPA');
   });
+
+  it('hiển thị cảnh báo Cấm thi và ẩn điểm thành phần cho Thực tập / Đồ án', () => {
+    const bangDaDang: BangDiemHocKy = {
+      ...grades,
+      mon_hoc: [
+        {
+          ...grades.mon_hoc[0],
+          duoc_du_thi: false,
+          so_tiet_vang: 12,
+          so_tiet_vang_toi_da: 9,
+          ly_do_cam_thi: 'Vắng không phép 12/45 tiết (tối đa 9 tiết)',
+        },
+        {
+          ma_mon: '478880',
+          ten_mon: 'Thực tập tốt nghiệp (CNPM)',
+          so_tin_chi: 8,
+          loai_hoc_phan: 'THUC_TAP',
+          chi_nhap_diem_tong_ket: true,
+          diem_chuyen_can: null,
+          diem_giua_ky: null,
+          diem_cuoi_ky: null,
+          diem_tong_ket: 8.5,
+          diem_chu: 'A',
+          diem_he_4: 4,
+          ket_qua: 'DAT',
+          duoc_du_thi: null,
+        },
+      ],
+    };
+    const { fixture } = taoFixture(vi.fn(() => of(bangDaDang)));
+    const text = fixture.nativeElement.textContent as string;
+
+    expect(text).toContain('Cấm thi');
+    expect(text).toContain('Vắng không phép 12/45 tiết (tối đa 9 tiết)');
+    expect(text).toContain('Thực tập · chỉ tính điểm tổng kết');
+  });
 });

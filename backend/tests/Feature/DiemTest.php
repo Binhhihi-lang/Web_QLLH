@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\BuoiHoc;
 use App\Models\ChuongTrinhDaoTao;
 use App\Models\ChuongTrinhMon;
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
+use App\Models\DiemDanh;
 use App\Models\GiangVien;
 use App\Models\HocKy;
 use App\Models\LichSuDiem;
@@ -13,6 +15,7 @@ use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\MonHoc;
 use App\Models\Nganh;
+use App\Models\PhongHoc;
 use App\Models\SinhVien;
 use App\Models\User;
 use Database\Seeders\CauHinhSeeder;
@@ -488,5 +491,161 @@ class DiemTest extends TestCase
             ->assertJsonPath('data.tich_luy.gpa_he_4', 3.5)
             ->assertJsonPath('data.tich_luy.tong_tin_chi', 3)
             ->assertJsonPath('data.tich_luy.tin_chi_dat', 3);
+    }
+
+    public function test_do_an_va_thuc_tap_chi_nhap_diem_tong_ket_va_chot_duoc_diem(): void
+    {
+        [$gvUser, $giangVien] = $this->giangVienCoTaiKhoan();
+        [$svUser, $sinhVien] = $this->sinhVienCoTaiKhoan();
+
+        $thucTap = MonHoc::factory()->create([
+            'ten_mon' => 'Thực tập tốt nghiệp (CNPM)',
+            'so_tin_chi' => 8,
+            'so_tiet_ly_thuyet' => 0,
+            'so_tiet_thuc_hanh' => 240,
+            'loai_hoc_phan' => MonHoc::THUC_TAP,
+        ]);
+
+        $lop = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $this->hocKy->id,
+            'mon_hoc_id' => $thucTap->id,
+            'giang_vien_id' => $giangVien->id,
+            'chot_diem_luc' => null,
+        ]);
+
+        $dangKy = DangKyHocPhan::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'sinh_vien_id' => $sinhVien->id,
+            'trang_thai' => DangKyHocPhan::ACTIVE,
+        ]);
+
+        $this->actingAs($gvUser, 'sanctum')
+            ->putJson("/api/sections/{$lop->id}/grades", [
+                'diem' => [[
+                    'dang_ky_hoc_phan_id' => $dangKy->id,
+                    'diem_chuyen_can' => 9.0,
+                    'diem_giua_ky' => 9.0,
+                    'diem_cuoi_ky' => 9.0,
+                    'diem_tong_ket' => 8.2,
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.0.chi_nhap_diem_tong_ket', true)
+            ->assertJsonPath('data.0.diem_chuyen_can', null)
+            ->assertJsonPath('data.0.diem_giua_ky', null)
+            ->assertJsonPath('data.0.diem_cuoi_ky', null)
+            ->assertJsonPath('data.0.diem_tong_ket', 8.2)
+            ->assertJsonPath('data.0.diem_chu', 'B+')
+            ->assertJsonPath('data.0.ket_qua', Diem::DAT)
+            ->assertJsonPath('data.0.duoc_du_thi', null);
+
+        $this->actingAs($gvUser, 'sanctum')
+            ->postJson("/api/sections/{$lop->id}/finalize")
+            ->assertOk()
+            ->assertJsonPath('data.da_chot_diem', true);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->getJson("/api/me/grades?hoc_ky_id={$this->hocKy->id}")
+            ->assertOk()
+            ->assertJsonPath('data.mon_hoc.0.loai_hoc_phan', MonHoc::THUC_TAP)
+            ->assertJsonPath('data.mon_hoc.0.chi_nhap_diem_tong_ket', true)
+            ->assertJsonPath('data.mon_hoc.0.diem_chuyen_can', null)
+            ->assertJsonPath('data.mon_hoc.0.diem_tong_ket', 8.2)
+            ->assertJsonPath('data.mon_hoc.0.duoc_du_thi', null);
+    }
+
+    public function test_canh_bao_cam_thi_khi_vang_khong_phep_vuot_20_phan_tram_va_bo_qua_vang_co_phep(): void
+    {
+        [$gvUser, $giangVien] = $this->giangVienCoTaiKhoan();
+        [$svUser, $sinhVien] = $this->sinhVienCoTaiKhoan();
+
+        // 3 tín chỉ = 45 tiết => tối đa 20% = 9 tiết (3 buổi 3 tiết).
+        $monLyThuyet = MonHoc::factory()->create([
+            'so_tin_chi' => 3,
+            'so_tiet_ly_thuyet' => 45,
+            'so_tiet_thuc_hanh' => 0,
+            'loai_hoc_phan' => MonHoc::LY_THUYET,
+        ]);
+
+        $lop = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $this->hocKy->id,
+            'mon_hoc_id' => $monLyThuyet->id,
+            'giang_vien_id' => $giangVien->id,
+        ]);
+
+        $dangKy = DangKyHocPhan::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'sinh_vien_id' => $sinhVien->id,
+            'trang_thai' => DangKyHocPhan::ACTIVE,
+        ]);
+
+        $phong = PhongHoc::factory()->create();
+        $buois = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $buois[] = BuoiHoc::factory()->create([
+                'lop_hoc_phan_id' => $lop->id,
+                'phong_hoc_id' => $phong->id,
+                'ngay_hoc' => now()->subDays(10 - $i)->toDateString(),
+                'tiet_bat_dau' => 1,
+                'tiet_ket_thuc' => 3,
+                'trang_thai' => BuoiHoc::DONE,
+            ]);
+        }
+
+        // 3 buổi ABSENT (9 tiết <= 9) + 1 buổi EXCUSED (không tính vào cấm thi).
+        for ($i = 0; $i < 3; $i++) {
+            DiemDanh::query()->create([
+                'buoi_hoc_id' => $buois[$i]->id,
+                'dang_ky_hoc_phan_id' => $dangKy->id,
+                'trang_thai' => DiemDanh::ABSENT,
+                'diem_danh_boi' => $gvUser->id,
+                'diem_danh_luc' => now(),
+            ]);
+        }
+        DiemDanh::query()->create([
+            'buoi_hoc_id' => $buois[3]->id,
+            'dang_ky_hoc_phan_id' => $dangKy->id,
+            'trang_thai' => DiemDanh::EXCUSED,
+            'diem_danh_boi' => $gvUser->id,
+            'diem_danh_luc' => now(),
+        ]);
+
+        $this->actingAs($gvUser, 'sanctum')
+            ->getJson("/api/sections/{$lop->id}/grades")
+            ->assertOk()
+            ->assertJsonPath('data.0.duoc_du_thi', true)
+            ->assertJsonPath('data.0.so_tiet_vang', 9)
+            ->assertJsonPath('data.0.so_tiet_vang_toi_da', 9);
+
+        // Thêm buổi thứ 4 ABSENT (12 tiết > 9) => cảnh báo Cấm thi, vẫn cho giảng viên nhập điểm.
+        DiemDanh::query()->create([
+            'buoi_hoc_id' => $buois[4]->id,
+            'dang_ky_hoc_phan_id' => $dangKy->id,
+            'trang_thai' => DiemDanh::ABSENT,
+            'diem_danh_boi' => $gvUser->id,
+            'diem_danh_luc' => now(),
+        ]);
+
+        $this->actingAs($gvUser, 'sanctum')
+            ->getJson("/api/sections/{$lop->id}/grades")
+            ->assertOk()
+            ->assertJsonPath('data.0.duoc_du_thi', false)
+            ->assertJsonPath('data.0.so_tiet_vang', 12)
+            ->assertJsonPath('data.0.so_tiet_vang_toi_da', 9);
+
+        $this->actingAs($gvUser, 'sanctum')
+            ->putJson("/api/enrollments/{$dangKy->id}/grade", [
+                'diem_chuyen_can' => 2.0,
+                'diem_giua_ky' => 4.0,
+                'diem_cuoi_ky' => 3.0,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.duoc_du_thi', false);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->getJson("/api/me/grades?hoc_ky_id={$this->hocKy->id}")
+            ->assertOk()
+            ->assertJsonPath('data.mon_hoc.0.duoc_du_thi', false)
+            ->assertJsonPath('data.mon_hoc.0.so_tiet_vang', 12);
     }
 }

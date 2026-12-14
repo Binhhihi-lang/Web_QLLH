@@ -41,11 +41,11 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
     @if (loi()) {
       <app-alert muc="danger">{{ loi() }}</app-alert>
     }
-    @if (hocKyDaDong()) {
+    @if (hocKyDaDong() && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
         Học kỳ của lớp học phần này đã đóng. Mọi thao tác thêm, sửa, hủy hoặc mở lại buổi học đều đã bị khóa.
       </app-alert>
-    } @else if (daChotDiem()) {
+    } @else if (daChotDiem() && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="info" title="Lớp học phần đã chốt điểm">
         Lớp học phần đã chốt điểm nên không thể thay đổi lịch học.
       </app-alert>
@@ -426,6 +426,7 @@ export class LopHocPhanLichHoc {
   readonly xungDotThem = signal<XungDotLich | null>(null);
   readonly loiThem = signal('');
 
+  readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
   readonly daChotDiem = computed(() => !!this.lop()?.da_chot_diem);
   readonly lopDaHuy = computed(() => this.lop()?.trang_thai === 'CANCELLED');

@@ -26,7 +26,7 @@ class CapNhatDiemHangLoatRequest extends FormRequest
         return [
             'diem' => ['required', 'array', 'min:1'],
             'ly_do' => ['nullable', 'string', 'max:500'],
-            'diem.*' => ['required', 'array:dang_ky_hoc_phan_id,diem_chuyen_can,diem_giua_ky,diem_cuoi_ky'],
+            'diem.*' => ['required', 'array:dang_ky_hoc_phan_id,diem_chuyen_can,diem_giua_ky,diem_cuoi_ky,diem_tong_ket'],
             'diem.*.dang_ky_hoc_phan_id' => [
                 'required',
                 'integer',
@@ -38,6 +38,7 @@ class CapNhatDiemHangLoatRequest extends FormRequest
             'diem.*.diem_chuyen_can' => ['present', 'nullable', 'numeric', 'between:0,10'],
             'diem.*.diem_giua_ky' => ['present', 'nullable', 'numeric', 'between:0,10'],
             'diem.*.diem_cuoi_ky' => ['present', 'nullable', 'numeric', 'between:0,10'],
+            'diem.*.diem_tong_ket' => ['sometimes', 'nullable', 'numeric', 'between:0,10'],
         ];
     }
 
@@ -49,7 +50,7 @@ class CapNhatDiemHangLoatRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 foreach ($this->input('diem', []) as $index => $dong) {
-                    foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky'] as $truong) {
+                    foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky', 'diem_tong_ket'] as $truong) {
                         $diem = $dong[$truong] ?? null;
 
                         if ($diem !== null && abs((float) $diem * 100 - round((float) $diem * 100)) > 0.00001) {
