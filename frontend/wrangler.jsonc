@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  "name": "qllh-frontend",
+  "name": "classroom-hub",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist/frontend/browser",

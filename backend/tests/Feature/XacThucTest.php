@@ -326,6 +326,7 @@ class XacThucTest extends TestCase
 
     public function test_dang_nhap_bi_gioi_han_5_lan_moi_phut(): void
     {
+        config(['rate_limit.login_per_minute' => 5]);
         $this->taoNguoiDung();
 
         for ($i = 0; $i < 5; $i++) {
@@ -337,6 +338,53 @@ class XacThucTest extends TestCase
 
         $this->postJson('/api/auth/login', [
             'email' => 'admin@example.com',
+            'password' => 'sai',
+        ])
+            ->assertStatus(429)
+            ->assertJsonPath('ma_loi', 'TOO_MANY_REQUESTS');
+    }
+
+    public function test_dang_nhap_khac_tai_khoan_cung_ip_khong_chan_lan_nhau(): void
+    {
+        config(['rate_limit.login_per_minute' => 5]);
+        $this->taoNguoiDung();
+        $sinhVien = SinhVien::factory()->create(['ma_sv' => 'SV000777']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/auth/login', [
+                'email' => 'admin@example.com',
+                'password' => 'sai',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'admin@example.com',
+            'password' => 'sai',
+        ])->assertStatus(429);
+
+        // Sinh viên khác dùng chung IP vẫn đăng nhập bình thường.
+        $this->postJson('/api/auth/login', [
+            'ma_sv' => $sinhVien->ma_sv,
+            'password' => 'password',
+        ])->assertOk();
+    }
+
+    public function test_dang_nhap_chan_ip_quet_hang_loat_nhieu_tai_khoan(): void
+    {
+        config([
+            'rate_limit.login_per_minute' => 5,
+            'rate_limit.login_ip_per_minute' => 3,
+        ]);
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->postJson('/api/auth/login', [
+                'email' => "quet{$i}@example.com",
+                'password' => 'sai',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'quet4@example.com',
             'password' => 'sai',
         ])
             ->assertStatus(429)

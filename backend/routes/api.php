@@ -40,7 +40,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'dangNhap'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:dang-nhap')
         ->name('api/auth/login');
 
     Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong'])->group(function () {
