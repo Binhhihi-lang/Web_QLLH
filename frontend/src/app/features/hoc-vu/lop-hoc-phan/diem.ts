@@ -12,18 +12,19 @@ import {
 import { AuthService } from '@core/auth/auth.service';
 import { CauHinhService } from '@core/services/cau-hinh.service';
 import { DongDiem, LopHocPhanService } from '@core/services/lop-hoc-phan.service';
-import { TrangThaiHocKy } from '@core/models/dao-tao.model';
+import { LopHocPhan, TrangThaiHocKy } from '@core/models/dao-tao.model';
 import { chuanHoaTimKiem } from '@core/utils/chuan-hoa-tim-kiem';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 import { SearchInput } from '@shared/ui/search-input';
+import { StatusBadge } from '@shared/ui/status-badge';
 
 @Component({
   selector: 'app-lop-hoc-phan-diem',
   standalone: true,
-  imports: [FormsModule, RouterLink, AppAlert, AppButton, PageHeader, SearchInput],
+  imports: [FormsModule, RouterLink, AppAlert, AppButton, PageHeader, SearchInput, StatusBadge],
   template: `
     <app-page-header
       title="Bảng điểm lớp"
@@ -138,9 +139,12 @@ import { SearchInput } from '@shared/ui/search-input';
               <tr>
                 <th>Mã SV</th>
                 <th>Họ và tên</th>
-                <th>Chuyên cần</th>
-                <th>Giữa kỳ</th>
-                <th>Cuối kỳ</th>
+                @if (!chiNhapTongKet()) {
+                  <th>Dự thi</th>
+                  <th>Chuyên cần</th>
+                  <th>Giữa kỳ</th>
+                  <th>Cuối kỳ</th>
+                }
                 <th>Tổng kết</th>
                 <th>Điểm chữ</th>
                 <th>Xếp loại</th>
@@ -151,45 +155,76 @@ import { SearchInput } from '@shared/ui/search-input';
                 <tr>
                   <td>{{ row.sinh_vien.ma_sv }}</td>
                   <td>{{ row.sinh_vien.ho_ten }}</td>
-                  <td>
-                    <input
-                      aria-label="Điểm chuyên cần"
-                      type="number"
-                      min="0"
-                      max="10"
-                      step=".01"
-                      [disabled]="daChot() || !coTheNhapDiem()"
-                      [(ngModel)]="row.diem_chuyen_can"
-                      (ngModelChange)="danhDauSua(row)"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label="Điểm giữa kỳ"
-                      type="number"
-                      min="0"
-                      max="10"
-                      step=".01"
-                      [disabled]="daChot() || !coTheNhapDiem()"
-                      [(ngModel)]="row.diem_giua_ky"
-                      (ngModelChange)="danhDauSua(row)"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label="Điểm cuối kỳ"
-                      type="number"
-                      min="0"
-                      max="10"
-                      step=".01"
-                      [disabled]="daChot() || !coTheNhapDiem()"
-                      [(ngModel)]="row.diem_cuoi_ky"
-                      (ngModelChange)="danhDauSua(row)"
-                    />
-                  </td>
-                  <td>
-                    <strong>{{ tong(row) }}</strong>
-                  </td>
+                  @if (!chiNhapTongKet()) {
+                    <td>
+                      @if (row.duoc_du_thi === false) {
+                        <div class="cot-du-thi">
+                          <app-status-badge
+                            value="CANCELLED"
+                            label="Cấm thi"
+                            [title]="row.ly_do_cam_thi || 'Vắng quá số tiết quy định'"
+                          />
+                          @if (row.ly_do_cam_thi) {
+                            <small class="ly-do-cam-thi">{{ row.ly_do_cam_thi }}</small>
+                          }
+                        </div>
+                      } @else {
+                        <app-status-badge value="ACTIVE" label="Được thi" />
+                      }
+                    </td>
+                    <td>
+                      <input
+                        aria-label="Điểm chuyên cần"
+                        type="number"
+                        min="0"
+                        max="10"
+                        step=".01"
+                        [disabled]="daChot() || !coTheNhapDiem()"
+                        [(ngModel)]="row.diem_chuyen_can"
+                        (ngModelChange)="danhDauSua(row)"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label="Điểm giữa kỳ"
+                        type="number"
+                        min="0"
+                        max="10"
+                        step=".01"
+                        [disabled]="daChot() || !coTheNhapDiem()"
+                        [(ngModel)]="row.diem_giua_ky"
+                        (ngModelChange)="danhDauSua(row)"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label="Điểm cuối kỳ"
+                        type="number"
+                        min="0"
+                        max="10"
+                        step=".01"
+                        [disabled]="daChot() || !coTheNhapDiem()"
+                        [(ngModel)]="row.diem_cuoi_ky"
+                        (ngModelChange)="danhDauSua(row)"
+                      />
+                    </td>
+                    <td>
+                      <strong>{{ tong(row) }}</strong>
+                    </td>
+                  } @else {
+                    <td>
+                      <input
+                        aria-label="Điểm tổng kết"
+                        type="number"
+                        min="0"
+                        max="10"
+                        step=".01"
+                        [disabled]="daChot() || !coTheNhapDiem()"
+                        [(ngModel)]="row.diem_tong_ket"
+                        (ngModelChange)="danhDauSua(row)"
+                      />
+                    </td>
+                  }
                   <td>
                     <span class="badge">{{ chu(row) }}</span>
                   </td>
@@ -287,6 +322,16 @@ import { SearchInput } from '@shared/ui/search-input';
       color: var(--color-primary);
       font-weight: 700;
     }
+    .cot-du-thi {
+      display: grid;
+      gap: 3px;
+      justify-items: start;
+    }
+    .ly-do-cam-thi {
+      color: var(--color-danger);
+      font-size: 11px;
+      line-height: 1.3;
+    }
     .loading,
     .empty {
       color: var(--color-ink-muted);
@@ -365,9 +410,18 @@ export class LopHocPhanDiem {
   private readonly service = inject(LopHocPhanService);
   private readonly cauHinhService = inject(CauHinhService);
   private readonly toast = inject(AppToastService);
-  private readonly diemBanDau = new Map<number, [number | null, number | null, number | null]>();
+  private readonly diemBanDau = new Map<
+    number,
+    [number | null, number | null, number | null, number | null]
+  >();
   readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+  readonly lop = signal<LopHocPhan | null>(null);
   readonly diem = signal<DongDiem[]>([]);
+  readonly chiNhapTongKet = computed(
+    () =>
+      this.lop()?.mon_hoc?.chi_nhap_diem_tong_ket === true ||
+      this.diem().some((row) => row.chi_nhap_diem_tong_ket === true),
+  );
   readonly dongDaSua = signal<ReadonlySet<number>>(new Set());
   readonly cauHinh = signal<CauHinhDiem | null>(null);
   readonly tuKhoa = signal('');
@@ -400,6 +454,9 @@ export class LopHocPhanDiem {
     () => this.hopLe() && this.diem().length > 0 && this.diem().every((row) => this.diemDayDu(row)),
   );
   readonly moTaTrongSo = computed(() => {
+    if (this.chiNhapTongKet()) {
+      return 'Học phần Đồ án / Thực tập: chỉ nhập trực tiếp Điểm tổng kết (thang 10).';
+    }
     const weights = this.cauHinh()?.['diem.trong_so'];
     if (!weights) return 'Đang tải trọng số điểm…';
     const phanTram = (value: number) =>
@@ -466,6 +523,7 @@ export class LopHocPhanDiem {
             this.dangTai.set(false);
             return;
           }
+          this.lop.set(lop);
           this.daChot.set(lop.da_chot_diem);
           this.trangThaiHocKy.set(lop.hoc_ky.trang_thai);
           this.ngayBatDauNhapDiem.set(lop.hoc_ky.ngay_bat_dau_nhap_diem ?? null);
@@ -507,7 +565,12 @@ export class LopHocPhanDiem {
 
   danhDauSua(row: DongDiem): void {
     const original = this.diemBanDau.get(row.dang_ky_hoc_phan_id);
-    const current = [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky] as const;
+    const current = [
+      row.diem_chuyen_can,
+      row.diem_giua_ky,
+      row.diem_cuoi_ky,
+      row.diem_tong_ket,
+    ] as const;
     this.dongDaSua.update((changed) => {
       const next = new Set(changed);
       if (original && current.every((score, index) => score === original[index])) {
@@ -575,7 +638,10 @@ export class LopHocPhanDiem {
   }
 
   private diemHopLe(row: DongDiem): boolean {
-    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every((raw) => {
+    const cacTruong = this.chiNhapTongKet()
+      ? [row.diem_tong_ket]
+      : [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky];
+    return cacTruong.every((raw) => {
       const score = this.chuanHoaSo(raw);
       if (score === null) return true;
       return (
@@ -587,18 +653,22 @@ export class LopHocPhanDiem {
     });
   }
 
-  private diemDayDu(row: DongDiem): row is DongDiem & {
-    diem_chuyen_can: number;
-    diem_giua_ky: number;
-    diem_cuoi_ky: number;
-  } {
-    return [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky].every((raw) => {
+  private diemDayDu(row: DongDiem): boolean {
+    const cacTruong = this.chiNhapTongKet()
+      ? [row.diem_tong_ket]
+      : [row.diem_chuyen_can, row.diem_giua_ky, row.diem_cuoi_ky];
+    return cacTruong.every((raw) => {
       const score = this.chuanHoaSo(raw);
       return score !== null && Number.isFinite(score);
     });
   }
 
   private tinhTong(row: DongDiem): number | null {
+    if (this.chiNhapTongKet()) {
+      const tong = this.chuanHoaSo(row.diem_tong_ket);
+      if (tong === null || !Number.isFinite(tong)) return null;
+      return Math.round((tong + Number.EPSILON) * 100) / 100;
+    }
     if (!this.diemDayDu(row)) return null;
     const weights = this.cauHinh()?.['diem.trong_so'];
     if (!weights) return null;
@@ -611,14 +681,26 @@ export class LopHocPhanDiem {
 
   private cacDongDaSua(): DongDiem[] {
     const changed = this.dongDaSua();
+    const chiTongKet = this.chiNhapTongKet();
     return this.diem()
       .filter((row) => changed.has(row.dang_ky_hoc_phan_id))
-      .map((row) => ({
-        ...row,
-        diem_chuyen_can: this.chuanHoaSo(row.diem_chuyen_can),
-        diem_giua_ky: this.chuanHoaSo(row.diem_giua_ky),
-        diem_cuoi_ky: this.chuanHoaSo(row.diem_cuoi_ky),
-      }));
+      .map((row) =>
+        chiTongKet
+          ? {
+              ...row,
+              chi_nhap_diem_tong_ket: true,
+              diem_chuyen_can: null,
+              diem_giua_ky: null,
+              diem_cuoi_ky: null,
+              diem_tong_ket: this.chuanHoaSo(row.diem_tong_ket),
+            }
+          : {
+              ...row,
+              diem_chuyen_can: this.chuanHoaSo(row.diem_chuyen_can),
+              diem_giua_ky: this.chuanHoaSo(row.diem_giua_ky),
+              diem_cuoi_ky: this.chuanHoaSo(row.diem_cuoi_ky),
+            },
+      );
   }
 
   private luuAnhDiemGoc(rows: DongDiem[]): void {
@@ -628,6 +710,7 @@ export class LopHocPhanDiem {
         row.diem_chuyen_can,
         row.diem_giua_ky,
         row.diem_cuoi_ky,
+        row.diem_tong_ket,
       ]),
     );
   }

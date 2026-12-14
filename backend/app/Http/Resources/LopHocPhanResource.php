@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\BuoiHoc;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -22,11 +23,15 @@ class LopHocPhanResource extends JsonResource
         return [
             'id' => $this->id,
             'ma_lop_hp' => $this->ma_lop_hp,
+            'lop_du_kien' => $this->lopDuKien(),
+            'khong_co_lich_hoc' => $this->relationLoaded('monHoc') ? ($this->monHoc?->laThucTapTotNghiep() ?? false) : false,
             'mon_hoc' => $this->whenLoaded('monHoc', fn () => $this->monHoc === null ? null : [
                 'id' => $this->monHoc->id,
                 'ma_mon' => $this->monHoc->ma_mon,
                 'ten_mon' => $this->monHoc->ten_mon,
                 'so_tin_chi' => $this->monHoc->so_tin_chi,
+                'loai_hoc_phan' => $this->monHoc->loai_hoc_phan ?? MonHoc::LY_THUYET,
+                'chi_nhap_diem_tong_ket' => $this->monHoc->chiNhapDiemTongKet(),
             ]),
             'hoc_ky' => $this->whenLoaded('hocKy', fn () => $this->hocKy === null ? null : [
                 'id' => $this->hocKy->id,
@@ -51,6 +56,21 @@ class LopHocPhanResource extends JsonResource
             'da_xoa' => $this->trashed(),
             'lich_hoc_tom_tat' => $this->whenLoaded('buoiHoc', fn () => $this->tomTatLichHoc()),
         ];
+    }
+
+    private function lopDuKien(): ?string
+    {
+        $ma = (string) $this->ma_lop_hp;
+        if (! str_contains($ma, '-')) {
+            return null;
+        }
+
+        $prefix = trim(explode('-', $ma, 2)[0]);
+        if ($prefix === '' || strtoupper($prefix) === 'LOPNV') {
+            return null;
+        }
+
+        return $prefix;
     }
 
     /**

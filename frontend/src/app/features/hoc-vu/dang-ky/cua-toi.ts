@@ -10,7 +10,7 @@ import { PageHeader } from '@shared/ui/page-header';
 import { StatusBadge } from '@shared/ui/status-badge';
 import { DangKyHocPhan, DangKyService, TrangThaiDangKy } from './dang-ky.service';
 
-type HocKyLuaChon = { id: number; label: string };
+type HocKyLuaChon = { id: number; label: string; trang_thai?: string; dang_mo_dang_ky?: boolean };
 
 @Component({
   selector: 'app-dang-ky-cua-toi',
@@ -31,7 +31,6 @@ type HocKyLuaChon = { id: number; label: string };
       <label>
         <span>Học kỳ</span>
         <select [value]="hocKyId()" (change)="doiHocKy(giaTri($event))">
-          <option value="">Tất cả học kỳ</option>
           @for (semester of hocKy(); track semester.id) {
             <option [value]="semester.id" [selected]="hocKyId() === semester.id.toString()">
               {{ semester.label }}
@@ -47,7 +46,7 @@ type HocKyLuaChon = { id: number; label: string };
           <option value="CANCELLED">Đã hủy</option>
         </select>
       </label>
-      @if (hocKyId() || trangThai()) {
+      @if (trangThai()) {
         <button type="button" class="xoa-loc" (click)="xoaLoc()">
           <span class="material-icons" aria-hidden="true">filter_alt_off</span>
           Xóa lọc
@@ -136,10 +135,24 @@ export class DangKyCuaToi {
 
   constructor() {
     this.lopHocPhanService.layTuyChon('semesters').subscribe({
-      next: (rows) => this.hocKy.set(rows),
-      error: () => this.loiTai.set('Không thể tải danh sách học kỳ.'),
+      next: (rows) => {
+        const ds = rows as HocKyLuaChon[];
+        this.hocKy.set(ds);
+        if (!this.hocKyId() && ds.length > 0) {
+          const macDinh =
+            ds.find((k) => k.dang_mo_dang_ky) ??
+            ds.find((k) => k.trang_thai === 'UPCOMING') ??
+            ds.find((k) => k.trang_thai === 'ONGOING') ??
+            ds[0];
+          this.hocKyId.set(macDinh.id.toString());
+        }
+        this.tai();
+      },
+      error: () => {
+        this.loiTai.set('Không thể tải danh sách học kỳ.');
+        this.tai();
+      },
     });
-    this.tai();
   }
 
   giaTri(event: Event): string {
@@ -161,7 +174,6 @@ export class DangKyCuaToi {
   }
 
   xoaLoc(): void {
-    this.hocKyId.set('');
     this.trangThai.set('');
     this.tai();
   }

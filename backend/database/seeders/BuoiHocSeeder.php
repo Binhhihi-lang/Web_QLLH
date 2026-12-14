@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\BuoiHoc;
 use App\Models\HocKy;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use App\Models\PhongHoc;
 use App\Models\TietHoc;
 use Illuminate\Database\Seeder;
@@ -31,6 +32,7 @@ class BuoiHocSeeder extends Seeder
     {
         $lopHocPhans = LopHocPhan::query()
             ->whereDoesntHave('buoiHoc')
+            ->whereHas('monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
             ->orderBy('id')
             ->get(['id', 'hoc_ky_id']);
 
