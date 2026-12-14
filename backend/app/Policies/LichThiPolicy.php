@@ -13,6 +13,11 @@ class LichThiPolicy
 
     public function tao(User $nguoiDung): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('exams.manage');
+    }
+
+    public function xepTuDong(User $nguoiDung): bool
+    {
+        return $nguoiDung->coQuyen('exams.auto_schedule');
     }
 }

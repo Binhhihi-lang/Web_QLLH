@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class LopHocPhan extends Model
 {
@@ -27,6 +28,7 @@ class LopHocPhan extends Model
         'hoc_ky_id',
         'giang_vien_id',
         'si_so_toi_da',
+        'si_so_hien_tai',
         'trang_thai',
     ];
 
@@ -34,6 +36,7 @@ class LopHocPhan extends Model
     {
         return [
             'si_so_toi_da' => 'integer',
+            'si_so_hien_tai' => 'integer',
             'chot_diem_luc' => 'datetime',
         ];
     }
@@ -84,11 +87,39 @@ class LopHocPhan extends Model
     }
 
     /**
-     * Sĩ số hiện tại = số đăng ký ACTIVE. Không lưu cột để tránh lệch dữ liệu.
+     * Đọc sĩ số hiện tại từ cột denormalized `si_so_hien_tai` (cập nhật nguyên tử
+     * khi đăng ký / hủy đăng ký để tránh COUNT(*) trên mỗi request).
      */
     public function siSoHienTai(): int
     {
-        return $this->dangKyHocPhan()->where('trang_thai', 'ACTIVE')->count();
+        return (int) ($this->attributes['si_so_hien_tai'] ?? 0);
+    }
+
+    /**
+     * Đồng bộ lại `si_so_hien_tai` từ bảng `dang_ky_hoc_phan` (dùng trong seeder/command).
+     *
+     * @param  list<int>|null  $lopIds
+     */
+    public static function dongBoSiSoHienTai(?array $lopIds = null): int
+    {
+        $sql = '
+            UPDATE lop_hoc_phan
+            SET si_so_hien_tai = (
+                SELECT COUNT(*)
+                FROM dang_ky_hoc_phan
+                WHERE dang_ky_hoc_phan.lop_hoc_phan_id = lop_hoc_phan.id
+                  AND dang_ky_hoc_phan.trang_thai = ?
+            )
+        ';
+        $bindings = [DangKyHocPhan::ACTIVE];
+
+        if ($lopIds !== null && $lopIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($lopIds), '?'));
+            $sql .= " WHERE id IN ({$placeholders})";
+            $bindings = [...$bindings, ...$lopIds];
+        }
+
+        return DB::update($sql, $bindings);
     }
 
     public function conCho(): int

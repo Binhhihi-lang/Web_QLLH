@@ -328,6 +328,28 @@ export class HocVuRegistry {
       return ok(row, 'Mở khóa điểm thành công.');
     }
 
+    if (path === '/exams/auto-schedule' && method === 'POST') {
+      return ok({
+        che_do: this.bodyRecord(body)['che_do'] ?? 'PREVIEW',
+        hoc_ky_id: Number(this.bodyRecord(body)['hoc_ky_id'] ?? 1),
+        dot_thi: String(this.bodyRecord(body)['dot_thi'] ?? 'Cuối kỳ'),
+        thong_ke: {
+          tong_sinh_vien: 0,
+          tong_mon_can_xep: 0,
+          so_mon_da_co_lich: 0,
+          so_mon_da_xep: 0,
+          so_mon_chua_xep: 0,
+          so_ca_phong_tao: 0,
+          so_ngay_su_dung: 0,
+          so_sv_trung_gio: 0,
+          so_phong_trung: 0,
+          thoi_gian_xu_ly_ms: 1.2,
+        },
+        danh_sach_ca_thi: [],
+        mon_khong_xep_duoc: [],
+      });
+    }
+
     if (path === '/dashboard/admin' && method === 'GET') return ok(DASHBOARD_ADMIN_MOCK);
 
     if (path === '/options/sections' && method === 'GET') {

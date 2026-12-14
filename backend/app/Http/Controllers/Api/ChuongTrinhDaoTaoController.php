@@ -10,6 +10,7 @@ use App\Http\Resources\ChuongTrinhDaoTaoResource;
 use App\Http\Resources\ChuongTrinhMonResource;
 use App\Models\ChuongTrinhDaoTao;
 use App\Models\ChuongTrinhMon;
+use App\Services\CacheLopHocPhanService;
 use App\Services\QuanLyChuongTrinhService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,10 @@ class ChuongTrinhDaoTaoController extends Controller
 {
     use ApiResponseTrait;
 
-    public function __construct(private readonly QuanLyChuongTrinhService $service) {}
+    public function __construct(
+        private readonly QuanLyChuongTrinhService $service,
+        private readonly CacheLopHocPhanService $cacheLop,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -94,6 +98,8 @@ class ChuongTrinhDaoTaoController extends Controller
             $duLieu['to_hop_tu_chon'] ?? null,
         );
 
+        $this->cacheLop->xoaCacheChuongTrinh($chuongTrinh->nganh_id, $chuongTrinh->khoa_hoc);
+
         return $this->success(
             $ketQua,
             'Đã thêm '.$ketQua['thanh_cong'].' môn vào chương trình.',
@@ -105,6 +111,7 @@ class ChuongTrinhDaoTaoController extends Controller
         $this->damBaoThuocChuongTrinh($chuongTrinh, $mon);
 
         $mon = $this->service->suaMon($mon, $request->validated(), $request->user()->id);
+        $this->cacheLop->xoaCacheChuongTrinh($chuongTrinh->nganh_id, $chuongTrinh->khoa_hoc);
 
         return $this->success(new ChuongTrinhMonResource($mon), 'Cập nhật môn trong chương trình thành công.');
     }
@@ -114,6 +121,7 @@ class ChuongTrinhDaoTaoController extends Controller
         $this->damBaoThuocChuongTrinh($chuongTrinh, $mon);
 
         $this->service->xoaMon($mon, $request->user()->id);
+        $this->cacheLop->xoaCacheChuongTrinh($chuongTrinh->nganh_id, $chuongTrinh->khoa_hoc);
 
         return $this->success(null, 'Đã gỡ môn khỏi chương trình.');
     }
@@ -125,6 +133,7 @@ class ChuongTrinhDaoTaoController extends Controller
             $request->validated('rows'),
             $request->user()->id,
         );
+        $this->cacheLop->xoaCacheChuongTrinh($chuongTrinh->nganh_id, $chuongTrinh->khoa_hoc);
 
         return $this->success(
             $ketQua,

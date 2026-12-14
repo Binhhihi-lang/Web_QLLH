@@ -12,6 +12,7 @@ use App\Models\MonHoc;
 use App\Models\Nganh;
 use App\Models\PhongHoc;
 use App\Models\TietHoc;
+use App\Services\CacheLopHocPhanService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -22,6 +23,8 @@ use Illuminate\Support\Str;
 class OptionController extends Controller
 {
     use ApiResponseTrait;
+
+    public function __construct(private readonly CacheLopHocPhanService $cacheLop) {}
 
     public function subjects(Request $request)
     {
@@ -228,18 +231,22 @@ class OptionController extends Controller
 
     public function sections()
     {
-        $data = LopHocPhan::query()
-            ->with('monHoc:id,ten_mon')
-            ->withCount(['dangKyHocPhan as so_dang_ky' => fn ($q) => $q->where('trang_thai', 'ACTIVE')])
-            ->where('trang_thai', LopHocPhan::OPEN)
-            ->orderBy('ma_lop_hp')
-            ->get(['id', 'ma_lop_hp', 'mon_hoc_id', 'si_so_toi_da'])
-            ->map(fn (LopHocPhan $l) => [
-                'id' => $l->id,
-                'label' => $l->ma_lop_hp.' — '.($l->monHoc?->ten_mon ?? ''),
-                'con_cho' => max(0, $l->si_so_toi_da - $l->so_dang_ky),
-            ]);
+        $ketQua = $this->cacheLop->rememberDanhSachLopMo('options:sections', null, function () {
+            return LopHocPhan::query()
+                ->with('monHoc:id,ten_mon')
+                ->where('trang_thai', LopHocPhan::OPEN)
+                ->orderBy('ma_lop_hp')
+                ->get(['id', 'ma_lop_hp', 'mon_hoc_id', 'si_so_toi_da', 'si_so_hien_tai'])
+                ->map(fn (LopHocPhan $l) => [
+                    'id' => $l->id,
+                    'label' => $l->ma_lop_hp.' — '.($l->monHoc?->ten_mon ?? ''),
+                    'con_cho' => max(0, $l->si_so_toi_da - $l->si_so_hien_tai),
+                ])
+                ->values()
+                ->all();
+        });
 
-        return $this->success($data);
+        return $this->success($ketQua['payload'])
+            ->header('X-Cache', $ketQua['hit'] ? 'HIT' : 'MISS');
     }
 }

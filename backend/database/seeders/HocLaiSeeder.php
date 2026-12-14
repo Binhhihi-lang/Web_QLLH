@@ -118,5 +118,6 @@ class HocLaiSeeder extends Seeder
         }
 
         DangKyHocPhan::query()->insert($rows);
+        LopHocPhan::dongBoSiSoHienTai();
     }
 }

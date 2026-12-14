@@ -544,7 +544,7 @@ Khi tạo/cập nhật học kỳ, hệ thống chỉ so khoảng ngày học (`
 
 | Method | Endpoint | Quyền | Ghi chú |
 |---|---|---|---|
-| GET | `/api/sections` | theo vai trò | Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `nam_thu`, `trang_thai`, `con_cho` |
+| GET | `/api/sections` | theo vai trò (`sections.view`) | Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `nam_thu`, `trang_thai`, `con_cho`. Khi `trang_thai=OPEN` (không bị scope khoa/GV riêng) trả thêm header `X-Cache: HIT\|MISS` |
 | POST | `/api/sections` | ADMIN | |
 | GET | `/api/sections/{id}` | theo vai trò | Kèm `si_so_hien_tai`, `si_so_toi_da`, `da_chot_diem` |
 | PUT | `/api/sections/{id}` | ADMIN | Kiểm tra FR-08.03 |
@@ -591,8 +591,9 @@ Response chi tiết:
 | PUT | `/api/sessions/{id}/attendance` | TEACHER (lớp mình), ADMIN | Điểm danh hàng loạt |
 | GET | `/api/schedules` | theo vai trò | Lịch tổng hợp, lọc `hoc_ky_id`, `giang_vien_id`, `phong_hoc_id`, `tu_ngay`, `den_ngay` |
 | GET | `/api/options/periods` | mọi vai trò | 15 tiết + ca + giờ, dùng cho ô chọn tiết |
-| GET | `/api/exams` | theo vai trò | Ca thi theo kỳ; sinh viên chỉ thấy môn đã đăng ký ACTIVE. Lọc `hoc_ky_id`, `mon_hoc_id`, `tu_ngay`, `den_ngay` |
-| POST | `/api/exams` | ADMIN | `{ hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id, dot_thi? }`; 409 `SCHEDULE_CONFLICT` — xem mục "Xung đột lịch" |
+| GET | `/api/exams` | theo vai trò (`exams.view`) | Ca thi theo kỳ; sinh viên chỉ thấy môn đã đăng ký ACTIVE. Lọc `hoc_ky_id`, `mon_hoc_id`, `tu_ngay`, `den_ngay` |
+| POST | `/api/exams/auto-schedule` | quyền `exams.auto_schedule` | Xếp lịch thi tự động (Bitset + DSATUR + Best-Fit Decreasing). Body `{ hoc_ky_id, tu_ngay, den_ngay, che_do: 'PREVIEW'\|'APPLY', dot_thi?, ghi_chu?, bo_qua_chu_nhat?, xoa_lich_cu?, khung_ca_thi? }`. Trả `{ che_do, thong_ke, danh_sach_ca_thi, mon_khong_xep_duoc }` |
+| POST | `/api/exams` | quyền `exams.manage` | `{ hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id, dot_thi? }`; 409 `SCHEDULE_CONFLICT` — xem mục "Xung đột lịch" |
 | PUT | `/api/exams/{id}` | ADMIN | Cùng kiểm tra xung đột như POST |
 | DELETE | `/api/exams/{id}` | ADMIN | Xóa mềm |
 

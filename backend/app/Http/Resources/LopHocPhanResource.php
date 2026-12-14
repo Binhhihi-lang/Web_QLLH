@@ -117,8 +117,7 @@ class LopHocPhanResource extends JsonResource
     }
 
     /**
-     * Danh sách dùng `withCount` để tránh N+1; chi tiết thì đếm trực tiếp.
-     * Sĩ số không lưu thành cột để không lệch với bảng đăng ký (xem model).
+     * Đọc sĩ số trực tiếp từ cột `si_so_hien_tai` (hoặc `dang_ky_active_count` nếu có).
      */
     private function siSoHienTai(): int
     {

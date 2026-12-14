@@ -18,7 +18,10 @@ use Illuminate\Support\Facades\DB;
 
 class DangKyHocPhanService
 {
-    public function __construct(private readonly ThongBaoService $thongBaoService) {}
+    public function __construct(
+        private readonly ThongBaoService $thongBaoService,
+        private readonly CacheLopHocPhanService $cacheLop,
+    ) {}
 
     /** @return array<int, array<string, mixed>> */
     public function dangKyHangLoat(LopHocPhan $lop, array $sinhVienIds, int $nguoiThucHienId): array
@@ -64,15 +67,16 @@ class DangKyHocPhanService
 
     public function dangKy(SinhVien $sinhVien, LopHocPhan $lop, int $nguoiThucHienId, bool $adminOverride = false): DangKyHocPhan
     {
-        return DB::transaction(function () use ($sinhVien, $lop, $nguoiThucHienId, $adminOverride) {
-            $lop = LopHocPhan::query()->with('hocKy')->lockForUpdate()->findOrFail($lop->id);
+        $ketQua = DB::transaction(function () use ($sinhVien, $lop, $nguoiThucHienId, $adminOverride) {
+            // Chỉ khóa dòng sinh_vien của chính SV đang đăng ký; KHÔNG lockForUpdate()
+            // lên lop_hoc_phan ở đầu transaction để tránh tranh chấp khóa hàng trăm SV.
             $sinhVien = SinhVien::query()->with(['lopHanhChinh', 'user'])->lockForUpdate()->findOrFail($sinhVien->id);
+            $lop = LopHocPhan::query()->with('hocKy')->findOrFail($lop->id);
             $this->kiemTraDieuKienDangKy($sinhVien, $lop, $adminOverride);
 
             $dangKy = DangKyHocPhan::query()
                 ->where('sinh_vien_id', $sinhVien->id)
                 ->where('lop_hoc_phan_id', $lop->id)
-                ->lockForUpdate()
                 ->first();
 
             if ($dangKy?->trang_thai === DangKyHocPhan::ACTIVE) {
@@ -109,12 +113,28 @@ class DangKyHocPhanService
                 throw new LoiNghiepVu('DUPLICATE_SUBJECT_IN_SEMESTER', 'Sinh viên đã đăng ký lớp khác cùng môn trong học kỳ.');
             }
 
-            $dangKyHienTai = $lop->dangKyHocPhan()->where('trang_thai', DangKyHocPhan::ACTIVE)->count();
-            if ($dangKyHienTai >= $lop->si_so_toi_da) {
+            if ((int) $lop->si_so_hien_tai >= (int) $lop->si_so_toi_da) {
                 throw new LoiNghiepVu('SECTION_FULL', 'Lớp học phần đã đủ sĩ số.');
             }
 
             $this->kiemTraTrungLich($sinhVien, $lop);
+
+            // Atomic Conditional Update: chỉ giữ X-lock trên lớp trong < 2ms trước khi commit.
+            $daTruCho = DB::table('lop_hoc_phan')
+                ->where('id', $lop->id)
+                ->whereNull('deleted_at')
+                ->where('trang_thai', LopHocPhan::OPEN)
+                ->whereColumn('si_so_hien_tai', '<', 'si_so_toi_da')
+                ->increment('si_so_hien_tai', 1);
+
+            if ($daTruCho === 0) {
+                $trangThaiMoi = DB::table('lop_hoc_phan')->where('id', $lop->id)->value('trang_thai');
+                if ($trangThaiMoi !== LopHocPhan::OPEN) {
+                    throw new LoiNghiepVu('SECTION_NOT_OPEN', 'Lớp học phần không nhận đăng ký.');
+                }
+
+                throw new LoiNghiepVu('SECTION_FULL', 'Lớp học phần đã đủ sĩ số.');
+            }
 
             $now = now();
             $laTaoMoi = $dangKy === null;
@@ -170,12 +190,20 @@ class DangKyHocPhanService
 
             return $dangKy->fresh()->load($this->quanHeResource());
         });
+
+        $this->cacheLop->xoaCacheHocKy($lop->hoc_ky_id);
+
+        return $ketQua;
     }
 
     public function huy(DangKyHocPhan $dangKy, User $nguoiThucHien, ?string $lyDo = null): DangKyHocPhan
     {
-        return DB::transaction(function () use ($dangKy, $nguoiThucHien, $lyDo) {
+        $hocKyId = null;
+
+        $ketQua = DB::transaction(function () use ($dangKy, $nguoiThucHien, $lyDo, &$hocKyId) {
             $dangKy = DangKyHocPhan::query()->with(['lopHocPhan.hocKy', 'sinhVien.user'])->lockForUpdate()->findOrFail($dangKy->id);
+            $hocKyId = $dangKy->lopHocPhan?->hoc_ky_id;
+
             if ($dangKy->trang_thai !== DangKyHocPhan::ACTIVE) {
                 throw new LoiNghiepVu('DUPLICATE_ENROLLMENT', 'Đăng ký này đã được hủy.');
             }
@@ -205,6 +233,12 @@ class DangKyHocPhanService
                 'ly_do_huy' => $lyDo,
             ]);
 
+            DB::table('lop_hoc_phan')
+                ->where('id', $dangKy->lop_hoc_phan_id)
+                ->update([
+                    'si_so_hien_tai' => DB::raw('CASE WHEN si_so_hien_tai > 0 THEN si_so_hien_tai - 1 ELSE 0 END'),
+                ]);
+
             if ($nguoiThucHien->laAdmin()) {
                 NhatKy::ghi('dang_ky_hoc_phan', $dangKy->id, NhatKy::DOI_TRANG_THAI,
                     ['trang_thai' => DangKyHocPhan::ACTIVE],
@@ -225,6 +259,10 @@ class DangKyHocPhanService
 
             return $dangKy->fresh()->load($this->quanHeResource());
         });
+
+        $this->cacheLop->xoaCacheHocKy($hocKyId);
+
+        return $ketQua;
     }
 
     private function kiemTraDieuKienDangKy(SinhVien $sinhVien, LopHocPhan $lop, bool $adminOverride): void
@@ -298,13 +336,15 @@ class DangKyHocPhanService
             );
         }
 
-        $chuongTrinh = ChuongTrinhDaoTao::query()
-            ->where('nganh_id', $lopHanhChinh->nganh_id)
-            ->where('khoa_hoc', $lopHanhChinh->khoa_hoc)
-            ->first();
+        $duLieuCtdt = $this->cacheLop->rememberMonChuongTrinh(
+            (int) $lopHanhChinh->nganh_id,
+            (string) $lopHanhChinh->khoa_hoc,
+            fn () => $this->docDuLieuCtdt((int) $lopHanhChinh->nganh_id, (string) $lopHanhChinh->khoa_hoc),
+        );
+
         $namHoc = $hocKy->namBatDauNamHoc();
 
-        if ($chuongTrinh === null || $namHoc === null || $namHoc < $lopHanhChinh->nam_nhap_hoc) {
+        if ($duLieuCtdt === null || $namHoc === null || $namHoc < $lopHanhChinh->nam_nhap_hoc) {
             throw new LoiNghiepVu(
                 'SUBJECT_NOT_IN_CURRICULUM',
                 'Không tìm thấy chương trình đào tạo áp dụng cho sinh viên và học kỳ này.',
@@ -312,7 +352,7 @@ class DangKyHocPhanService
             );
         }
 
-        $soKyToiDa = (int) ($chuongTrinh->so_ky ?: 8);
+        $soKyToiDa = (int) ($duLieuCtdt['so_ky'] ?: 8);
         $kyThuTinh = (($namHoc - $lopHanhChinh->nam_nhap_hoc) * 2) + (int) $hocKy->ky_thu;
 
         // Cho phép đăng ký linh hoạt mọi môn thuộc CTĐT (không khóa vào ky_thu hiện tại)
@@ -336,11 +376,21 @@ class DangKyHocPhanService
             ? null
             : $kyThuTinh;
 
-        $duocHoc = ChuongTrinhMon::query()
-            ->where('chuong_trinh_id', $chuongTrinh->id)
-            ->where('mon_hoc_id', $lop->mon_hoc_id)
-            ->when($kyThuChuongTrinh !== null, fn ($query) => $query->where('ky_thu', $kyThuChuongTrinh))
-            ->exists();
+        $monId = (int) $lop->mon_hoc_id;
+        $duocHoc = $kyThuChuongTrinh === null
+            ? isset($duLieuCtdt['mon'][$monId])
+            : isset($duLieuCtdt['mon'][$monId][$kyThuChuongTrinh]);
+
+        // Nếu cache miss phần tử mới (vd: vừa thêm trực tiếp trong test), kiểm tra lại DB 1 lần.
+        if (! $duocHoc) {
+            $duLieuMoi = $this->docDuLieuCtdt((int) $lopHanhChinh->nganh_id, (string) $lopHanhChinh->khoa_hoc);
+            $duocHoc = $duLieuMoi !== null && ($kyThuChuongTrinh === null
+                ? isset($duLieuMoi['mon'][$monId])
+                : isset($duLieuMoi['mon'][$monId][$kyThuChuongTrinh]));
+            if ($duocHoc) {
+                $this->cacheLop->xoaCacheChuongTrinh((int) $lopHanhChinh->nganh_id, (string) $lopHanhChinh->khoa_hoc);
+            }
+        }
 
         if (! $duocHoc) {
             throw new LoiNghiepVu(
@@ -351,49 +401,90 @@ class DangKyHocPhanService
         }
     }
 
+    /**
+     * @return array{so_ky: int, mon: array<int, array<int|string, bool>>}|null
+     */
+    private function docDuLieuCtdt(int $nganhId, string $khoaHoc): ?array
+    {
+        $chuongTrinh = ChuongTrinhDaoTao::query()
+            ->where('nganh_id', $nganhId)
+            ->where('khoa_hoc', $khoaHoc)
+            ->first(['id', 'so_ky']);
+
+        if ($chuongTrinh === null) {
+            return null;
+        }
+
+        $rows = ChuongTrinhMon::query()
+            ->where('chuong_trinh_id', $chuongTrinh->id)
+            ->get(['mon_hoc_id', 'ky_thu']);
+
+        $mon = [];
+        foreach ($rows as $r) {
+            $kyKey = $r->ky_thu !== null ? (int) $r->ky_thu : 'null';
+            $mon[(int) $r->mon_hoc_id][$kyKey] = true;
+        }
+
+        return [
+            'so_ky' => (int) ($chuongTrinh->so_ky ?: 8),
+            'mon' => $mon,
+        ];
+    }
+
     private function kiemTraTrungLich(SinhVien $sinhVien, LopHocPhan $lop): void
     {
-        $buoiMoi = $lop->buoiHoc()->where('trang_thai', 'SCHEDULED')->get();
-        if ($buoiMoi->isEmpty()) {
+        $docBuoiMoi = static fn (): array => BuoiHoc::query()
+            ->where('lop_hoc_phan_id', $lop->id)
+            ->where('trang_thai', 'SCHEDULED')
+            ->get(['ngay_hoc', 'gio_bat_dau', 'gio_ket_thuc'])
+            ->map(static fn (BuoiHoc $b): array => [
+                'ngay_hoc' => $b->ngay_hoc->toDateString(),
+                'gio_bat_dau' => substr((string) $b->gio_bat_dau, 0, 5),
+                'gio_ket_thuc' => substr((string) $b->gio_ket_thuc, 0, 5),
+            ])
+            ->all();
+
+        $buoiMoi = $this->cacheLop->rememberBuoiHocLop($lop->id, $docBuoiMoi);
+
+        if ($buoiMoi === []) {
             return;
         }
 
-        $buoiDaDangKy = BuoiHoc::query()
-            ->with('lopHocPhan:id,ma_lop_hp')
-            ->where('trang_thai', 'SCHEDULED')
-            ->whereHas('lopHocPhan.dangKyHocPhan', fn ($query) => $query
-                ->where('sinh_vien_id', $sinhVien->id)
-                ->where('trang_thai', DangKyHocPhan::ACTIVE))
-            ->get();
+        $buoiDaDangKy = DB::table('buoi_hoc as b')
+            ->join('lop_hoc_phan as l', 'l.id', '=', 'b.lop_hoc_phan_id')
+            ->join('dang_ky_hoc_phan as dk', 'dk.lop_hoc_phan_id', '=', 'l.id')
+            ->whereNull('b.deleted_at')
+            ->whereNull('l.deleted_at')
+            ->where('b.trang_thai', 'SCHEDULED')
+            ->where('dk.sinh_vien_id', $sinhVien->id)
+            ->where('dk.trang_thai', DangKyHocPhan::ACTIVE)
+            ->get(['l.ma_lop_hp', 'b.ngay_hoc', 'b.gio_bat_dau', 'b.gio_ket_thuc']);
 
         foreach ($buoiMoi as $moi) {
             foreach ($buoiDaDangKy as $daDangKy) {
-                if ($moi->ngay_hoc->isSameDay($daDangKy->ngay_hoc)
-                    && $moi->gio_bat_dau < $daDangKy->gio_ket_thuc
-                    && $moi->gio_ket_thuc > $daDangKy->gio_bat_dau) {
-                    $ngayHoc = $moi->ngay_hoc->toDateString();
-                    $gioBatDauMoi = substr((string) $moi->gio_bat_dau, 0, 5);
-                    $gioKetThucMoi = substr((string) $moi->gio_ket_thuc, 0, 5);
-                    $gioBatDauDaDangKy = substr((string) $daDangKy->gio_bat_dau, 0, 5);
-                    $gioKetThucDaDangKy = substr((string) $daDangKy->gio_ket_thuc, 0, 5);
-                    $lopDaDangKy = $daDangKy->lopHocPhan;
+                $ngayDaDk = substr((string) $daDangKy->ngay_hoc, 0, 10);
+                $gioBdDaDk = substr((string) $daDangKy->gio_bat_dau, 0, 5);
+                $gioKtDaDk = substr((string) $daDangKy->gio_ket_thuc, 0, 5);
 
+                if ($moi['ngay_hoc'] === $ngayDaDk
+                    && $moi['gio_bat_dau'] < $gioKtDaDk
+                    && $moi['gio_ket_thuc'] > $gioBdDaDk) {
                     throw new LoiNghiepVu(
                         'SCHEDULE_CONFLICT',
-                        "Lịch lớp {$lop->ma_lop_hp} ngày {$ngayHoc} {$gioBatDauMoi}-{$gioKetThucMoi} bị chồng với lớp {$lopDaDangKy->ma_lop_hp} ngày {$ngayHoc} {$gioBatDauDaDangKy}-{$gioKetThucDaDangKy} bạn đã đăng ký.",
+                        "Lịch lớp {$lop->ma_lop_hp} ngày {$moi['ngay_hoc']} {$moi['gio_bat_dau']}-{$moi['gio_ket_thuc']} bị chồng với lớp {$daDangKy->ma_lop_hp} ngày {$ngayDaDk} {$gioBdDaDk}-{$gioKtDaDk} bạn đã đăng ký.",
                         errors: [
                             'trung_lich' => [[
                                 'lop_moi' => ['ma_lop_hp' => $lop->ma_lop_hp],
                                 'buoi_moi' => [
-                                    'ngay_hoc' => $ngayHoc,
-                                    'gio_bat_dau' => $gioBatDauMoi,
-                                    'gio_ket_thuc' => $gioKetThucMoi,
+                                    'ngay_hoc' => $moi['ngay_hoc'],
+                                    'gio_bat_dau' => $moi['gio_bat_dau'],
+                                    'gio_ket_thuc' => $moi['gio_ket_thuc'],
                                 ],
-                                'lop_da_dang_ky' => ['ma_lop_hp' => $lopDaDangKy->ma_lop_hp],
+                                'lop_da_dang_ky' => ['ma_lop_hp' => $daDangKy->ma_lop_hp],
                                 'buoi_da_dang_ky' => [
-                                    'ngay_hoc' => $daDangKy->ngay_hoc->toDateString(),
-                                    'gio_bat_dau' => $gioBatDauDaDangKy,
-                                    'gio_ket_thuc' => $gioKetThucDaDangKy,
+                                    'ngay_hoc' => $ngayDaDk,
+                                    'gio_bat_dau' => $gioBdDaDk,
+                                    'gio_ket_thuc' => $gioKtDaDk,
                                 ],
                             ]],
                         ],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\LoiNghiepVu;
+use App\Http\Middleware\CheckQuyen;
 use App\Http\Middleware\CheckTaiKhoanHoatDong as CheckTaiKhoanHoatDongMiddleware;
 use App\Http\Middleware\CheckVaiTro as CheckVaiTroMiddleware;
 use App\Http\Middleware\SetApiLocale;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'vai.tro' => CheckVaiTroMiddleware::class,
+            'quyen' => CheckQuyen::class,
             'tai.khoan.hoat.dong' => CheckTaiKhoanHoatDongMiddleware::class,
             'doi.mat.khau' => YeuCauDoiMatKhau::class,
         ]);

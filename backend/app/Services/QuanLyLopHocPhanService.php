@@ -26,11 +26,16 @@ use LogicException;
  */
 class QuanLyLopHocPhanService
 {
+    private readonly CacheLopHocPhanService $cacheLop;
+
     public function __construct(
         private readonly QuanLyCauHinhService $cauHinhService,
         private readonly ThongBaoService $thongBaoService,
         private readonly ?QuanLyBuoiHocService $buoiHocService = null,
-    ) {}
+        ?CacheLopHocPhanService $cacheLop = null,
+    ) {
+        $this->cacheLop = $cacheLop ?? app(CacheLopHocPhanService::class);
+    }
 
     /**
      * @param  array<string, mixed>  $duLieu
@@ -62,7 +67,10 @@ class QuanLyLopHocPhanService
             );
 
             // fresh() để lấy `trang_thai` do DB gán mặc định khi payload không gửi lên.
-            return $lop->fresh()->load($this->quanHeCanThiet());
+            $ketQua = $lop->fresh()->load($this->quanHeCanThiet());
+            $this->cacheLop?->xoaCacheHocKy($ketQua->hoc_ky_id);
+
+            return $ketQua;
         });
     }
 
@@ -300,6 +308,8 @@ class QuanLyLopHocPhanService
                 ];
             }
 
+            $this->cacheLop?->xoaCacheHocKy($hocKy->id);
+
             return ['tao' => $tao, 'bo_qua' => $boQua, 'chi_tiet' => $chiTiet];
         });
     }
@@ -360,7 +370,10 @@ class QuanLyLopHocPhanService
                 nguoiThucHienId: $nguoiThucHienId,
             );
 
-            return $lop->fresh()->load($this->quanHeCanThiet());
+            $ketQua = $lop->fresh()->load($this->quanHeCanThiet());
+            $this->cacheLop?->xoaCacheLop($ketQua->id, $ketQua->hoc_ky_id);
+
+            return $ketQua;
         });
     }
 
@@ -385,7 +398,10 @@ class QuanLyLopHocPhanService
                 nguoiThucHienId: $nguoiThucHienId,
             );
 
-            return $lop->fresh()->load($this->quanHeCanThiet());
+            $ketQua = $lop->fresh()->load($this->quanHeCanThiet());
+            $this->cacheLop?->xoaCacheLop($ketQua->id, $ketQua->hoc_ky_id);
+
+            return $ketQua;
         });
     }
 
@@ -428,6 +444,8 @@ class QuanLyLopHocPhanService
                 null,
                 nguoiThucHienId: $nguoiThucHienId,
             );
+
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
         });
     }
 
@@ -818,6 +836,8 @@ class QuanLyLopHocPhanService
                     'ly_do_huy' => 'Hủy lớp học phần',
                     'updated_at' => now(),
                 ]);
+
+            $lop->si_so_hien_tai = 0;
         }
 
         $lop->trang_thai = $trangThaiMoi;

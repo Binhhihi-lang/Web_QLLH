@@ -31,6 +31,7 @@ class QuanLyBuoiHocService
     public function __construct(
         private readonly ScheduleService $scheduleService,
         private readonly ThongBaoService $thongBaoService,
+        private readonly CacheLopHocPhanService $cacheLop,
     ) {}
 
     /**
@@ -134,6 +135,8 @@ class QuanLyBuoiHocService
                 ghiChu: 'Sinh '.$daTao->count().' buổi cho lớp '.$lop->ma_lop_hp,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $daTao;
         });
     }
@@ -176,6 +179,7 @@ class QuanLyBuoiHocService
             ]);
 
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::TAO, nguoiThucHienId: $nguoiThucHienId);
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
 
             return $buoi;
         });
@@ -240,6 +244,8 @@ class QuanLyBuoiHocService
                     $duLieuThongBao,
                 );
             }
+
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
 
             return $buoi->fresh();
         });
@@ -310,6 +316,8 @@ class QuanLyBuoiHocService
                 $duLieuThongBao,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $buoi->fresh();
         });
     }
@@ -355,6 +363,8 @@ class QuanLyBuoiHocService
                 $duLieuThongBao,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $buoi->fresh();
         });
     }
@@ -371,6 +381,7 @@ class QuanLyBuoiHocService
             $buoi->save();
             $buoi->delete();
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::XOA, nguoiThucHienId: $nguoiThucHienId);
+            $this->cacheLop?->xoaCacheLop($buoi->lop_hoc_phan_id, $buoi->lopHocPhan?->hoc_ky_id);
         });
     }
 
