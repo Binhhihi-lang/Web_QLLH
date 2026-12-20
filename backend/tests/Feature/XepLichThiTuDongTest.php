@@ -227,7 +227,7 @@ class XepLichThiTuDongTest extends TestCase
             ->assertStatus(409)
             ->assertJsonPath('ma_loi', 'PAST_DATE');
 
-        $this->postJson('/api/exams/auto-schedule', [
+        $resNgoaiKy = $this->postJson('/api/exams/auto-schedule', [
             'hoc_ky_id' => $this->ky->id,
             'tu_ngay' => '2027-01-10',
             'den_ngay' => '2027-01-20',
@@ -235,6 +235,9 @@ class XepLichThiTuDongTest extends TestCase
         ])
             ->assertStatus(409)
             ->assertJsonPath('ma_loi', 'SESSION_OUTSIDE_SEMESTER');
+
+        $this->assertStringContainsString('02/11/2026', (string) $resNgoaiKy->json('message'));
+        $this->assertStringContainsString('15/01/2027', (string) $resNgoaiKy->json('message'));
 
         $this->ky->update(['trang_thai' => HocKy::CLOSED]);
         $this->postJson('/api/exams/auto-schedule', [

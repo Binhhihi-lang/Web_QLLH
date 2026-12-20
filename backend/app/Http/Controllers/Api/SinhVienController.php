@@ -8,6 +8,7 @@ use App\Http\Requests\QuanLy\SinhVienRequest;
 use App\Http\Requests\QuanLy\TrangThaiRequest;
 use App\Http\Resources\SinhVienResource;
 use App\Models\DangKyHocPhan;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Services\QuanLyHoSoService;
 use App\Traits\ApiResponseTrait;
@@ -44,11 +45,29 @@ class SinhVienController extends Controller
         // dòng sinh ra thêm truy vấn ngành.
         $query = SinhVien::query()->with(['lopHanhChinh.nganh.khoa', 'user']);
 
-        if ($request->user()->laGiangVien()) {
-            $giangVienId = $request->user()->giangVien?->id;
-            $query->whereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
-                ->where('trang_thai', DangKyHocPhan::ACTIVE)
-                ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('students.manage')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->where(function ($q) use ($phamViKhoa, $giangVienId) {
+                    $q->whereHas('lopHanhChinh.nganh', fn ($nganh) => $nganh->whereIn('khoa_id', $phamViKhoa));
+                    if ($giangVienId !== null) {
+                        $q->orWhereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
+                            ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                            ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->whereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
+                    ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                    ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+            }
         }
 
         $query

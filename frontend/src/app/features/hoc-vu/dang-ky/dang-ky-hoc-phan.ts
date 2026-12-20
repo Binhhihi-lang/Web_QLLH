@@ -1499,7 +1499,6 @@ export class DangKyHocPhanSinhVien {
       next: () => {
         this.dangGui.set(0);
         const msg = `Đã đăng ký lớp ${l.ma_lop_hp}.`;
-        this.thongBao.set(msg);
         this.toast.hien(msg, 'success');
         this.daDangKyIds.update((s) => new Set([...s, l.id]));
         this.lichDaTaiChoKy = null;
@@ -1508,7 +1507,6 @@ export class DangKyHocPhanSinhVien {
       error: (error: { error?: { message?: string; ma_loi?: string } }) => {
         this.dangGui.set(0);
         const msg = this.thongDiepLoi(error);
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         // Trùng lịch có thể do lớp vừa được xếp buổi — tải lại lịch để cột Trùng đúng.
         if (error?.error?.ma_loi === 'SCHEDULE_CONFLICT') this.lichDaTaiChoKy = null;

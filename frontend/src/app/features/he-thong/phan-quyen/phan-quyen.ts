@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { Khoa, NguoiDung } from '@core/models/dao-tao.model';
 import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { NguoiDungService } from '@core/services/nguoi-dung.service';
@@ -149,11 +150,21 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
               </label>
 
               <div class="ma-tran-quyen">
+                @if (laVaiTroAdminDangChon()) {
+                  <app-alert muc="info" title="Vai trò Quản trị viên hệ thống">
+                    Vai trò ADMIN luôn sở hữu toàn bộ quyền hạn của hệ thống và không thể gỡ bớt quyền.
+                  </app-alert>
+                }
                 @for (nhom of nhomQuyen(); track nhom.ma) {
                   <section class="nhom-quyen">
                     <div class="nhom-dau">
                       <h4>{{ nhom.ten }}</h4>
-                      <button type="button" class="chon-nhom" (click)="chonTatCaNhom(nhom.items)">
+                      <button
+                        type="button"
+                        class="chon-nhom"
+                        [disabled]="laVaiTroAdminDangChon()"
+                        (click)="chonTatCaNhom(nhom.items)"
+                      >
                         {{ daChonDuNhom(nhom.items) ? 'Bỏ chọn tất cả' : 'Chọn tất cả' }}
                       </button>
                     </div>
@@ -163,6 +174,7 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
                           <input
                             type="checkbox"
                             [checked]="quyenDangTick().has(q.id)"
+                            [disabled]="laVaiTroAdminDangChon()"
                             (change)="doiQuyen(q.id)"
                           />
                           <span>
@@ -215,7 +227,11 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
                 >
                   <div class="dong-tren">
                     <strong>{{ u.name }}</strong>
-                    <app-status-badge mau="neutral" [label]="u.vai_tro" />
+                    <div class="nhom-badge-user">
+                      @for (maRole of vaiTroHienThiCuaUser(u); track maRole) {
+                        <app-status-badge [mau]="mauBadgeVaiTro(maRole)" [label]="maRole" />
+                      }
+                    </div>
                   </div>
                   <small class="ma">{{ u.email }}</small>
                 </button>
@@ -233,6 +249,11 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
               <app-loading-state label="Đang tải vai trò hiện có…" padding="16px 0" />
             } @else {
               <div class="gan-vai-tro">
+                @if (userDangChon()!.vai_tro === 'SINH_VIEN') {
+                  <app-alert muc="info" title="Giới hạn tài khoản sinh viên">
+                    Tài khoản sinh viên không được phép gán các vai trò quản trị hoặc nghiệp vụ.
+                  </app-alert>
+                }
                 @for (dong of banGan(); track $index) {
                   <div class="dong-gan">
                     <label>
@@ -242,30 +263,53 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
                         (ngModelChange)="capNhatDongGan($index, 'role_id', +$event)"
                       >
                         @for (vt of vaiTro(); track vt.id) {
-                          <option [ngValue]="vt.id">{{ vt.ten_vai_tro }} ({{ vt.ma_vai_tro }})</option>
+                          <option
+                            [ngValue]="vt.id"
+                            [disabled]="laVaiTroBiChanChoSinhVien(vt.ma_vai_tro)"
+                          >
+                            {{ vt.ten_vai_tro }} ({{ vt.ma_vai_tro }})
+                          </option>
                         }
                       </select>
                     </label>
                     <label>
-                      <span>Phạm vi Khoa (tùy chọn)</span>
+                      <span>
+                        {{ canChonKhoa(dong.role_id) ? 'Phạm vi Khoa (bắt buộc)' : 'Phạm vi Khoa' }}
+                      </span>
                       <select
                         [ngModel]="dong.khoa_id"
+                        [disabled]="khoaBiKhoa(dong.role_id)"
                         (ngModelChange)="capNhatDongGan($index, 'khoa_id', $event === null ? null : +$event)"
                       >
-                        <option [ngValue]="null">Toàn trường (không giới hạn Khoa)</option>
+                        @if (canChonKhoa(dong.role_id)) {
+                          <option [ngValue]="null">-- Chọn Khoa (bắt buộc) --</option>
+                        } @else {
+                          <option [ngValue]="null">Toàn trường (không giới hạn Khoa)</option>
+                        }
                         @for (k of dsKhoa(); track k.id) {
                           <option [ngValue]="k.id">{{ k.ma_khoa }} — {{ k.ten_khoa }}</option>
                         }
                       </select>
                     </label>
-                    <app-button variant="danger" size="sm" type="button" (click)="xoaDongGan($index)">
+                    <app-button
+                      variant="danger"
+                      size="sm"
+                      type="button"
+                      [disabled]="banGan().length <= 1"
+                      (click)="xoaDongGan($index)"
+                    >
                       Gỡ
                     </app-button>
                   </div>
                 }
 
                 <div class="them-va-luu">
-                  <app-button variant="secondary" type="button" (click)="themDongGan()">
+                  <app-button
+                    variant="secondary"
+                    type="button"
+                    [disabled]="userDangChon()!.vai_tro === 'SINH_VIEN'"
+                    (click)="themDongGan()"
+                  >
                     <span class="material-icons" aria-hidden="true">add</span>
                     Thêm vai trò
                   </app-button>
@@ -312,7 +356,8 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
     }
     .muc-vai-tro:hover { background: var(--color-surface-alt); }
     .muc-vai-tro.dang-chon { background: var(--color-primary-soft); border-color: var(--color-primary); }
-    .dong-tren { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dong-tren { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .nhom-badge-user { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
     .ma { color: var(--color-ink-muted); font-size: var(--text-caption); }
     .form-vai-tro { display: grid; gap: 14px; }
     .luoi-input { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -352,7 +397,16 @@ export class PhanQuyenPage {
   private readonly phanQuyenService = inject(PhanQuyenService);
   private readonly nguoiDungService = inject(NguoiDungService);
   private readonly khoaNganhService = inject(KhoaNganhService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
+
+  private readonly vaiTroToanTruong = new Set([
+    'ADMIN',
+    'PHONG_DAO_TAO',
+    'PHONG_KHAO_THI',
+    'GIANG_VIEN',
+    'SINH_VIEN',
+  ]);
 
   readonly tab = signal<TabRbac>('vai-tro');
   readonly dangTai = signal(true);
@@ -378,6 +432,10 @@ export class PhanQuyenPage {
   readonly dangTaiUserRole = signal(false);
   readonly dangLuuUser = signal(false);
   readonly banGan = signal<Array<{ role_id: number; khoa_id: number | null }>>([]);
+
+  readonly laVaiTroAdminDangChon = computed(
+    () => !this.dangTaoMoi() && this.vaiTroDangChon()?.ma_vai_tro === 'ADMIN',
+  );
 
   readonly nhomQuyen = computed(() => {
     const nhom = new Map<string, QuyenRbac[]>();
@@ -566,6 +624,34 @@ export class PhanQuyenPage {
     });
   }
 
+  vaiTroHienThiCuaUser(u: NguoiDung): string[] {
+    const rbac = u.vai_tro_rbac ?? [];
+    return rbac.length > 0 ? rbac : [u.vai_tro];
+  }
+
+  mauBadgeVaiTro(maRole: string): 'info' | 'warning' | 'success' | 'neutral' {
+    if (maRole === 'ADMIN') return 'info';
+    if (maRole === 'TRUONG_KHOA') return 'warning';
+    if (maRole === 'PHONG_DAO_TAO' || maRole === 'PHONG_KHAO_THI') return 'success';
+    return 'neutral';
+  }
+
+  laVaiTroBiChanChoSinhVien(maRole: string): boolean {
+    return this.userDangChon()?.vai_tro === 'SINH_VIEN' && maRole !== 'SINH_VIEN';
+  }
+
+  maVaiTroTheoId(roleId: number): string {
+    return this.vaiTro().find((r) => r.id === roleId)?.ma_vai_tro ?? '';
+  }
+
+  canChonKhoa(roleId: number): boolean {
+    return this.maVaiTroTheoId(roleId) === 'TRUONG_KHOA';
+  }
+
+  khoaBiKhoa(roleId: number): boolean {
+    return this.vaiTroToanTruong.has(this.maVaiTroTheoId(roleId));
+  }
+
   themDongGan(): void {
     const roleMacDinh = this.vaiTro()[0]?.id;
     if (!roleMacDinh) return;
@@ -573,23 +659,71 @@ export class PhanQuyenPage {
   }
 
   xoaDongGan(idx: number): void {
+    if (this.banGan().length <= 1) return;
     this.banGan.update((ds) => ds.filter((_, i) => i !== idx));
   }
 
   capNhatDongGan(idx: number, field: 'role_id' | 'khoa_id', value: number | null): void {
     this.banGan.update((ds) =>
-      ds.map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+      ds.map((item, i) => {
+        if (i !== idx) return item;
+        if (field === 'role_id' && value !== null) {
+          const khoaMoi = this.khoaBiKhoa(value) ? null : item.khoa_id;
+          return { ...item, role_id: value, khoa_id: khoaMoi };
+        }
+        return { ...item, [field]: value };
+      }),
     );
   }
 
   luuPhanQuyenUser(): void {
     const u = this.userDangChon();
     if (!u || this.dangLuuUser()) return;
+
+    const dsGan = this.banGan();
+    if (dsGan.length === 0) {
+      this.toast.hien('Tài khoản phải có ít nhất một vai trò.', 'warning');
+      return;
+    }
+
+    const thieuKhoa = dsGan.some((d) => this.canChonKhoa(d.role_id) && d.khoa_id === null);
+    if (thieuKhoa) {
+      this.toast.hien('Vai trò Trưởng khoa bắt buộc phải chọn phạm vi Khoa cụ thể.', 'warning');
+      return;
+    }
+
     this.dangLuuUser.set(true);
-    this.phanQuyenService.capNhatPhanQuyenNguoiDung(u.id, this.banGan()).subscribe({
-      next: () => {
+    this.phanQuyenService.capNhatPhanQuyenNguoiDung(u.id, dsGan).subscribe({
+      next: (res) => {
         this.dangLuuUser.set(false);
         this.toast.hien('Đã cập nhật phân quyền người dùng.', 'success');
+
+        const vaiTroMoi = Array.from(
+          new Set(
+            res.assignments
+              .map((a) => a.ma_vai_tro)
+              .filter((m): m is string => Boolean(m)),
+          ),
+        );
+
+        this.dsUser.update((list) =>
+          list.map((item) =>
+            item.id === u.id
+              ? { ...item, vai_tro_rbac: vaiTroMoi, quyen: res.quyen, pham_vi_khoa_ids: res.pham_vi_khoa_ids }
+              : item,
+          ),
+        );
+        this.userDangChon.update((cur) =>
+          cur && cur.id === u.id
+            ? { ...cur, vai_tro_rbac: vaiTroMoi, quyen: res.quyen, pham_vi_khoa_ids: res.pham_vi_khoa_ids }
+            : cur,
+        );
+
+        this.phanQuyenService.layDanhSachVaiTro().subscribe((roles) => this.vaiTro.set(roles));
+
+        if (u.id === this.auth.nguoiDung()?.id) {
+          this.auth.layNguoiDung().subscribe();
+        }
       },
       error: (err: { error?: { message?: string } }) => {
         this.dangLuuUser.set(false);

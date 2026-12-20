@@ -9,6 +9,7 @@ use App\Http\Resources\LopHanhChinhResource;
 use App\Http\Resources\SinhVienResource;
 use App\Models\DangKyHocPhan;
 use App\Models\LopHanhChinh;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Services\QuanLyHoSoService;
 use App\Traits\ApiResponseTrait;
@@ -38,14 +39,32 @@ class LopHanhChinhController extends Controller
 
         $query = LopHanhChinh::query()->with(['nganh.khoa'])->withCount('sinhVien');
 
-        if ($request->user()->laSinhVien()) {
-            $query->whereKey($request->user()->sinhVien?->lop_hanh_chinh_id ?? 0);
-        } elseif ($request->user()->laGiangVien()) {
-            // BR-03: giảng viên chỉ thấy lớp hành chính có sinh viên mình đang dạy.
-            $giangVienId = $request->user()->giangVien?->id;
-            $query->whereHas('sinhVien.dangKyHocPhan', fn ($dangKy) => $dangKy
-                ->where('trang_thai', DangKyHocPhan::ACTIVE)
-                ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('students.manage')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->laSinhVien()) {
+                $query->whereKey($nguoiDung->sinhVien?->lop_hanh_chinh_id ?? 0);
+            } elseif ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->where(function ($q) use ($phamViKhoa, $giangVienId) {
+                    $q->whereHas('nganh', fn ($nganh) => $nganh->whereIn('khoa_id', $phamViKhoa));
+                    if ($giangVienId !== null) {
+                        $q->orWhereHas('sinhVien.dangKyHocPhan', fn ($dangKy) => $dangKy
+                            ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                            ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                // BR-03: giảng viên chỉ thấy lớp hành chính có sinh viên mình đang dạy.
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->whereHas('sinhVien.dangKyHocPhan', fn ($dangKy) => $dangKy
+                    ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                    ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+            }
         }
 
         $query

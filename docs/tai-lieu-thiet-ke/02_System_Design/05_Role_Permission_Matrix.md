@@ -1,7 +1,7 @@
 # 05 — MA TRẬN PHÂN QUYỀN & BẢO MẬT (ROLE & PERMISSION MATRIX)
 
-**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
-**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập hợp nhất `/dang-nhap`**, **(2) Middleware tuyến API (`throttle:api`, `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau`, `quyen:<ma_quyen>` / `vai.tro`)**, **(3) RBAC 4 bảng (`roles`, `permissions`, `role_permission`, `user_role`) + Redis Cache quyền**, **(4) Laravel Policies + Data Scope theo `khoa_id` + `Gate::before`**, **(5) Ràng buộc khóa Học kỳ `CLOSED`**, và **(6) Frontend Route Guards (`authGuard`, `roleGuard`, `permissionGuard`, `mustChangePasswordGuard`, `guestGuard`) + directive `*appCoQuyen`**.
+**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.1 (2026-12-20)  
+**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập hợp nhất `/dang-nhap`**, **(2) Middleware tuyến API (`throttle:api`, `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau`, `quyen:<ma_quyen>` / `vai.tro` hỗ trợ multi-role)**, **(3) RBAC 4 bảng (`roles`, `permissions`, `role_permission`, `user_role`) + Redis Cache quyền/vai trò/khoa**, **(4) Laravel Policies + Data Scope bắt buộc theo `khoa_id` cho `TRUONG_KHOA` (Lớp HP, Điểm, SV, GV, Lớp HC, Đăng ký, Lịch học) + `Gate::before`**, **(5) Ràng buộc khóa Học kỳ `CLOSED` + chặn leo thang quyền `SINH_VIEN` + chống tự khóa `ADMIN`**, và **(6) Frontend Route Guards (`authGuard`, `roleGuard` ưu tiên `permissions`, `permissionGuard`, `vaiTroCanMatch` hỗ trợ `vai_tro_rbac`) + directive `*appCoQuyen`**.
 
 ---
 
@@ -16,7 +16,8 @@
 | `/nguoi-dung`, `/menu`, `/cau-hinh`, `/thung-rac`, `/nhat-ky` | Quản trị Hệ thống | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | `quyen` / `roleGuard(['ADMIN'])` |
 | `/khoa`, `/nganh`, `/mon-hoc`, `/hoc-ky`, `/phong-hoc`, `/chuong-trinh-dao-tao` | Danh mục Đào tạo & CTĐT | ✓ | ✓ (CRUD) | Xem | Xem (theo Khoa) | Xem | Xem | RBAC `quyen` + Policy |
 | `/lop-hoc-phan`, `/dang-ky` | Lớp học phần & Đăng ký hộ | ✓ | ✓ | Xem | Xem (Khoa mình) | Lớp dạy | Lớp mở / đã ĐK | `LopHocPhanPolicy` (Data Scope `khoa_id`) |
-| `/lich-thi` | Xếp lịch thi thủ công & **Tự động 5.000 SV** | ✓ | Xem | ✓ (`exams.auto_schedule`) | Xem (Khoa mình) | Xem | Lịch thi cá nhân | `LichThiPolicy` + `*appCoQuyen` |
+| `/phong-hoc` | Xem & Quản lý Phòng học | ✓ | ✓ (CRUD) | Xem (`exams.manage`) | ✗ | Xem (`attendance.manage`) | ✗ | `quyen:catalog.manage,attendance.manage,exams.manage` |
+| `/lich-thi` | Xếp lịch thi thủ công & **Tự động 5.000 SV** | ✓ | Xem | ✓ (`exams.auto_schedule`, popup xác nhận Apply) | Xem (Khoa mình) | Xem | Lịch thi cá nhân | `LichThiPolicy` + `*appCoQuyen` + Toast lỗi góc trên phải |
 | `/diem`, `/lop-hoc-phan/:id/diem` | Bảng điểm, Chốt & Mở khóa điểm | ✓ | Xem | ✓ (Chốt/Mở khóa) | Xem (Khoa mình) | Nhập/Chốt lớp dạy | ✗ | `DiemPolicy` + `LopHocPhanPolicy` |
 | `/diem-danh` | Điểm danh buổi học | ✓ (Vượt hạn 7 ngày) | ✗ | ✗ | ✗ | ✓ (Lớp dạy, ≤7 ngày) | ✗ | `DiemDanhPolicy` |
 | `/dang-ky-hoc-phan`, `/dang-ky-cua-toi`, `/diem-danh-cua-toi`, `/diem-cua-toi` | Nghiệp vụ Sinh viên | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | `roleGuard(['SINH_VIEN'])` |
@@ -65,4 +66,9 @@
 - **Token Lifecycle:** Sanctum Personal Access Token hết hạn sau **7 ngày**; đăng xuất (`POST /api/auth/logout`) xóa token hiện tại khỏi `personal_access_tokens`.
 - **Rate Limiting:** limiter toàn cục `api` 120 request/phút theo `user('sanctum')?->id` (nếu đã xác thực Bearer token) hoặc IP (nếu chưa đăng nhập) để không chặn nhầm nhiều sinh viên dùng chung Wi-Fi/NAT trường; `POST /api/auth/login` dùng limiter `dang-nhap` 2 lớp: tài khoản (`5/phút` prod, `60/phút` non-prod) + trần IP (`100/phút` prod, `300/phút` non-prod).
 - **Ẩn dữ liệu cấu hình:** `GET /api/settings` lọc chỉ trả các khóa `diem.*` cho `GIANG_VIEN` và `SINH_VIEN`; chỉ `ADMIN` đọc/sửa đầy đủ.
-- **Menu Isolation:** `Menu::scopeHienThiCho` và FE `vaiTroDuocThayMenu` kiểm tra chặt mảng `menu.vai_tro` — `ADMIN` không tự động thấy các route riêng của `SINH_VIEN`.
+- **Menu Isolation:** `MenuController` và FE `Sidebar` lọc theo hợp của vai trò truyền thống + `vai_tro_rbac` + bản đồ `QUYEN_THEO_URL`; `ADMIN` và các vai trò quản trị không tự động thấy các route riêng chỉ dành cho `SINH_VIEN`.
+- **RBAC Biên & Khóa an toàn (2026-12-20):**
+  - Không thể gán vai trò quản trị/nghiệp vụ cho tài khoản `SINH_VIEN` (`422 STUDENT_ROLE_RESTRICTED`).
+  - `TRUONG_KHOA` bắt buộc gắn `khoa_id` cụ thể (`422 FACULTY_SCOPE_REQUIRED`); vai trò toàn trường tự chuẩn hóa `khoa_id = null`.
+  - Không thể lưu danh sách vai trò rỗng (`assignments = []` → `422`), không thể tự gỡ quyền `ADMIN`/`roles.manage` của chính mình, không thể gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`), và không thể gỡ bớt quyền của vai trò hệ thống `ADMIN` (`409 SYSTEM_ROLE_LOCKED`).
+- **Tài khoản mẫu (mật khẩu `password`):** `admin@example.com`, `daotao@example.com` (`PHONG_DAO_TAO`), `khaothi@example.com` (`PHONG_KHAO_THI`), `truongkhoa@example.com` (`TRUONG_KHOA` — Khoa CNTT), `giangvien@example.com`, `sinhvien@example.com`.

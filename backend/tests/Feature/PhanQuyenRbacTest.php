@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Models\GiangVien;
 use App\Models\HocKy;
 use App\Models\Khoa;
+use App\Models\LopHanhChinh;
 use App\Models\LopHocPhan;
 use App\Models\MonHoc;
+use App\Models\Nganh;
 use App\Models\Permission;
 use App\Models\PhongHoc;
 use App\Models\Role;
+use App\Models\SinhVien;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\TietHocSeeder;
@@ -205,6 +208,212 @@ class PhanQuyenRbacTest extends TestCase
             ->assertStatus(403);
         $this->withHeader('Authorization', 'Bearer '.$tkToken)
             ->getJson("/api/sections/{$lopKt->id}/grades")
+            ->assertStatus(403);
+    }
+
+    public function test_giang_vien_duoc_gan_admin_lap_tuc_co_toan_quyen_va_dang_nhap_cong_admin(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed(RbacSeeder::class);
+
+        $gv = GiangVien::factory()->create(['trang_thai' => true]);
+        $gv->user->update(['password' => Hash::make('password')]);
+        $adminRole = Role::query()->where('ma_vai_tro', Role::ADMIN)->firstOrFail();
+        $gvRole = Role::query()->where('ma_vai_tro', Role::GIANG_VIEN)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gv->user_id}/roles", [
+                'assignments' => [
+                    ['role_id' => $gvRole->id, 'khoa_id' => null],
+                    ['role_id' => $adminRole->id, 'khoa_id' => null],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.vai_tro_rbac', [Role::ADMIN, Role::GIANG_VIEN]);
+
+        $this->assertTrue($gv->user->fresh()->laAdmin());
+
+        // Đăng nhập qua cổng ADMIN thành công
+        $this->app['auth']->forgetGuards();
+        $login = $this->postJson('/api/auth/login', [
+            'email' => $gv->user->email,
+            'password' => 'password',
+            'vai_tro' => User::ADMIN,
+        ])->assertOk();
+
+        $this->assertContains(Role::ADMIN, $login->json('data.nguoi_dung.vai_tro_rbac'));
+        $token = $login->json('data.token');
+
+        // Truy cập được toàn bộ endpoint quản trị
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/users')
+            ->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/rbac/roles')
+            ->assertOk();
+    }
+
+    public function test_chan_gan_vai_tro_quan_tri_cho_sinh_vien(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed(RbacSeeder::class);
+
+        $sv = SinhVien::factory()->create(['trang_thai' => true]);
+        $adminRole = Role::query()->where('ma_vai_tro', Role::ADMIN)->firstOrFail();
+        $daoTaoRole = Role::query()->where('ma_vai_tro', Role::PHONG_DAO_TAO)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$sv->user_id}/roles", [
+                'assignments' => [['role_id' => $adminRole->id, 'khoa_id' => null]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ma_loi', 'STUDENT_ROLE_RESTRICTED');
+
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$sv->user_id}/roles", [
+                'assignments' => [['role_id' => $daoTaoRole->id, 'khoa_id' => null]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ma_loi', 'STUDENT_ROLE_RESTRICTED');
+    }
+
+    public function test_rang_buoc_bien_rbac_truong_khoa_va_chong_tu_khoa_admin(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed(RbacSeeder::class);
+
+        $gv = GiangVien::factory()->create(['trang_thai' => true]);
+        $tkRole = Role::query()->where('ma_vai_tro', Role::TRUONG_KHOA)->firstOrFail();
+        $gvRole = Role::query()->where('ma_vai_tro', Role::GIANG_VIEN)->firstOrFail();
+        $adminRole = Role::query()->where('ma_vai_tro', Role::ADMIN)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+
+        // 1. Gán TRUONG_KHOA không có khoa_id -> 422 FACULTY_SCOPE_REQUIRED
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gv->user_id}/roles", [
+                'assignments' => [['role_id' => $tkRole->id, 'khoa_id' => null]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ma_loi', 'FACULTY_SCOPE_REQUIRED');
+
+        // 2. Gỡ trắng vai trò (assignments = []) -> 422
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gv->user_id}/roles", [
+                'assignments' => [],
+            ])
+            ->assertStatus(422);
+
+        // 3. Tự gỡ quyền ADMIN của chính mình -> 409 ADMIN_LOCKOUT_PREVENTED
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$admin->id}/roles", [
+                'assignments' => [['role_id' => $gvRole->id, 'khoa_id' => null]],
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'ADMIN_LOCKOUT_PREVENTED');
+
+        // 4. Bỏ bớt quyền của vai trò hệ thống ADMIN -> 409 SYSTEM_ROLE_LOCKED
+        $motQuyenId = Permission::query()->value('id');
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/roles/{$adminRole->id}", [
+                'ten_vai_tro' => 'Quản trị viên',
+                'permission_ids' => [$motQuyenId],
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'SYSTEM_ROLE_LOCKED');
+    }
+
+    public function test_truong_khoa_bi_gioi_han_pham_vi_sinh_vien_va_giang_vien_theo_khoa(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed(RbacSeeder::class);
+
+        $khoaCntt = Khoa::factory()->create(['ma_khoa' => 'CNTT', 'ten_khoa' => 'Công nghệ thông tin']);
+        $khoaKt = Khoa::factory()->create(['ma_khoa' => 'KT', 'ten_khoa' => 'Kinh tế']);
+
+        $nganhCntt = Nganh::factory()->create(['khoa_id' => $khoaCntt->id]);
+        $nganhKt = Nganh::factory()->create(['khoa_id' => $khoaKt->id]);
+
+        $lhcCntt = LopHanhChinh::factory()->create(['nganh_id' => $nganhCntt->id]);
+        $lhcKt = LopHanhChinh::factory()->create(['nganh_id' => $nganhKt->id]);
+
+        $svCntt = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lhcCntt->id]);
+        $svKt = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lhcKt->id]);
+
+        $gvCntt = GiangVien::factory()->create(['nganh_id' => $nganhCntt->id, 'trang_thai' => true]);
+        $gvKt = GiangVien::factory()->create(['nganh_id' => $nganhKt->id, 'trang_thai' => true]);
+
+        $tkRole = Role::query()->where('ma_vai_tro', Role::TRUONG_KHOA)->firstOrFail();
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gvCntt->user_id}/roles", [
+                'assignments' => [['role_id' => $tkRole->id, 'khoa_id' => $khoaCntt->id]],
+            ])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $tkToken = $gvCntt->user->createToken('tk')->plainTextToken;
+
+        $dsSv = $this->withHeader('Authorization', 'Bearer '.$tkToken)
+            ->getJson('/api/students')
+            ->assertOk();
+        $svIds = collect($dsSv->json('data'))->pluck('id')->all();
+        $this->assertContains($svCntt->id, $svIds);
+        $this->assertNotContains($svKt->id, $svIds);
+
+        $this->withHeader('Authorization', 'Bearer '.$tkToken)
+            ->getJson("/api/students/{$svKt->id}")
+            ->assertStatus(403);
+
+        $dsGv = $this->withHeader('Authorization', 'Bearer '.$tkToken)
+            ->getJson('/api/teachers')
+            ->assertOk();
+        $gvIds = collect($dsGv->json('data'))->pluck('id')->all();
+        $this->assertContains($gvCntt->id, $gvIds);
+        $this->assertNotContains($gvKt->id, $gvIds);
+
+        $this->withHeader('Authorization', 'Bearer '.$tkToken)
+            ->getJson("/api/teachers/{$gvKt->id}")
+            ->assertStatus(403);
+    }
+
+    public function test_phong_dao_tao_va_phong_khao_thi_truy_cap_dung_quyen_rbac(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed([RbacSeeder::class, TietHocSeeder::class]);
+
+        $gvDaoTao = GiangVien::factory()->create(['trang_thai' => true]);
+        $daoTaoRole = Role::query()->where('ma_vai_tro', Role::PHONG_DAO_TAO)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gvDaoTao->user_id}/roles", [
+                'assignments' => [['role_id' => $daoTaoRole->id, 'khoa_id' => null]],
+            ])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $dtToken = $gvDaoTao->user->createToken('dt')->plainTextToken;
+
+        // Phòng Đào tạo tạo được môn học (catalog.manage)
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->postJson('/api/subjects', [
+                'ma_mon' => 'DT999',
+                'ten_mon' => 'Môn kiểm thử phòng đào tạo',
+                'so_tin_chi' => 3,
+                'loai_hoc_phan' => 'LY_THUYET',
+            ])
+            ->assertCreated();
+
+        // Phòng Đào tạo bị chặn quản lý người dùng và phân quyền
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/users')
+            ->assertStatus(403);
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/rbac/roles')
             ->assertStatus(403);
     }
 }

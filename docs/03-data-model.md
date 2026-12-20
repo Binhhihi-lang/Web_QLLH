@@ -845,4 +845,4 @@ Số liệu **thực tế sau khi chạy `php artisan migrate:fresh --seed`** ng
 - Điểm chữ phân bố theo `2025-2`; `2026-1` chỉ sinh điểm cho lớp đã qua đủ buổi, và **không** chốt điểm (chốt là thao tác của giảng viên).
 
 Tài khoản demo: `admin@example.com` / `password`, `giangvien@example.com` / `password`, `sinhvien@example.com` / `password`.
-Ngoài ra `admin2@example.com`, `admin3@example.com` cùng mật khẩu.
+Ngoài ra có `admin2@example.com`, `admin3@example.com` và 3 tài khoản RBAC mẫu cùng mật khẩu `password`: `daotao@example.com` (`PHONG_DAO_TAO`), `khaothi@example.com` (`PHONG_KHAO_THI`), `truongkhoa@example.com` (`TRUONG_KHOA` — phạm vi Khoa CNTT, kèm hồ sơ giảng viên).

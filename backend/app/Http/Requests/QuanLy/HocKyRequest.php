@@ -10,7 +10,7 @@ class HocKyRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->laAdmin() ?? false;
+        return $this->user()?->coQuyen('catalog.manage') ?? false;
     }
 
     public function rules(): array

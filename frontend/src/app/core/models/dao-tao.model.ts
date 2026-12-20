@@ -24,6 +24,7 @@ export interface NguoiDung {
   /** URL Cloudinary; null = dùng ảnh mặc định chữ cái đầu. */
   avatar_url: string | null;
   vai_tro: VaiTro;
+  vai_tro_rbac?: string[];
   trang_thai: boolean;
   must_change_password: boolean;
   quyen?: string[];

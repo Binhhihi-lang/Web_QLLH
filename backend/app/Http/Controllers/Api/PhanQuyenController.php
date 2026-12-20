@@ -73,9 +73,11 @@ class PhanQuyenController extends Controller
     public function ganVaiTroNguoiDung(Request $request, User $user): JsonResponse
     {
         $duLieu = $request->validate([
-            'assignments' => ['required', 'array'],
+            'assignments' => ['required', 'array', 'min:1'],
             'assignments.*.role_id' => ['required', 'integer', 'exists:roles,id'],
             'assignments.*.khoa_id' => ['nullable', 'integer', 'exists:khoa,id'],
+        ], [
+            'assignments.min' => 'Tài khoản phải có ít nhất một vai trò.',
         ]);
 
         return $this->success(

@@ -45,17 +45,33 @@ export class AuthService {
   readonly daDangNhap = computed(() => this.token() !== null);
   readonly quyen = computed(() => new Set(this.nguoiDung()?.quyen ?? []));
 
+  coVaiTro(maVaiTro: string): boolean {
+    const user = this.nguoiDung();
+    if (!user) return false;
+    if (user.vai_tro === maVaiTro) return true;
+    return (user.vai_tro_rbac ?? []).includes(maVaiTro);
+  }
+
+  coVaiTroQuanTri(): boolean {
+    return (
+      this.coVaiTro('ADMIN') ||
+      this.coVaiTro('PHONG_DAO_TAO') ||
+      this.coVaiTro('PHONG_KHAO_THI') ||
+      this.coVaiTro('TRUONG_KHOA')
+    );
+  }
+
   coQuyen(maQuyen: string): boolean {
     const user = this.nguoiDung();
     if (!user) return false;
-    if (user.vai_tro === 'ADMIN') return true;
+    if (this.coVaiTro('ADMIN')) return true;
     return this.quyen().has(maQuyen);
   }
 
   coBatKyQuyen(cacQuyen: readonly string[]): boolean {
     const user = this.nguoiDung();
     if (!user) return false;
-    if (user.vai_tro === 'ADMIN') return true;
+    if (this.coVaiTro('ADMIN')) return true;
     if (cacQuyen.length === 0) return true;
     const tap = this.quyen();
     return cacQuyen.some((q) => tap.has(q));
@@ -82,8 +98,23 @@ export class AuthService {
 
     return this.http.post<PhanHoiDangNhap>(`${this.goc}/auth/login`, thongTinDangNhap).pipe(
       map(({ data }) => {
-        const vaiTroHopLe = data.nguoi_dung?.vai_tro;
-        if (!vaiTroHopLe || (vaiTroCong && vaiTroHopLe !== vaiTroCong)) {
+        const user = data.nguoi_dung;
+        const vaiTroHopLe = user?.vai_tro;
+        const rolesRbac = user?.vai_tro_rbac ?? [];
+        const laQuanTri =
+          vaiTroHopLe === 'ADMIN' ||
+          rolesRbac.some((r) =>
+            ['ADMIN', 'PHONG_DAO_TAO', 'PHONG_KHAO_THI', 'TRUONG_KHOA'].includes(r),
+          );
+        const khopCong =
+          !vaiTroCong ||
+          (vaiTroCong === 'ADMIN'
+            ? laQuanTri
+            : vaiTroCong === 'GIANG_VIEN'
+              ? vaiTroHopLe === 'GIANG_VIEN' || rolesRbac.includes('GIANG_VIEN')
+              : vaiTroHopLe === vaiTroCong);
+
+        if (!vaiTroHopLe || !khopCong) {
           this.xoaPhien();
           throw new HttpErrorResponse({
             status: 403,
@@ -95,8 +126,8 @@ export class AuthService {
           });
         }
         this.luuToken(data.token, ghiNho);
-        this.nguoiDung.set(data.nguoi_dung);
-        return data.nguoi_dung;
+        this.nguoiDung.set(user);
+        return user;
       }),
     );
   }

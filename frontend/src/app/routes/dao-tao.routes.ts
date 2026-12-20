@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 import { roleGuard } from '@core/auth/auth.guard';
-import { vaiTroCanMatch } from '@core/auth/vai-tro-can-match.guard';
 import { DangXayDung } from '@shared/ui/dang-xay-dung';
 
 /**
@@ -26,13 +25,13 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'sinh-vien/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'] },
+    data: { roles: ['ADMIN'], permissions: ['students.manage'] },
     loadComponent: () => import('@features/dao-tao/sinh-vien/form').then((m) => m.SinhVienForm),
   },
   {
     path: 'sinh-vien/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'] },
+    data: { roles: ['ADMIN'], permissions: ['students.manage'] },
     loadComponent: () => import('@features/dao-tao/sinh-vien/form').then((m) => m.SinhVienForm),
   },
 
@@ -47,13 +46,13 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'giang-vien/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'] },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'] },
     loadComponent: () => import('@features/dao-tao/giang-vien/form').then((m) => m.GiangVienForm),
   },
   {
     path: 'giang-vien/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ownTeacherProfile: true },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['catalog.manage'], ownTeacherProfile: true },
     loadComponent: () => import('@features/dao-tao/giang-vien/form').then((m) => m.GiangVienForm),
   },
   {
@@ -78,21 +77,21 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'lop-hanh-chinh/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-17', title: 'Tạo lớp hành chính' },
+    data: { roles: ['ADMIN'], permissions: ['students.manage'], ma: 'SCR-17', title: 'Tạo lớp hành chính' },
     loadComponent: () =>
       import('@features/dao-tao/lop-hanh-chinh/form').then((m) => m.LopHanhChinhForm),
   },
   {
     path: 'lop-hanh-chinh/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-17', title: 'Cập nhật lớp hành chính' },
+    data: { roles: ['ADMIN'], permissions: ['students.manage'], ma: 'SCR-17', title: 'Cập nhật lớp hành chính' },
     loadComponent: () =>
       import('@features/dao-tao/lop-hanh-chinh/form').then((m) => m.LopHanhChinhForm),
   },
   {
     path: 'lop-hanh-chinh/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-18', title: 'Chi tiết lớp hành chính' },
+    data: { roles: ['ADMIN'], permissions: ['students.view'], ma: 'SCR-18', title: 'Chi tiết lớp hành chính' },
     loadComponent: () =>
       import('@features/dao-tao/lop-hanh-chinh/chi-tiet').then((m) => m.LopHanhChinhChiTiet),
   },
@@ -108,7 +107,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'mon-hoc/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-20', title: 'Thêm môn học' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-20', title: 'Thêm môn học' },
     loadComponent: () => import('@features/dao-tao/mon-hoc/form').then((m) => m.MonHocForm),
   },
   {
@@ -120,26 +119,23 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'mon-hoc/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-20', title: 'Sửa môn học' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-20', title: 'Sửa môn học' },
     loadComponent: () => import('@features/dao-tao/mon-hoc/form').then((m) => m.MonHocForm),
   },
 
   // SCR mới — Chương trình đào tạo (mockup docs/design/ctdt-va-quyen-buoi-hoc.html §04/05).
-  // Dùng `canMatch` chứ không `canActivate` như các màn ADMIN khác: brief của
-  // đợt này chốt `vaiTroCanMatch('ADMIN')`, và guard này không redirect nên
-  // người không phải ADMIN rơi xuống 404 thay vì bị đẩy về dashboard giữa lúc
-  // đang mở một luồng khác.
+  // Dùng `canActivate` với `permissions: ['catalog.manage']` để PHONG_DAO_TAO và GV kiêm ADMIN truy cập được.
   {
     path: 'chuong-trinh-dao-tao',
-    canMatch: [vaiTroCanMatch('ADMIN')],
-    data: { title: 'Chương trình đào tạo' },
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], title: 'Chương trình đào tạo' },
     loadComponent: () =>
       import('@features/dao-tao/chuong-trinh/danh-sach').then((m) => m.ChuongTrinhDanhSach),
   },
   {
     path: 'chuong-trinh-dao-tao/:id',
-    canMatch: [vaiTroCanMatch('ADMIN')],
-    data: { title: 'Môn trong chương trình' },
+    canActivate: [roleGuard],
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], title: 'Môn trong chương trình' },
     loadComponent: () =>
       import('@features/dao-tao/chuong-trinh/chi-tiet').then((m) => m.ChuongTrinhChiTiet),
   },
@@ -148,25 +144,25 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'khoa',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-54', title: 'Quản lý Khoa' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-54', title: 'Quản lý Khoa' },
     loadComponent: () => import('@features/dao-tao/khoa/danh-sach').then((m) => m.KhoaDanhSach),
   },
   {
     path: 'khoa/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-54', title: 'Thêm khoa' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-54', title: 'Thêm khoa' },
     loadComponent: () => import('@features/dao-tao/khoa/form').then((m) => m.KhoaForm),
   },
   {
     path: 'khoa/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-54', title: 'Chi tiết khoa' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-54', title: 'Chi tiết khoa' },
     loadComponent: () => import('@features/dao-tao/khoa/chi-tiet').then((m) => m.KhoaChiTiet),
   },
   {
     path: 'khoa/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-54', title: 'Sửa khoa' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-54', title: 'Sửa khoa' },
     loadComponent: () => import('@features/dao-tao/khoa/form').then((m) => m.KhoaForm),
   },
 
@@ -174,25 +170,25 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'nganh',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-55', title: 'Quản lý Ngành' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-55', title: 'Quản lý Ngành' },
     loadComponent: () => import('@features/dao-tao/nganh/danh-sach').then((m) => m.NganhDanhSach),
   },
   {
     path: 'nganh/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-55', title: 'Thêm ngành' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-55', title: 'Thêm ngành' },
     loadComponent: () => import('@features/dao-tao/nganh/form').then((m) => m.NganhForm),
   },
   {
     path: 'nganh/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-55', title: 'Chi tiết ngành' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-55', title: 'Chi tiết ngành' },
     loadComponent: () => import('@features/dao-tao/nganh/chi-tiet').then((m) => m.NganhChiTiet),
   },
   {
     path: 'nganh/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-55', title: 'Sửa ngành' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-55', title: 'Sửa ngành' },
     loadComponent: () => import('@features/dao-tao/nganh/form').then((m) => m.NganhForm),
   },
 
@@ -207,13 +203,13 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'hoc-ky/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-22', title: 'Thêm học kỳ' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-22', title: 'Thêm học kỳ' },
     loadComponent: () => import('@features/dao-tao/hoc-ky/form').then((m) => m.HocKyForm),
   },
   {
     path: 'hoc-ky/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-22', title: 'Sửa học kỳ' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-22', title: 'Sửa học kỳ' },
     loadComponent: () => import('@features/dao-tao/hoc-ky/form').then((m) => m.HocKyForm),
   },
   {
@@ -228,27 +224,27 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'phong-hoc',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-23', title: 'Phòng học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['catalog.manage', 'attendance.manage', 'exams.manage'], ma: 'SCR-23', title: 'Phòng học' },
     loadComponent: () =>
       import('@features/dao-tao/phong-hoc/danh-sach').then((m) => m.PhongHocDanhSach),
   },
   {
     path: 'phong-hoc/them',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-24', title: 'Thêm phòng học' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-24', title: 'Thêm phòng học' },
     loadComponent: () => import('@features/dao-tao/phong-hoc/form').then((m) => m.PhongHocForm),
   },
   {
     path: 'phong-hoc/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-23', title: 'Chi tiết phòng học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['catalog.manage', 'attendance.manage', 'exams.manage'], ma: 'SCR-23', title: 'Chi tiết phòng học' },
     loadComponent: () =>
       import('@features/dao-tao/phong-hoc/chi-tiet').then((m) => m.PhongHocChiTiet),
   },
   {
     path: 'phong-hoc/:id/sua',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-24', title: 'Sửa phòng học' },
+    data: { roles: ['ADMIN'], permissions: ['catalog.manage'], ma: 'SCR-24', title: 'Sửa phòng học' },
     loadComponent: () => import('@features/dao-tao/phong-hoc/form').then((m) => m.PhongHocForm),
   },
 ];

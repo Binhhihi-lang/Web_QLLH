@@ -64,6 +64,43 @@ class UserSeeder extends Seeder
                 ],
             );
         }
+
+        // Ba tài khoản mẫu cho các vai trò RBAC mở rộng (Phòng Đào tạo, Khảo thí, Trưởng khoa).
+        $this->updateOrRestore(
+            'daotao@example.com',
+            [
+                'name' => 'Cán bộ Phòng Đào tạo',
+                'password' => Hash::make('password'),
+                'vai_tro' => User::GIANG_VIEN,
+                'trang_thai' => true,
+                'must_change_password' => false,
+                'email_verified_at' => now(),
+            ],
+        );
+
+        $this->updateOrRestore(
+            'khaothi@example.com',
+            [
+                'name' => 'Cán bộ Phòng Khảo thí',
+                'password' => Hash::make('password'),
+                'vai_tro' => User::GIANG_VIEN,
+                'trang_thai' => true,
+                'must_change_password' => false,
+                'email_verified_at' => now(),
+            ],
+        );
+
+        $this->updateOrRestore(
+            'truongkhoa@example.com',
+            [
+                'name' => 'Trưởng khoa CNTT',
+                'password' => Hash::make('password'),
+                'vai_tro' => User::GIANG_VIEN,
+                'trang_thai' => true,
+                'must_change_password' => false,
+                'email_verified_at' => now(),
+            ],
+        );
     }
 
     private function updateOrRestore(string $email, array $attributes): User

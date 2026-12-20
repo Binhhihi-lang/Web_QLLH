@@ -67,9 +67,11 @@ class XepLichThiTuDongService
         $ngayBatDauKy = $hocKy->ngay_bat_dau->toDateString();
         $ngayKetThucKy = $hocKy->ngay_ket_thuc->toDateString();
         if ($tuNgayStr < $ngayBatDauKy || $denNgayStr > $ngayKetThucKy) {
+            $tuKyVn = $hocKy->ngay_bat_dau->format('d/m/Y');
+            $denKyVn = $hocKy->ngay_ket_thuc->format('d/m/Y');
             throw new LoiNghiepVu(
                 'SESSION_OUTSIDE_SEMESTER',
-                'Khoảng ngày thi nằm ngoài thời gian của học kỳ.',
+                "Khoảng ngày thi nằm ngoài thời gian của học kỳ ({$hocKy->ten_hoc_ky}: từ {$tuKyVn} đến {$denKyVn}).",
             );
         }
 

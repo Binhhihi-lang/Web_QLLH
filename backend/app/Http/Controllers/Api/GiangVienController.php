@@ -9,6 +9,7 @@ use App\Http\Requests\QuanLy\TrangThaiRequest;
 use App\Http\Resources\GiangVienLienHeResource;
 use App\Http\Resources\GiangVienResource;
 use App\Models\GiangVien;
+use App\Models\Role;
 use App\Services\QuanLyHoSoService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -34,12 +35,27 @@ class GiangVienController extends Controller
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
         ]);
 
-        $laSinhVien = $request->user()->laSinhVien();
+        $nguoiDung = $request->user();
+        $laSinhVien = $nguoiDung->laSinhVien();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('catalog.manage')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
 
         $query = GiangVien::query()
             // Sinh viên chỉ nhận khối liên hệ (không có `nganh`), nạp `nganh.khoa`
             // cho họ là hai truy vấn thừa mỗi lần tải trang.
             ->with($laSinhVien ? ['user'] : ['user', 'nganh.khoa'])
+            ->when(! $laSinhVien && ! $coQuyenToanTruong && $nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== [], function ($q) use ($nguoiDung) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $gvId = $nguoiDung->giangVien?->id;
+                $q->where(function ($sub) use ($phamViKhoa, $gvId) {
+                    $sub->whereHas('nganh', fn ($nganh) => $nganh->whereIn('khoa_id', $phamViKhoa));
+                    if ($gvId !== null) {
+                        $sub->orWhere('id', $gvId);
+                    }
+                });
+            })
             ->when($request->filled('q'), fn ($q) => $q->where(function ($tim) use ($request) {
                 $tuKhoa = '%'.$request->string('q')->toString().'%';
                 $tim->where('ma_gv', 'like', $tuKhoa)
@@ -83,7 +99,23 @@ class GiangVienController extends Controller
             return $this->success(new GiangVienLienHeResource($giangVien->load('user')));
         }
 
-        $this->kiemTraSoHuu($request, $giangVien);
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('catalog.manage')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
+
+        if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && ! $coQuyenToanTruong) {
+            $phamVi = $nguoiDung->phamViKhoaIds();
+            $giangVien->loadMissing('nganh');
+            $trongKhoa = $giangVien->nganh !== null && in_array((int) $giangVien->nganh->khoa_id, $phamVi, true);
+            $laChinhMinh = $nguoiDung->giangVien?->is($giangVien) ?? false;
+            if (! $trongKhoa && ! $laChinhMinh) {
+                throw new AuthorizationException;
+            }
+        } elseif (! $coQuyenToanTruong) {
+            $this->kiemTraSoHuu($request, $giangVien);
+        }
 
         return $this->success(new GiangVienResource($giangVien->load(['user', 'nganh'])));
     }
@@ -92,7 +124,7 @@ class GiangVienController extends Controller
     {
         $this->kiemTraSoHuu($request, $giangVien);
 
-        if ($request->user()->laGiangVien()) {
+        if ($request->user()->laGiangVien() && ! $request->user()->coQuyen('catalog.manage')) {
             $duLieu = $request->validated();
             if (array_key_exists('avatar_url', $duLieu)) {
                 $giangVien->user?->update(['avatar_url' => $duLieu['avatar_url']]);
@@ -140,7 +172,7 @@ class GiangVienController extends Controller
 
     private function kiemTraSoHuu(Request $request, GiangVien $giangVien): void
     {
-        if ($request->user()->laAdmin()) {
+        if ($request->user()->laAdmin() || $request->user()->coQuyen('catalog.manage')) {
             return;
         }
 

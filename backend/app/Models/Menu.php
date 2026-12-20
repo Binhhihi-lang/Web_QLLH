@@ -87,6 +87,8 @@ class Menu extends Model
             return true;
         }
 
-        return $vaiTro !== null && in_array($vaiTro, $this->vai_tro, true);
+        $vaiTroMenu = is_array($this->vai_tro) ? $this->vai_tro : [$this->vai_tro];
+
+        return $vaiTro !== null && in_array($vaiTro, $vaiTroMenu, true);
     }
 }

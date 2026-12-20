@@ -23,7 +23,7 @@ class CauHinhController extends Controller
         // dành cho ADMIN. Người dùng không phải ADMIN chỉ nhận khoá `diem.*` —
         // whitelist theo tiền tố, không phải blacklist, để khoá mới thêm sau này
         // mặc định không lộ.
-        if (! $request->user()->laAdmin()) {
+        if (! $request->user()->coQuyen('settings.manage')) {
             $duLieu = array_filter(
                 $duLieu,
                 fn (string $khoa) => str_starts_with($khoa, 'diem.'),

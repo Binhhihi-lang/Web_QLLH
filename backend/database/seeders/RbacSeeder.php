@@ -2,11 +2,15 @@
 
 namespace Database\Seeders;
 
+use App\Models\GiangVien;
+use App\Models\Khoa;
+use App\Models\Nganh;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class RbacSeeder extends Seeder
 {
@@ -143,20 +147,73 @@ class RbacSeeder extends Seeder
             $vaiTroTheoMa[$vt['ma_vai_tro']] = $role->id;
         }
 
-        // Đồng bộ các tài khoản hiện có vào bảng user_role nếu chưa có dòng tương ứng với `users.vai_tro`.
+        // Gán sẵn vai trò RBAC cho 3 tài khoản demo mở rộng (idempotent).
         $bayGio = now();
-        $users = User::withTrashed()->get(['id', 'vai_tro']);
-        $daCo = DB::table('user_role')
-            ->select(['user_id', 'role_id'])
-            ->get()
-            ->map(fn ($r) => "{$r->user_id}:{$r->role_id}")
+        $taiKhoanDemo = [
+            'daotao@example.com' => ['ma_vai_tro' => Role::PHONG_DAO_TAO, 'khoa_id' => null],
+            'khaothi@example.com' => ['ma_vai_tro' => Role::PHONG_KHAO_THI, 'khoa_id' => null],
+        ];
+
+        $khoaCnttId = Schema::hasTable('khoa')
+            ? Khoa::query()->where('ma_khoa', 'CNTT')->value('id') ?? Khoa::query()->value('id')
+            : null;
+        if ($khoaCnttId !== null) {
+            $taiKhoanDemo['truongkhoa@example.com'] = [
+                'ma_vai_tro' => Role::TRUONG_KHOA,
+                'khoa_id' => (int) $khoaCnttId,
+            ];
+
+            // Gắn hồ sơ giảng viên khoa CNTT cho Trưởng khoa nếu chưa có.
+            $userTk = User::query()->where('email', 'truongkhoa@example.com')->first();
+            if ($userTk !== null && Schema::hasTable('giang_vien') && Schema::hasTable('nganh')) {
+                $nganhCnttId = Nganh::query()->where('khoa_id', $khoaCnttId)->value('id');
+                GiangVien::withTrashed()->updateOrCreate(
+                    ['user_id' => $userTk->id],
+                    [
+                        'ma_gv' => 'GV_TK_CNTT',
+                        'ho_ten' => $userTk->name,
+                        'email' => $userTk->email,
+                        'nganh_id' => $nganhCnttId,
+                        'trang_thai' => true,
+                        'deleted_at' => null,
+                    ],
+                );
+            }
+        }
+
+        $demoEmails = array_keys($taiKhoanDemo);
+        foreach ($taiKhoanDemo as $email => $cauHinh) {
+            $u = User::query()->where('email', $email)->first();
+            $rId = $vaiTroTheoMa[$cauHinh['ma_vai_tro']] ?? null;
+            if ($u === null || $rId === null) {
+                continue;
+            }
+            DB::table('user_role')->where('user_id', $u->id)->delete();
+            DB::table('user_role')->insert([
+                'user_id' => $u->id,
+                'role_id' => $rId,
+                'khoa_id' => $cauHinh['khoa_id'],
+                'created_at' => $bayGio,
+                'updated_at' => $bayGio,
+            ]);
+            $u->xoaCacheQuyen();
+        }
+
+        // Đồng bộ các tài khoản hiện có vào bảng user_role nếu tài khoản CHƯA có dòng nào.
+        $users = User::withTrashed()->whereNotIn('email', $demoEmails)->get(['id', 'vai_tro']);
+        $daCoUser = DB::table('user_role')
+            ->distinct()
+            ->pluck('user_id')
             ->flip()
             ->all();
 
         $chen = [];
         foreach ($users as $user) {
+            if (isset($daCoUser[$user->id])) {
+                continue;
+            }
             $roleId = $vaiTroTheoMa[$user->vai_tro] ?? null;
-            if ($roleId === null || isset($daCo["{$user->id}:{$roleId}"])) {
+            if ($roleId === null) {
                 continue;
             }
             $chen[] = [
@@ -166,7 +223,7 @@ class RbacSeeder extends Seeder
                 'created_at' => $bayGio,
                 'updated_at' => $bayGio,
             ];
-            $daCo["{$user->id}:{$roleId}"] = true;
+            $daCoUser[$user->id] = true;
         }
 
         foreach (array_chunk($chen, 500) as $nhom) {

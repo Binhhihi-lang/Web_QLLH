@@ -27,13 +27,14 @@ class DatabaseSeeder extends Seeder
             // Phải chạy trước DanhMucSeeder/GiangVienSeeder: hai seeder đó gắn
             // khoa_id/nganh_id nên cần danh mục có sẵn.
             KhoaNganhSeeder::class,
-            RbacSeeder::class,
             DanhMucSeeder::class,
             // Chạy sau DanhMucSeeder (cần ngành + môn), trước LopHocPhanSeeder
             // (mở lớp theo chương trình cần biết môn nào của khóa nào).
             ChuongTrinhDaoTaoSeeder::class,
             GiangVienSeeder::class,
             SinhVienSeeder::class,
+            // Chạy sau GiangVienSeeder/SinhVienSeeder để đồng bộ đầy đủ tài khoản vào user_role.
+            RbacSeeder::class,
             LopHocPhanSeeder::class,
             BuoiHocSeeder::class,
             LichThiSeeder::class,
