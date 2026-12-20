@@ -1,36 +1,34 @@
 # 02 — PHÂN TÍCH ACTOR & VAI TRÒ (ACTOR & ROLE ANALYSIS)
 
-**Hệ thống:** Quản lý Lớp học (QLLH)  
-**Nguyên tắc cốt lõi:** Phân quyền **4 tầng** tại Backend: (1) route middleware `vai.tro`, (2) Laravel `Policy` theo quyền sở hữu dữ liệu, (3) `Gate::before` cho `ADMIN` bỏ qua Policy (trừ ràng buộc học kỳ `CLOSED`), (4) menu động theo `menu.vai_tro`; kết hợp điều hướng bảo vệ tuyến tại Frontend (`vaiTroCanMatch`, `authGuard`, `mustChangePasswordGuard`, `guestGuard`).
+**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
+**Nguyên tắc cốt lõi:** Phân quyền **RBAC + Data Scope đa tầng** tại Backend: (1) Middleware `quyen:<ma_quyen>` (`CheckQuyen`, đọc tập quyền từ Redis Cache) + tương thích ngược `vai.tro`, (2) Laravel `Policy` kiểm tra quyền sở hữu & **phạm vi Khoa (`khoa_id`)**, (3) `Gate::before` cho `ADMIN` bỏ qua Policy (trừ ràng buộc học kỳ `CLOSED`), (4) Menu động; kết hợp bảo vệ tuyến & UI tại Frontend (`authGuard`, `roleGuard`, `permissionGuard`, `vaiTroCanMatch`, directive `*appCoQuyen`).
 
 ---
 
-## 1. Bảng tổng hợp Actor & Vai trò
+## 1. Bảng tổng hợp Actor & 6 Vai trò chuẩn RBAC
 
-| Mã vai trò (`users.vai_tro`) | Tên gọi | Cổng đăng nhập | Hồ sơ liên kết | Mô tả trách nhiệm chính |
+| Mã vai trò | Loại | Cổng đăng nhập | Hồ sơ / Phạm vi | Mô tả trách nhiệm chính |
 |---|---|---|---|---|
-| `ADMIN` | Quản trị viên / Phòng Đào tạo | `/dang-nhap/admin` | Không bắt buộc hồ sơ riêng (dùng trực tiếp bảng `users`) | Quản trị toàn hệ thống: danh mục khoa/ngành/môn (gồm phân loại học phần & số tiết)/CTĐT (loại môn, nhóm tự chọn, tín chỉ tối thiểu)/học kỳ/phòng học, quản lý người dùng, mở lớp học phần (thủ công & theo CTĐT), xếp lịch học & lịch thi, đăng ký hộ sinh viên, mở khóa điểm, cấu hình ngưỡng cấm thi, khôi phục thùng rác, xem nhật ký, cấu hình quy chế. |
-| `GIANG_VIEN` | Giảng viên | `/dang-nhap/giang-vien` | Bắt buộc có bản ghi `giang_vien` (`user_id` unique) | Giảng dạy các lớp học phần được phân công; xem danh sách sinh viên lớp học phần và lớp hành chính có sinh viên mình dạy; thực hiện điểm danh trong cửa sổ `so_ngay_sua_diem_danh` (mặc định 7 ngày); nhập điểm và chốt điểm lớp phụ trách (Đồ án/Thực tập chỉ nhập điểm tổng kết); xem cảnh báo cấm thi của sinh viên; xem lịch giảng dạy và dashboard giảng viên. |
-| `SINH_VIEN` | Sinh viên | `/dang-nhap/sinh-vien` | Bắt buộc có bản ghi `sinh_vien` (`user_id` unique) | Đăng ký/hủy học phần trực tuyến trong đợt mở (kể cả học lại/học cải thiện theo điều kiện); theo dõi thời khóa biểu tuần và lịch thi; xem tình hình điểm danh chuyên cần cá nhân và cảnh báo cấm thi; xem bảng điểm học kỳ, điểm trung bình lớp, GPA học kỳ và CPA tích lũy; cập nhật thông tin liên hệ cá nhân. |
+| `ADMIN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` (hợp nhất) | Toàn trường | Quản trị toàn hệ thống: phân quyền RBAC (`/phan-quyen`), người dùng, cấu hình, thùng rác, nhật ký và toàn bộ nghiệp vụ đào tạo/học vụ. |
+| `PHONG_DAO_TAO` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Quản lý khoa/ngành/môn học/CTĐT/học kỳ/phòng học/lớp học phần, xếp lịch học và đăng ký học phần hộ — **không** quản trị người dùng hệ thống hay thùng rác nhạy cảm. |
+| `PHONG_KHAO_THI` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Xếp lịch thi thủ công & **xếp lịch thi tự động 5.000 SV**, xem/chốt/mở khóa điểm — **không** sửa danh mục đào tạo hay phân quyền. |
+| `TRUONG_KHOA` | Mở rộng vận hành | `/dang-nhap` | **Data Scope theo `user_role.khoa_id`** | Xem báo cáo, danh sách lớp học phần, lịch thi và điểm của **đúng khoa mình phụ trách** (bị chặn `403` khi truy cập khoa khác). |
+| `GIANG_VIEN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` | Bắt buộc có `giang_vien` (`user_id` unique) | Giảng dạy các lớp HP được phân công; điểm danh trong cửa sổ `so_ngay_sua_diem_danh` (mặc định 7 ngày); nhập và chốt điểm lớp phụ trách; xem cảnh báo cấm thi và lịch dạy. |
+| `SINH_VIEN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` | Bắt buộc có `sinh_vien` (`user_id` unique) | Tự đăng ký/hủy học phần trực tuyến; theo dõi TKB tuần và lịch thi; xem chuyên cần, cảnh báo cấm thi, bảng điểm, GPA/CPA; cập nhật liên hệ cá nhân. |
 
 ---
 
-## 2. Cơ chế Xác thực theo Cổng riêng biệt (3 Portals)
+## 2. Cơ chế Xác thực Một cổng Thống nhất (`/dang-nhap`)
 
-Hệ thống áp dụng 3 trang đăng nhập tách biệt để phân lập ngữ cảnh sử dụng ngay từ điểm truy cập:
+Từ v0.5/v2.0, hệ thống hợp nhất 3 cổng cũ thành **một cổng đăng nhập duy nhất `/dang-nhap`** (giữ redirect tương thích ngược từ `/dang-nhap/sinh-vien`, `/dang-nhap/giang-vien`, `/dang-nhap/admin`):
 
-| Cổng đăng nhập | URL Frontend | Giá trị `vai_tro` gửi lên `POST /api/auth/login` | Tài khoản được phép vào | Khi sai vai trò / không có vai trò |
-|---|---|---|---|---|
-| **Cổng Sinh viên** | `/dang-nhap/sinh-vien` (mặc định khi vào `/dang-nhap`) | `SINH_VIEN` | Chỉ tài khoản có `vai_tro === 'SINH_VIEN'` | Backend từ chối HTTP `403`, `ma_loi = 'ROLE_MISMATCH'` (hoặc `'FORBIDDEN'` nếu tài khoản không có vai trò hợp lệ). Token **không** được cấp. |
-| **Cổng Giảng viên** | `/dang-nhap/giang-vien` | `GIANG_VIEN` | Chỉ tài khoản có `vai_tro === 'GIANG_VIEN'` | Backend từ chối HTTP `403`, `ma_loi = 'ROLE_MISMATCH'`. |
-| **Cổng Quản trị** | `/dang-nhap/admin` | `ADMIN` | Chỉ tài khoản có `vai_tro === 'ADMIN'` | Backend từ chối HTTP `403`, `ma_loi = 'ROLE_MISMATCH'`. |
+- Người dùng nhập **Email** hoặc **Mã sinh viên** + mật khẩu → `POST /api/auth/login` (bảo vệ bởi Rate Limit 2 lớp `throttle:dang-nhap`).
+- Backend xác thực, trả về `token` (Sanctum, hạn 7 ngày), thông tin `nguoi_dung` kèm mảng **`quyen: string[]`** và danh sách vai trò/khoa phạm vi → Frontend tự điều hướng vào `/dashboard` tương ứng.
 
 > **Quy tắc kiểm soát trạng thái tài khoản trước khi cấp phiên:**
-> 1. Tài khoản sai mật khẩu hoặc không tồn tại → `401 AUTH_INVALID`.
-> 2. Tài khoản bị khóa (`trang_thai = false`) hoặc đã bị xóa mềm (`deleted_at != null`) → `403 ACCOUNT_LOCKED`.
-> 3. Tài khoản không có `vai_tro` thuộc `{ADMIN, GIANG_VIEN, SINH_VIEN}` → `403 FORBIDDEN`.
-> 4. Tài khoản đăng nhập nhầm cổng (`vai_tro !== request.vai_tro`) → `403 ROLE_MISMATCH`.
-> 5. Sau khi đăng nhập thành công, nếu `must_change_password = true`, middleware `doi.mat.khau` chặn toàn bộ API nghiệp vụ bằng `403 MUST_CHANGE_PASSWORD` cho đến khi người dùng hoàn tất đổi mật khẩu.
+> 1. Sai mật khẩu hoặc không tồn tại → `401 AUTH_INVALID`.
+> 2. Tài khoản bị khóa (`trang_thai = false`) hoặc đã xóa mềm (`deleted_at != null`) → `403 ACCOUNT_LOCKED` (middleware `tai.khoan.hoat.dong` cũng chặn ngay cả khi còn token cũ).
+> 3. Nếu `must_change_password = true`, middleware `doi.mat.khau` chặn mọi API nghiệp vụ bằng `403 MUST_CHANGE_PASSWORD` cho đến khi đổi mật khẩu xong.
 
 ---
 

@@ -1,7 +1,7 @@
 # 00 — Mục lục tài liệu dự án QLLH
 
 **Hệ thống quản lý lớp học** — Laravel REST API + Angular + MySQL
-Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
+Phiên bản tài liệu: **v0.6** — cập nhật ngày 2026-12-18
 
 ---
 
@@ -19,15 +19,16 @@ Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
 | [06-test-plan.md](06-test-plan.md) | Ma trận FR/BR → test case | ✅ Đã chốt | Kiểm thử |
 | [07-decisions.md](07-decisions.md) | Nhật ký quyết định kiến trúc (ADR) | ✅ Đã chốt | Lý do các lựa chọn |
 | [08-roadmap.md](08-roadmap.md) | Kế hoạch triển khai 10 tuần | ✅ Đã chốt | Thứ tự công việc |
-| [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống: sơ đồ tổng thể, backend, frontend, ERD, chỉ số sức khoẻ, phát hiện (3 chặn deploy / 15 nên sửa / 5 ghi nhận) — đo 2026-11-09 | ✅ Dùng được | Bức tranh kỹ thuật để review, bàn giao, thuyết trình |
+| [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống **v2.0**: sơ đồ tổng thể (Nginx + PHP-FPM 32 workers + OPcache + Redis/Upstash TLS + MySQL 8.4 + Cloudflare/Render), RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV, Chịu tải ĐKHP Phase 3 — cập nhật 2026-12-18 | ✅ Nguồn chân lý | Bức tranh kỹ thuật để review, bàn giao, viết báo cáo |
 | [10-quy-trinh-lam-viec.md](10-quy-trinh-lam-viec.md) | Quy trình vận hành, 6 luật và số đo kinh tế đa agent | ✅ Dùng được | Điều phối công việc, QA |
 | [11-dac-ta-phan-quyen-khoa-ky-dashboard.md](11-dac-ta-phan-quyen-khoa-ky-dashboard.md) | Đặc tả phân quyền, khóa kỳ và dashboard | ✅ Dùng được | Phân quyền & dashboard |
 | [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | ✅ Đã triển khai | Hệ thống thông báo |
 | [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
 | [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) | Phân loại học phần, điểm Đồ án/Thực tập, cảnh báo Cấm thi, điều kiện đăng ký Đồ án tốt nghiệp | ✅ Đã triển khai | Nghiệp vụ điểm & đăng ký |
+| [15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md](15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md) | Kế hoạch & số đo nâng cấp RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV (Bitset + DSATUR), Chịu tải ĐKHP (Phase 3 xong, Phase 4 định hướng) | ✅ Phase 1–3 xong | Kiến trúc nâng cấp & báo cáo kỹ thuật |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
 
-> **Lưu ý dọn tài liệu (2026-11-26):** Đã gỡ bỏ các bản nháp/trùng lặp cũ (`tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`, `design/duyet-mau*.html`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
+> **Lưu ý dọn tài liệu (2026-12-18):** Đã gỡ bỏ các bản nháp/mockup HTML cũ (`docs/design/*.html`, `tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
 
 ---
 

@@ -154,7 +154,7 @@ const TEN_NHOM_QUYEN: Record<string, string> = {
                     <div class="nhom-dau">
                       <h4>{{ nhom.ten }}</h4>
                       <button type="button" class="chon-nhom" (click)="chonTatCaNhom(nhom.items)">
-                        Đảo chọn nhóm
+                        {{ daChonDuNhom(nhom.items) ? 'Bỏ chọn tất cả' : 'Chọn tất cả' }}
                       </button>
                     </div>
                     <div class="ds-quyen">
@@ -454,6 +454,11 @@ export class PhanQuyenPage {
       else moi.add(id);
       return moi;
     });
+  }
+
+  daChonDuNhom(items: QuyenRbac[]): boolean {
+    const daTick = this.quyenDangTick();
+    return items.length > 0 && items.every((i) => daTick.has(i.id));
   }
 
   chonTatCaNhom(items: QuyenRbac[]): void {

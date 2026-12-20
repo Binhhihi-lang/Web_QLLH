@@ -87,6 +87,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       SECTIONS_CACHE_TTL: "8"
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-600}
       RUN_SEED: "true"
     ports:
       - "8000:8000"
