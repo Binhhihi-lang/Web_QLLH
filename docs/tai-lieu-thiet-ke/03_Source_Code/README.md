@@ -1,11 +1,11 @@
 # 03 — MÃ NGUỒN & HƯỚNG DẪN VẬN HÀNH (SOURCE CODE GUIDE)
 
-**Dự án:** Hệ thống Quản lý Lớp học (QLLH)  
-**Nhánh làm việc:** `sua-nghiep-vu-dang-ky-va-giao-dien`  
-**Vị trí mã nguồn:**
-- Backend (Laravel 13 + PHP 8.3+): `d:\PMNMNC\QLLH\backend`
-- Frontend (Angular 22 + Tailwind + Material): `d:\PMNMNC\QLLH\frontend`
-- Công cụ kiểm tra & AI Harness: `d:\PMNMNC\QLLH\tools`
+**Dự án:** Hệ thống Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
+**Nhánh làm việc:** `develop`  
+**Vị trí mã nguồn (tương đối từ thư mục gốc repo):**
+- Backend (Laravel 13 + PHP 8.4 + Nginx/PHP-FPM + Redis): `backend/`
+- Frontend (Angular 22 + Tailwind + Material): `frontend/`
+- Công cụ kiểm tra, LoadTest k6 & AI Harness: `tools/`
 
 ---
 
@@ -22,21 +22,24 @@ QLLH/
 │   │   ├── Policies/
 │   │   └── Services/
 │   ├── database/
-│   │   ├── migrations/          # Lịch sử 47 migration tạo & nâng cấp 33 bảng MySQL
+│   │   ├── migrations/          # Lịch sử 50 migration (gồm 4 bảng RBAC & cột si_so_hien_tai)
 │   │   └── seeders/
+│   ├── docker/                  # Cấu hình Nginx, PHP-FPM (32 workers), OPcache
 │   ├── routes/api.php           # Khai báo toàn bộ REST API endpoints
-│   └── tests/Feature/           # Bộ kiểm thử PHPUnit
+│   └── tests/Feature/           # Bộ kiểm thử PHPUnit (RBAC, Xếp lịch thi 5000 SV, ĐKHP chịu tải...)
 ├── frontend/                    # Angular 22 SPA
-│   ├── public/images/           # Hình nền SVG cho 3 cổng đăng nhập
+│   ├── public/images/           # Hình nền & nhận diện thương hiệu
 │   └── src/app/
 │       ├── core/                # Auth, Interceptor, Services, Mock Registry, Layout
-│       ├── shared/ui/           # UI components dùng chung (app-chon-tim-kiem, app-pagination, ...)
-│       ├── features/            # Các màn hình theo phân hệ (auth, dashboard, dao-tao, hoc-vu, thong-bao, he-thong)
+│       ├── shared/              # UI components dùng chung, pipes, directive *appCoQuyen
+│       ├── features/            # Các màn hình theo phân hệ (auth, dashboard, dao-tao, hoc-vu, thong-bao, he-thong/phan-quyen)
 │       └── routes/              # Phân chia routes theo nhóm nghiệp vụ
 ├── docs/
-│   ├── 00-index.md ...          # Tài liệu đặc tả gốc của dự án
-│   └── tai-lieu-thiet-ke/       # Bộ tài liệu Phân tích & Thiết kế hệ thống hoàn chỉnh (.md & .drawio)
+│   ├── 00-index.md ... 15-*.md  # Tài liệu đặc tả & kiến trúc v2.0 của dự án
+│   └── tai-lieu-thiet-ke/       # Bộ tài liệu Phân tích & Thiết kế hệ thống (.md & .drawio)
 └── tools/
+    ├── k6/                      # Script k6 smoke.js & load.js
+    ├── load-test/               # Script k6 enroll-stress.js (stress test ĐKHP chịu tải)
     ├── qllh-context.ps1         # Script nạp ngữ cảnh module
     └── qllh-gate.ps1            # Cổng kiểm thử tự động (Pint, PHPUnit, ng build, Vitest)
 ```
@@ -70,9 +73,11 @@ QLLH/
 Repo có sẵn profile `backend/.env.local-docker` trỏ MySQL 8.4 trong Docker (host `127.0.0.1:3307`, DB `QLLopHoc`, user `qllh_user`) và `docker-compose.staging.yml` định nghĩa service `mysql`.
 
 ```powershell
-docker compose -f docker-compose.staging.yml up -d mysql
-Copy-Item D:\PMNMNC\QLLH\backend\.env.local-docker D:\PMNMNC\QLLH\backend\.env
-cd D:\PMNMNC\QLLH\backend
+docker compose -f docker-compose.staging.yml up -d --build
+# Hoặc chỉ bật MySQL + Redis để dev local:
+docker compose -f docker-compose.staging.yml up -d mysql redis
+Copy-Item backend\.env.local-docker backend\.env
+cd backend
 php artisan config:clear
 php -d memory_limit=512M artisan migrate:fresh --seed --force
 ```
@@ -102,14 +107,23 @@ npx ng test --watch=false # 83 file spec Vitest
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/qllh-gate.ps1 -Target all
 ```
 
-### Kiểm thử API & tải
+### Kiểm thử API & tải (k6)
 
-- **Postman:** `docs/postman/QLLH.postman_collection.json` — chạy Newman **268 request / 475 assertion / 512 test-script, 0 fail** (2026-12-13). Collection tự lưu token, tự khôi phục mật khẩu demo và dùng fixture duy nhất; các ca phụ thuộc dữ liệu đặc biệt tự skip có log.
-- **k6:** script tại `tools/k6/smoke.js` và `tools/k6/load.js`. Smoke 4/4 pass, p95 1,01 s; load 1 req/s p95 859 ms; load 5 req/s p95 17,87 s vì `php artisan serve` đơn luồng (xem `docs/09` §12.4).
+- **Postman:** `docs/postman/QLLH.postman_collection.json` — chạy Newman **268 request / 475 assertion / 512 test-script, 0 fail**.
+- **k6 Cơ bản:** `tools/k6/smoke.js` và `tools/k6/load.js`.
+- **k6 Stress Test ĐKHP (trên Docker Staging):**
+  ```powershell
+  docker exec qllh-staging-backend php artisan qllh:chuan-bi-tai-dkhp --so-sv=200 --si-so=50 --output=/tmp/k6-enroll.json
+  docker cp qllh-staging-backend:/tmp/k6-enroll.json ./k6-enroll.json
+  k6 run -e BASE_URL=http://127.0.0.1:8000 -e DATA_FILE=./k6-enroll.json tools/load-test/enroll-stress.js
+  docker exec qllh-staging-backend php artisan qllh:chuan-bi-tai-dkhp --cleanup
+  ```
 
-### Miền triển khai (2026-12-13)
+### Miền triển khai & Upstash Redis (v2.0)
 
 - Frontend: `https://classroom-hub.nhom4.workers.dev` (Cloudflare Workers; `frontend/wrangler.jsonc` đặt `name: classroom-hub`).
-- Backend: `https://qllh-backend.onrender.com` (Render; `frontend/src/environments/environment.prod.ts` trỏ tới `/api` của miền này).
-- Render phải đặt `CORS_ALLOWED_ORIGINS=https://classroom-hub.nhom4.workers.dev` (đúng origin, không có dấu `/` cuối) rồi redeploy. Kiểm tra bằng preflight:
-  `curl -i -X OPTIONS https://qllh-backend.onrender.com/api/auth/login -H "Origin: https://classroom-hub.nhom4.workers.dev" -H "Access-Control-Request-Method: POST"` — header `Access-Control-Allow-Origin` phải trả đúng miền mới.
+- Backend: `https://qllh-backend.onrender.com` (Render Docker; `render.yaml`).
+- Upstash Redis (TLS): đặt `CACHE_STORE=redis`, `REDIS_CLIENT=phpredis`, `REDIS_SCHEME=tls`, `REDIS_USERNAME=default`, `REDIS_CACHE_DB=0` (bắt buộc vì Upstash chỉ hỗ trợ DB `0`), `REDIS_HOST`, `REDIS_PORT=6379`, `REDIS_PASSWORD`.
+- Render đặt `CORS_ALLOWED_ORIGINS=https://classroom-hub.nhom4.workers.dev` (không có dấu `/` cuối).
+
+> **Lưu ý file sơ đồ `.drawio`:** Các file `01_ERD.drawio`, `03_Web_API_Architecture.drawio`, `07_Class_Diagram.drawio` giữ nguyên cấu trúc vẽ trước PR #5; khi xuất hình đưa vào báo cáo cần mở Draw.io vẽ bổ sung 4 bảng RBAC, tầng Redis Cache, PHP-FPM và `XepLichThiTuDongService` đối chiếu theo `docs/09-kien-truc-he-thong.md` §2 & §13.

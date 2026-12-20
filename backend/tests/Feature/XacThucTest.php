@@ -391,6 +391,33 @@ class XacThucTest extends TestCase
             ->assertJsonPath('ma_loi', 'TOO_MANY_REQUESTS');
     }
 
+    public function test_rate_limit_api_tach_bucket_theo_tai_khoan_sanctum_khi_chung_ip(): void
+    {
+        config(['rate_limit.api_per_minute' => 2]);
+
+        $sv1 = SinhVien::factory()->create(['trang_thai' => true]);
+        $sv2 = SinhVien::factory()->create(['trang_thai' => true]);
+        $token1 = $sv1->user->createToken('k6-sv1')->plainTextToken;
+        $token2 = $sv2->user->createToken('k6-sv2')->plainTextToken;
+
+        // SV1 dùng hết hạn mức 2 request/phút trên IP 127.0.0.1.
+        $this->withHeader('Authorization', 'Bearer '.$token1)->getJson('/api/auth/me')->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$token1)->getJson('/api/auth/me')->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$token1)
+            ->getJson('/api/auth/me')
+            ->assertStatus(429)
+            ->assertJsonPath('ma_loi', 'TOO_MANY_REQUESTS');
+
+        // SV2 gửi request từ CÙNG IP 127.0.0.1 nhưng có Bearer token riêng → vẫn đi qua 200 OK.
+        // Trong PHPUnit nhiều request chạy chung 1 container nên cần xóa cache guard giữa 2 user.
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', 'Bearer '.$token2)
+            ->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.id', $sv2->user_id);
+    }
+
     public function test_dang_nhap_sai_cong_vai_tro_bi_chan_403_role_mismatch(): void
     {
         $this->taoNguoiDung(User::ADMIN, ['email' => 'admin@example.com']);

@@ -47,11 +47,15 @@ services:
       - key: RUN_SEED
         value: "false" # DB Aiven đã có dữ liệu sẵn, giữ false để không seed đè
       - key: CACHE_STORE
-        value: database # Đổi thành redis khi nối Upstash Redis (REDIS_SCHEME=tls)
+        value: redis # Đã bật Upstash Redis (TLS, DB 0). Tự fallback về DB nếu thiếu cấu hình Redis
       - key: REDIS_CLIENT
         value: phpredis
       - key: REDIS_SCHEME
         value: tls
+      - key: REDIS_USERNAME
+        value: default
+      - key: REDIS_CACHE_DB
+        value: "0" # Bắt buộc = 0 vì Upstash Redis chỉ hỗ trợ DB 0 (không hỗ trợ SELECT 1)
       - key: REDIS_HOST
         sync: false
       - key: REDIS_PORT

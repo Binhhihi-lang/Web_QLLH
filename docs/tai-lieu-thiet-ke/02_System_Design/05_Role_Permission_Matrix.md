@@ -1,33 +1,25 @@
 # 05 — MA TRẬN PHÂN QUYỀN & BẢO MẬT (ROLE & PERMISSION MATRIX)
 
-**Hệ thống:** Quản lý Lớp học (QLLH)  
-**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập theo vai trò**, **(2) Middleware tuyến API (`auth:sanctum`, `doi.mat.khau`, `vai.tro`)**, **(3) Laravel Policies + `Gate::before`**, **(4) Ràng buộc khóa Học kỳ `CLOSED`**, và **(5) Frontend Route Guards (`authGuard`, `roleGuard`, `mustChangePasswordGuard`, `guestGuard`)**.
+**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
+**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập hợp nhất `/dang-nhap`**, **(2) Middleware tuyến API (`throttle:api`, `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau`, `quyen:<ma_quyen>` / `vai.tro`)**, **(3) RBAC 4 bảng (`roles`, `permissions`, `role_permission`, `user_role`) + Redis Cache quyền**, **(4) Laravel Policies + Data Scope theo `khoa_id` + `Gate::before`**, **(5) Ràng buộc khóa Học kỳ `CLOSED`**, và **(6) Frontend Route Guards (`authGuard`, `roleGuard`, `permissionGuard`, `mustChangePasswordGuard`, `guestGuard`) + directive `*appCoQuyen`**.
 
 ---
 
-## 1. Phân quyền Cổng đăng nhập & Tuyến Frontend
+## 1. Phân quyền Tuyến Frontend & 6 Vai trò RBAC
 
-| Tuyến Frontend | Chức năng | `ADMIN` | `GIANG_VIEN` | `SINH_VIEN` | Guard / Ghi chú |
-|---|---|---|---|---|---|
-| `/dang-nhap/sinh-vien` | Cổng đăng nhập Sinh viên | Chặn (`ROLE_MISMATCH`) | Chặn (`ROLE_MISMATCH`) | Hợp lệ | `guestGuard`, `vaiTroCong = 'SINH_VIEN'` |
-| `/dang-nhap/giang-vien` | Cổng đăng nhập Giảng viên | Chặn (`ROLE_MISMATCH`) | Hợp lệ | Chặn (`ROLE_MISMATCH`) | `guestGuard`, `vaiTroCong = 'GIANG_VIEN'` |
-| `/dang-nhap/admin` | Cổng đăng nhập Quản trị | Hợp lệ | Chặn (`ROLE_MISMATCH`) | Chặn (`ROLE_MISMATCH`) | `guestGuard`, `vaiTroCong = 'ADMIN'` |
-| `/doi-mat-khau` | Đổi mật khẩu | ✓ | ✓ | ✓ | `authGuard` (bắt buộc khi `must_change_password = true`) |
-| `/tai-khoan` | Hồ sơ cá nhân & Avatar | ✓ | ✓ | ✓ | `authGuard` |
-| `/thong-bao` | Thông báo có phân trang | ✓ | ✓ | ✓ | `authGuard` |
-| `/dashboard` | Dashboard theo vai trò | Admin View | Teacher View | Student View | `vaiTroCanMatch` chọn component riêng |
-| `/nguoi-dung`, `/menu`, `/cau-hinh`, `/thung-rac`, `/nhat-ky` | Quản trị Hệ thống | ✓ | ✗ | ✗ | `roleGuard(['ADMIN'])` |
-| `/sinh-vien`, `/lop-hanh-chinh` | Danh sách Sinh viên / Lớp HC | Toàn bộ | Lớp mình dạy | ✗ | `roleGuard(['ADMIN', 'GIANG_VIEN'])` |
-| `/giang-vien`, `/mon-hoc`, `/hoc-ky`, `/phong-hoc`, `/khoa`, `/nganh` | Danh mục Đào tạo | Toàn quyền CRUD | Chỉ xem (tùy màn) | Chỉ xem (tùy màn) | `roleGuard` + Policy |
-| `/chuong-trinh-dao-tao`, `/lop-hoc-phan/mo-theo-chuong-trinh` | CTĐT & Mở lớp theo CTĐT | ✓ | ✗ | ✗ | `roleGuard(['ADMIN'])` |
-| `/lop-hoc-phan`, `/lop-hoc-phan/:id` | Lớp học phần | Toàn bộ + Sửa/Xóa/Mở khóa | Lớp phụ trách (5 tab) | Lớp đang mở / đã ĐK (3 tab) | Tab & nút hành động lọc theo vai trò |
-| `/dang-ky` | Đăng ký học phần hộ | ✓ | ✗ | ✗ | `roleGuard(['ADMIN'])` |
-| `/dang-ky-hoc-phan`, `/dang-ky-cua-toi` | SV tự đăng ký & lịch sử ĐK | ✗ | ✗ | ✓ | `roleGuard(['SINH_VIEN'])` |
-| `/diem-danh` | Điểm danh buổi học | ✓ (Vượt hạn 7 ngày khi kỳ chưa `CLOSED`) | ✓ (Lớp phụ trách, trong 7 ngày) | ✗ | `DiemDanhPolicy` |
-| `/diem-danh-cua-toi` | Chuyên cần cá nhân | ✗ | ✗ | ✓ | `roleGuard(['SINH_VIEN'])` |
-| `/lop-hoc-phan/:id/diem`, `/diem` | Bảng điểm lớp học phần | Nhập/Chốt & **Mở khóa điểm** | Nhập/Chốt lớp dạy | ✗ | `DiemPolicy` & `LopHocPhanPolicy` |
-| `/diem-cua-toi` | Bảng điểm, GPA & CPA | ✗ | ✗ | ✓ | `roleGuard(['SINH_VIEN'])` |
-| `/lich-hoc`, `/lich-thi` | Lịch học & Lịch thi | Toàn trường + CRUD | Lịch dạy + Xem | Lịch học/thi cá nhân | Lọc query theo vai trò |
+| Tuyến Frontend | Chức năng | `ADMIN` | `PHONG_DAO_TAO` | `PHONG_KHAO_THI` | `TRUONG_KHOA` | `GIANG_VIEN` | `SINH_VIEN` | Guard / Ghi chú |
+|---|---|---|---|---|---|---|---|---|
+| `/dang-nhap` | Cổng đăng nhập hợp nhất | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `guestGuard` (URL cũ `/dang-nhap/*` redirect về đây) |
+| `/doi-mat-khau`, `/tai-khoan`, `/thong-bao` | Tài khoản & Thông báo | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `authGuard` |
+| `/dashboard` | Dashboard theo vai trò | Admin | Admin | Admin | Admin (theo Khoa) | Teacher | Student | `vaiTroCanMatch` |
+| `/phan-quyen` | Quản trị Vai trò & Ma trận quyền RBAC | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | `permissionGuard('roles.manage')` |
+| `/nguoi-dung`, `/menu`, `/cau-hinh`, `/thung-rac`, `/nhat-ky` | Quản trị Hệ thống | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | `quyen` / `roleGuard(['ADMIN'])` |
+| `/khoa`, `/nganh`, `/mon-hoc`, `/hoc-ky`, `/phong-hoc`, `/chuong-trinh-dao-tao` | Danh mục Đào tạo & CTĐT | ✓ | ✓ (CRUD) | Xem | Xem (theo Khoa) | Xem | Xem | RBAC `quyen` + Policy |
+| `/lop-hoc-phan`, `/dang-ky` | Lớp học phần & Đăng ký hộ | ✓ | ✓ | Xem | Xem (Khoa mình) | Lớp dạy | Lớp mở / đã ĐK | `LopHocPhanPolicy` (Data Scope `khoa_id`) |
+| `/lich-thi` | Xếp lịch thi thủ công & **Tự động 5.000 SV** | ✓ | Xem | ✓ (`exams.auto_schedule`) | Xem (Khoa mình) | Xem | Lịch thi cá nhân | `LichThiPolicy` + `*appCoQuyen` |
+| `/diem`, `/lop-hoc-phan/:id/diem` | Bảng điểm, Chốt & Mở khóa điểm | ✓ | Xem | ✓ (Chốt/Mở khóa) | Xem (Khoa mình) | Nhập/Chốt lớp dạy | ✗ | `DiemPolicy` + `LopHocPhanPolicy` |
+| `/diem-danh` | Điểm danh buổi học | ✓ (Vượt hạn 7 ngày) | ✗ | ✗ | ✗ | ✓ (Lớp dạy, ≤7 ngày) | ✗ | `DiemDanhPolicy` |
+| `/dang-ky-hoc-phan`, `/dang-ky-cua-toi`, `/diem-danh-cua-toi`, `/diem-cua-toi` | Nghiệp vụ Sinh viên | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | `roleGuard(['SINH_VIEN'])` |
 
 ---
 
@@ -71,6 +63,6 @@
 ## 3. Bảo mật Bổ sung
 
 - **Token Lifecycle:** Sanctum Personal Access Token hết hạn sau **7 ngày**; đăng xuất (`POST /api/auth/logout`) xóa token hiện tại khỏi `personal_access_tokens`.
-- **Rate Limiting:** limiter toàn cục `api` 120 request/phút theo user hoặc IP (`throttleApi()` trong `bootstrap/app.php`); `POST /api/auth/login` dùng limiter `dang-nhap` 5 lần/phút/IP ở production, 60 lần/phút ở môi trường khác. Bộ Newman hiện tự lưu token và chạy 268 request không bị 429.
+- **Rate Limiting:** limiter toàn cục `api` 120 request/phút theo `user('sanctum')?->id` (nếu đã xác thực Bearer token) hoặc IP (nếu chưa đăng nhập) để không chặn nhầm nhiều sinh viên dùng chung Wi-Fi/NAT trường; `POST /api/auth/login` dùng limiter `dang-nhap` 2 lớp: tài khoản (`5/phút` prod, `60/phút` non-prod) + trần IP (`100/phút` prod, `300/phút` non-prod).
 - **Ẩn dữ liệu cấu hình:** `GET /api/settings` lọc chỉ trả các khóa `diem.*` cho `GIANG_VIEN` và `SINH_VIEN`; chỉ `ADMIN` đọc/sửa đầy đủ.
 - **Menu Isolation:** `Menu::scopeHienThiCho` và FE `vaiTroDuocThayMenu` kiểm tra chặt mảng `menu.vai_tro` — `ADMIN` không tự động thấy các route riêng của `SINH_VIEN`.

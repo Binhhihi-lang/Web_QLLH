@@ -1,55 +1,72 @@
 # 09 — Kiến trúc hệ thống QLLH
 
-**Phiên bản:** 1.0 · **Ngày đo:** 2026-11-09 · **Nhánh:** `feature/dashboard-ba-vai-tro`
-> **Cập nhật 2026-12-13:** số liệu §1–§10 đo ngày 2026-11-09/26, mang tính lịch sử. Số liệu và phát hiện hiện tại nằm ở **§12**.
-**Phạm vi:** kiến trúc triển khai thực tế (đọc từ code + DB thật), không phải kiến trúc đề xuất.
-Mọi số liệu dưới đây **đo được**; cách đo ghi ở §10.
+**Phiên bản:** 2.0 · **Cập nhật gần nhất:** 2026-12-18 · **Nhánh gốc:** `develop` (sau PR #5 `450a7b7`)
+> **Lưu ý đọc tài liệu:** Phần **§1–§2** và **§13** phản ánh **kiến trúc triển khai thực tế v2.0** (đã tích hợp Nginx + PHP-FPM 32 workers + OPcache, Redis / Upstash TLS, RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV và Tối ưu chịu tải ĐKHP Phase 3). Các mục **§3–§10** giữ nguyên ảnh chụp lịch sử đo ngày 2026-11-09 và **§11–§12** là mốc cập nhật 2026-11-26 / 2026-12-13 để tiện đối chiếu quá trình tiến hóa kiến trúc khi viết báo cáo.
 
 ---
 
-## 1. Tóm tắt một trang
+## 1. Tóm tắt một trang (v2.0 — 2026-12-18)
 
-**QLLH** là hệ thống quản lý lớp học một trường: quản trị danh mục đào tạo, mở lớp học phần, đăng ký học phần, điểm danh, nhập và chốt điểm, lịch học – lịch thi, cùng ba dashboard theo vai trò.
+**QLLH** là hệ thống quản lý lớp học đại học theo học chế tín chỉ: quản trị danh mục đào tạo & CTĐT 8 kỳ, mở lớp học phần, đăng ký học phần chịu tải cao, điểm danh, nhập/chốt/mở khóa điểm, xếp lịch học – xếp lịch thi tự động cho 5.000 sinh viên, thông báo trong ứng dụng, phân quyền RBAC + Data Scope theo Khoa và dashboard theo vai trò.
 
-| Hạng mục | Số đo (2026-11-09) |
-|---|---|
-| Stack | Laravel 13 · PHP 8.3 · MySQL 8.4.11 (Aiven) · Angular 22 standalone + signals · Material 22 · Tailwind 3 |
-| Mã nguồn | **73.691 dòng** = BE 16.126 (app + routes + database) + 7.758 test + FE 49.807 (TS 38.469 · spec 8.815 · HTML 960 · CSS/SCSS 1.563) |
-| Endpoint | **136 route** API (GET 58 · POST 30 · PUT 18 · DELETE 17 · PATCH 13) |
-| Kiểm thử | PHPUnit **302** (286 pass · **4 fail** · 12 skip) · Vitest **415 / 73 file** (415 pass) |
-| Dữ liệu | **21 bảng nghiệp vụ** + 9 bảng hệ thống · 82 index thường · 22 unique · 54 khoá ngoại · 13 bảng xoá mềm |
-| Sức khoẻ | **3 việc chặn deploy** · 15 nên sửa · 5 ghi nhận. Pint **fail** 15 file · bundle initial **588,46 kB** vượt budget 500 kB · BE còn 4 test đỏ, FE xanh |
+| Hạng mục | Hiện trạng thực tế v2.0 (2026-12-18) | So với bản 1.0 (2026-11-09) |
+|---|---|---|
+| **Stack ứng dụng** | **Laravel 13 · PHP 8.4 (PHP-FPM + OPcache)** · **Nginx** · **Redis 7 / Upstash TLS** · **MySQL 8.4** · **Angular 22** (Standalone + Signals) · Material 22 · Tailwind 3 | Nâng PHP 8.3 → 8.4, bỏ `artisan serve`, thêm Nginx + PHP-FPM 32 workers + OPcache + Redis |
+| **Thành phần Backend** | **27** Controller · **23** Service · **26** Model · **6** Policy · **5** Middleware · **50** Migration | +3 Controller, +5 Service, +5 Model, +1 Policy, +1 Middleware (`CheckQuyen`), +14 Migration |
+| **Phân quyền & Bảo mật** | **RBAC 4 bảng** (`roles`, `permissions`, `role_permission`, `user_role`) + **6 vai trò** (`ADMIN`, `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA`, `GIANG_VIEN`, `SINH_VIEN`) + **Data Scope theo `khoa_id`** + **Rate limit 2 lớp** (`api` 120/phút, `dang-nhap` 5/phút prod) | Mở rộng từ 3 vai trò cứng sang RBAC động + phân quyền phạm vi Khoa |
+| **Hiệu năng & Chịu tải** | **Redis Cache** (`X-Cache: HIT/MISS`, TTL 8s/60s, tự fallback về DB) + cột `lop_hoc_phan.si_so_hien_tai` **Atomic Conditional Update** + Nginx/PHP-FPM 32 workers (`k6` Staging: **314,79 req/s**, **0** lỗi 5xx, **0** vượt sĩ số, `HIT` 98,9%) | Thay `lockForUpdate()` dài + `COUNT(*)` mỗi lần đăng ký |
+| **Thuật toán nổi bật** | **Xếp lịch thi tự động 5.000 SV** (`Bitset + DSATUR + Best-Fit Decreasing`, luồng `PREVIEW` → `APPLY`, khóa học kỳ): benchmark 5.000 SV × 120 môn chạy **67,64 ms**, **0** SV trùng giờ, **0** phòng trùng | Mới bổ sung (Phase 2) |
+| **Hạ tầng Deploy** | **Staging:** 1 file `docker-compose.staging.yml` (Nginx FE + Nginx/PHP-FPM BE + MySQL 8.4 + Redis 7). **Production Free Tier:** Cloudflare Workers (FE) + Render Docker (BE) + Aiven MySQL 8.4 + Upstash Redis (TLS) | Đã hoàn thiện cấu hình production `render.yaml` & `wrangler.jsonc` |
 
-Kết luận một câu: kiến trúc **đã ổn định và nhất quán** (route → middleware → controller mỏng → service → model, envelope thống nhất, phân quyền hai lớp), nhưng **chưa đủ điều kiện deploy** vì bản build production trỏ vào `localhost`, bộ test backend còn đỏ, và dashboard sinh viên vượt ngân sách truy vấn gấp hơn hai lần.
+Kết luận một câu: kiến trúc **đã nâng cấp hoàn chỉnh lên chuẩn production cho giai đoạn 1A (Phase 1–3)** — tách lớp sạch, có phân quyền RBAC + Data Scope, cache Redis chịu tải kèm fallback an toàn, cân bằng tải tầng worker bằng Nginx + PHP-FPM, sẵn sàng mở rộng sang Phase 4 (Redis Lua Script + Queue Worker) khi cần vượt mốc 5.000 sinh viên bấm cùng một giây.
 
 ---
 
-## 2. Sơ đồ tổng thể
+## 2. Sơ đồ kiến trúc tổng thể (v2.0)
 
 ```mermaid
 flowchart LR
-  A["Trình duyệt<br/>Chrome · Edge · Safari<br/>390 / 768 / 1440 px"]
-  B["Nginx<br/>SPA tĩnh: index.html + JS chunks<br/>gzip bật"]
-  C["Laravel 13 API<br/>PHP 8.3 · php-fpm :8000<br/>REST only, không render view"]
-  D[("MySQL 8.4.11<br/>Aiven · DB QLLopHoc<br/>cổng 26257 · TLS")]
-  E["Cloudinary<br/>ảnh đại diện"]
+  subgraph CLIENT["Tầng Khách (Client Tier)"]
+    BR["Trình duyệt Web\nAngular 22 SPA · Signals\n390 / 768 / 1440 px"]
+  end
 
-  A -->|"HTTPS 443<br/>tải SPA một lần"| B
-  B -->|"HTML / JS / CSS"| A
-  A -->|"HTTPS 443 · /api/*<br/>JSON · Authorization: Bearer Sanctum"| C
-  C -->|"PDO over TLS<br/>:26257"| D
-  C -.->|"HTTPS · upload/xoá avatar"| E
+  subgraph EDGE["Tầng Biên & Reverse Proxy"]
+    FE["Static Hosting / Reverse Proxy\nProduction: Cloudflare Workers\nStaging: Nginx :4200 (/api -> backend)"]
+    NGX["Nginx Reverse Proxy (:8000)\nGzip · FastCGI Buffer\nPhân tải request -> PHP-FPM pool"]
+  end
+
+  subgraph APP["Tầng Ứng dụng (Laravel 13 · PHP 8.4)"]
+    FPM["PHP-FPM Pool (32 workers)\nOPcache bật · max_requests=500"]
+    MW["Chuỗi Bảo vệ API\nRate Limit 2 lớp -> auth:sanctum\n-> tai.khoan.hoat.dong -> doi.mat.khau\n-> RBAC CheckQuyen + Policy Data Scope"]
+    SVC["23 Domain Services\nĐKHP Atomic Update · Cache Service\nXếp lịch thi Bitset+DSATUR · Điểm/Điểm danh"]
+  end
+
+  subgraph DATA["Tầng Dữ liệu & Dịch vụ ngoài"]
+    REDIS[("Redis 7 (Staging)\nUpstash Redis TLS (Prod)\nCache lớp mở 8s · Metadata 60s\nCache quyền RBAC 10m · Fallback an toàn")]
+    MYSQL[("MySQL 8.4 InnoDB\nAiven TLS (:26257) / Docker (:3307)\n26+ bảng · Atomic Update · FK & Unique")]
+    CLD["Cloudinary\nLưu trữ ảnh đại diện"]
+  end
+
+  BR -->|"HTTPS 443\nTải SPA tĩnh"| FE
+  BR -->|"HTTPS /api/*\nJSON + Bearer Sanctum"| NGX
+  FE -.->|"Staging: proxy_pass /api/*"| NGX
+  NGX -->|"FastCGI 127.0.0.1:9000\nĐiều phối 32 workers"| FPM
+  FPM --> MW --> SVC
+  SVC -->|"phpredis (tcp / tls)\nX-Cache HIT/MISS"| REDIS
+  SVC -->|"PDO over TLS / TCP\nTransaction + Atomic Update"| MYSQL
+  SVC -.->|"HTTPS API"| CLD
 ```
 
-| Chặng | Giao thức | Cổng | Xác thực |
-|---|---|---|---|
-| Trình duyệt → Nginx | HTTPS | 443 (staging: 80 trong `nginx.staging.conf`) | Không (tài nguyên tĩnh công khai) |
-| Nginx → Laravel | HTTP nội bộ Docker, `proxy_pass http://backend:8000` | 8000 | Không (tin cậy trong mạng compose) |
-| Trình duyệt → Laravel | HTTPS `/api/*` | 443 qua proxy | **Bearer token Sanctum**, hạn 7 ngày (`config/sanctum.php:53`), lưu `localStorage` khoá `qllh_access_token` |
-| Laravel → MySQL | MySQL protocol qua TLS | 26257 | `avnadmin` + mật khẩu trong `backend/.env` |
-| Laravel → Cloudinary | HTTPS | 443 | API key trong `config/cloudinary.php` |
+### Bảng giao tiếp các chặng kết nối
 
-> **Điểm cần biết:** repo chưa nối được chặng "trình duyệt → Laravel" ở môi trường production, vì bản build đang nhúng `http://localhost:8000/api` (xem phát hiện **P1**). Sơ đồ trên là kiến trúc **đúng thiết kế**; bản build hiện tại chưa đạt.
+| Chặng | Giao thức | Cổng | Xác thực & Bảo vệ | Ghi chú triển khai |
+|---|---|---|---|---|
+| **Trình duyệt → Edge FE** | HTTPS (Prod) / HTTP (Staging) | 443 / 4200 | Tài nguyên tĩnh công khai | Prod dùng Cloudflare Workers ([wrangler.jsonc](../frontend/wrangler.jsonc)); Staging dùng [nginx.staging.conf](../nginx.staging.conf) |
+| **Trình duyệt → Nginx BE** | HTTPS `/api/*` | 443 (Render) / 8000 (Docker) | **Bearer Sanctum** (hạn 7 ngày) + **Rate Limit** (`120 req/phút/user`, login `5/phút` prod) | Production đi trực tiếp `https://<render-app>/api/*` qua CORS (`CORS_ALLOWED_ORIGINS`); Staging đi qua proxy `/api/` của Nginx FE |
+| **Nginx BE → PHP-FPM** | FastCGI nội bộ container | `127.0.0.1:9000` | Tin cậy nội bộ container | Phân tải đồng thời tới tối đa **32 PHP-FPM workers** (`pm = dynamic`, `OPcache` 128 MB) — xem [php-fpm-pool.conf](../backend/docker/php-fpm-pool.conf) |
+| **Laravel → Redis** | `phpredis` (TCP Staging / **TLS Upstash**) | 6379 | Password + ACL `default` (Upstash) | **Lưu ý Upstash:** chỉ hỗ trợ DB `0` → bắt buộc cấu hình `REDIS_CACHE_DB=0`, `REDIS_SCHEME=tls`, `REDIS_USERNAME=default`. Khi Redis lỗi, `CacheLopHocPhanService` tự fallback về DB (`X-Cache: MISS`) |
+| **Laravel → MySQL 8.4** | PDO MySQL qua TLS (Aiven) / TCP (Docker) | 26257 (Aiven) / 3307 (Docker) | User/Password trong `.env` / Render Env | InnoDB, `utf8mb4_0900_ai_ci`, `max_connections=300` (Staging) |
+| **Laravel → Cloudinary** | HTTPS | 443 | API Key/Secret (`CLOUDINARY_*`) | Tùy chọn; nếu chưa cấu hình chỉ trả `503 UPLOAD_NOT_CONFIGURED` ở endpoint upload avatar |
 
 ---
 
@@ -944,4 +961,141 @@ Script: `tools/k6/smoke.js`, `tools/k6/load.js` (dùng 3 tài khoản ADMIN đ�
 Kết luận: ở 1 req/s độ trễ dưới 1 s; từ 5 req/s server dev đơn luồng bão hòa và p95 tăng vọt. Đây là bằng chứng định lượng cho khuyến nghị production dùng PHP-FPM + nginx (hoặc Octane) thay `php artisan serve`.
 
 ---
+
+## 13. Kiến trúc Nâng cấp v2.0 (2026-12-14 → 2026-12-18)
+
+Từ PR #5 (`450a7b7`), hệ thống QLLH đã hoàn tất **Phase 1–3** trong [15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md](15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md), nâng cấp đồng bộ từ tầng runtime/hạ tầng đến phân quyền, thuật toán xếp lịch thi và khả năng chịu tải ĐKHP.
+
+### 13.1. Kiến trúc Runtime, Reverse Proxy & Cân bằng tải Worker
+
+Thay cho `php artisan serve` đơn luồng (bão hòa từ 5 req/s ở §12.4), container Backend ([backend/Dockerfile](../backend/Dockerfile)) chạy mô hình **Nginx + PHP-FPM Multi-Worker + OPcache + `phpredis`**:
+
+| Thành phần | Cấu hình thực tế | Vai trò kiến trúc |
+|---|---|---|
+| **Nginx Reverse Proxy** (`backend/docker/nginx.conf.template`) | `gzip on` (≥ 1 KB), `client_max_body_size 10m`, `fastcgi_pass 127.0.0.1:9000`, `fastcgi_read_timeout 60s` | Tiếp nhận kết nối đồng thời lớn, nén JSON, phân phối request xuống pool PHP-FPM |
+| **PHP-FPM Worker Pool** (`backend/docker/php-fpm-pool.conf`) | `pm = dynamic`, `pm.max_children = 32`, `start_servers = 6`, `min_spare = 4`, `max_spare = 12`, `max_requests = 500` | Xử lý song song tối đa 32 request PHP cùng lúc; tự tái chế worker sau 500 request chống rò rỉ bộ nhớ |
+| **PHP OPcache** (`backend/docker/opcache.ini`) | `memory_consumption = 128 MB`, `max_accelerated_files = 20000`, `validate_timestamps = 0` | Nạp sẵn bytecode PHP trong RAM, bỏ chi phí biên dịch lại file trên mỗi request |
+| **Laravel Boot Cache** (`backend/docker-entrypoint.sh`) | Tự chạy `migrate --force`, `config:cache`, `route:cache` ở `production`/`staging` | Giảm thời gian khởi tạo framework cho mỗi request API |
+| **MySQL 8.4 Staging** (`docker-compose.staging.yml`) | `utf8mb4_0900_ai_ci`, `sql-require-primary-key=ON`, `max-connections=300` | Đáp ứng burst đồng thời từ 32 PHP-FPM workers mà không cạn connection pool |
+
+> **Ghi chú về Load Balancing:** Hiện tại cân bằng tải đang thực hiện ở **tầng worker nội bộ container** (Nginx phân tải sang 32 PHP-FPM workers). Khi cần mở rộng ngang (Horizontal Scaling) nhiều node Backend, chỉ cần đặt Load Balancer (Nginx upstream / Cloudflare / Railway / Caddy) phía trước nhiều container Backend cùng nối chung 1 cụm MySQL + 1 cụm Redis vì toàn bộ API là **Stateless** (Bearer token + Redis cache dùng chung).
+
+### 13.2. Kiến trúc Cache Redis & Tích hợp Upstash TLS
+
+Tầng cache tập trung tại [CacheLopHocPhanService.php](../backend/app/Services/CacheLopHocPhanService.php) và cache quyền RBAC tại `User::danhSachQuyen()`:
+
+```mermaid
+flowchart TD
+  REQ["Request API\nGET /api/sections hoặc kiểm tra quyền RBAC"] --> TRY{"Đọc Redis Cache\n(phpredis tcp/tls)"}
+  TRY -->|"Tìm thấy key"| HIT["Trả kết quả ngay\nHeader X-Cache: HIT"]
+  TRY -->|"Không có key"| MISS["Truy vấn MySQL"]
+  MISS --> WRITE["Ghi ngược vào Redis\n(Sections 8s · Metadata 60s · Quyền 10m)"]
+  WRITE --> RES_M["Trả kết quả\nHeader X-Cache: MISS"]
+  TRY -->|"Redis mất kết nối / lỗi mạng"| FB["Bắt Throwable — Fallback an toàn\nTruy vấn MySQL trực tiếp, không trả 500"]
+  FB --> RES_M
+  MUT["Thao tác ghi: ĐKHP · Hủy ĐK · Sửa lớp · Đổi quyền"] --> INV["Invalidate cache liên quan\n(tăng version key / xóa key quyền)"]
+```
+
+- **Các nhóm dữ liệu đang cache trên Redis:**
+  1. Danh sách lớp học phần mở (`GET /api/sections`, `GET /api/options/sections`): TTL `SECTIONS_CACHE_TTL=8` giây, tự invalidate ngay khi có đăng ký/hủy/sửa/hủy lớp.
+  2. Metadata buổi học của lớp (`qllh:lop:{id}:buoi_hoc`) và môn trong CTĐT (`qllh:ctdt:{hash}`): TTL `METADATA_CACHE_TTL=60` giây.
+  3. Tập mã quyền RBAC của từng người dùng (`user:{id}:permissions`): TTL 10 phút, tự xóa khi Admin thay đổi vai trò hoặc ma trận quyền.
+- **Lưu ý quan trọng khi nối Upstash Redis trên Render:**
+  - `backend/config/cache.php` dùng connection `cache`, trong khi `backend/config/database.php` đặt mặc định `REDIS_CACHE_DB=1`. **Upstash Redis chỉ hỗ trợ DB `0` (`SELECT 0`)**, nên trên Render **bắt buộc** khai báo thêm `REDIS_CACHE_DB=0`, `REDIS_USERNAME=default`, `REDIS_SCHEME=tls` và chuyển `CACHE_STORE=redis`.
+  - Vì cơ chế fallback an toàn không làm API lỗi 500 khi sai cấu hình Redis, cần xác nhận kết nối Upstash thành công bằng cách gọi `GET /api/sections?...` 2 lần trong 8 giây và kiểm tra lần 2 trả header **`X-Cache: HIT`**.
+
+### 13.3. Kiến trúc Phân quyền RBAC & Data Scope theo Khoa
+
+Mở rộng tương thích ngược 100% từ cột `users.vai_tro` cũ:
+- **4 bảng mới** (`2026_12_14_000100_create_rbac_tables.php`): `roles`, `permissions`, `role_permission`, `user_role` (có cột `khoa_id` nullable để giới hạn phạm vi dữ liệu theo Khoa).
+- **6 vai trò chuẩn** (`RbacSeeder`): `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (3 vai trò hệ thống gốc) + `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` (3 vai trò vận hành).
+- **Chuỗi kiểm soát quyền 3 lớp:**
+  1. Middleware `quyen:<ma_quyen>` ([CheckQuyen.php](../backend/app/Http/Middleware/CheckQuyen.php)) đọc quyền từ Redis Cache → chặn `403` ngay ở cổng route.
+  2. Policy + `Gate::before` (cho `ADMIN`) kiểm tra quyền sở hữu đối tượng và **Data Scope theo `khoa_id`** (ví dụ `TRUONG_KHOA` chỉ xem lớp/điểm thuộc khoa mình).
+  3. Frontend đồng bộ mảng `quyen: string[]` từ `/api/auth/login` và `/api/auth/me`, dùng directive `*appCoQuyen` ([co-quyen.directive.ts](../frontend/src/app/shared/directives/co-quyen.directive.ts)) và màn quản trị `/phan-quyen` ([phan-quyen.ts](../frontend/src/app/features/he-thong/phan-quyen/phan-quyen.ts)).
+
+### 13.4. Kiến trúc Xếp lịch thi tự động 5.000 Sinh viên
+
+Triển khai tại [XepLichThiTuDongService.php](../backend/app/Services/XepLichThiTuDongService.php) + khóa học kỳ tại `QuanLyLichThiService`:
+1. **Khóa mức Học kỳ (`HocKy::lockForUpdate()`):** chặn hoàn toàn race condition khi 2 cán bộ khảo thí cùng xếp lịch 2 môn ở 2 phòng khác nhau tại cùng thời điểm.
+2. **Nén Bitset (`625 bytes/môn` cho 5.000 SV):** dựng đồ thị xung đột bằng phép `Bitwise AND` trong RAM thay vì SQL `JOIN`.
+3. **Tô màu đồ thị DSATUR + Best-Fit Decreasing:** đảm bảo ràng buộc cứng (**0 SV trùng giờ thi**, **0 phòng trùng ca**, **0 trùng buổi học**) và ràng buộc mềm (giảm thi 2 môn/ngày), tự tách nhiều phòng cùng ca nếu lớp đông vượt sức chứa phòng lớn nhất.
+4. **Luồng `PREVIEW` → `APPLY`:** cho xem trước kết quả và thống kê trước khi ghi toàn bộ trong 1 transaction.
+5. **Số đo thực tế:** Benchmark **5.000 SV × 120 môn** (30.000 đăng ký, 319 ca/phòng) đạt **120/120 môn**, **0 SV trùng giờ**, **0 phòng trùng** trong **67,64 ms**; API `PREVIEW` trên Staging kỳ `2026-2` đạt `200 OK` trong **46 ms** (36/36 môn).
+
+### 13.5. Kiến trúc Đăng ký học phần chịu tải (Phase 3 hiện tại & định hướng Phase 4)
+
+| Giai đoạn | Cơ chế chống vượt sĩ số & đọc danh sách | Năng lực & Số đo thực tế | Trạng thái |
+|---|---|---|---|
+| **Trước nâng cấp** | `php artisan serve` + `lockForUpdate()` suốt ~15 câu SQL + `COUNT(*)` | Bão hòa từ **5 req/s** (`p95 = 17,87 s`) | Đã thay thế |
+| **Phase 3 (Hiện tại — 1A)** | Nginx + PHP-FPM 32 workers + **Redis Cache** (`X-Cache`) + cột `si_so_hien_tai` **Atomic Conditional Update** + Rate Limit tách theo `user('sanctum')` | Đo thực tế k6 `enroll-stress.js` trên Docker Staging (2026-12-18, cùng 1 IP ảo, 20 VU duyệt lớp + burst ĐKHP vào lớp 50 chỗ): **200 VU** → `409,09 req/s`, `browse p95 = 73,04 ms`, `enroll p95 = 1,07 s`, `HIT 99,55%`; **500 VU** → `332,35 req/s`, `enroll p95 = 1,77 s`, `HIT 98,62%`; **1.000 VU** → `347,15 req/s`, `50` HTTP `201`, `950` HTTP `409`, `0` lỗi `429`/`5xx`, `browse p95 = 127,77 ms`, `enroll p95 = 3,00 s`, `HIT 98,83%`, MySQL khớp tuyệt đối `si_so_hien_tai = 50` & `active_rows = 50` | **Đã hoàn thành & kiểm chứng 1.000 VU** |
+| **Phase 4 (Định hướng — 1B)** | **Redis Lua Script** giữ slot nguyên tử trong RAM (`< 1 ms`, trả `202 Accepted`) + **Laravel Queue Worker** ghi MySQL bất đồng bộ & hoàn slot nếu trùng lịch | Mục tiêu **> 5.000 SV bấm cùng 1 giây**, `p(95) < 500 ms` | Chưa triển khai (mở rộng tương lai) |
+
+### 13.6. Kiểm kê thành phần Backend thực tế (đo 2026-12-18)
+
+| Thành phần | Số lượng | Thành phần mới bổ sung từ v1.0 → v2.0 |
+|---|---:|---|
+| **Controller API** | **27** | `ChuongTrinhDaoTaoController`, `PhanQuyenController`, `ThongBaoController` |
+| **Service** | **23** | `CacheLopHocPhanService`, `QuanLyChuongTrinhService`, `QuanLyPhanQuyenService`, `ThongBaoService`, `XepLichThiTuDongService` |
+| **Eloquent Model** | **26** | `ChuongTrinhDaoTao`, `ChuongTrinhMon`, `Role`, `Permission`, `UserRole` |
+| **Policy** | **6** | Bổ sung `LichThiPolicy` (và cập nhật Data Scope theo Khoa trên `LopHocPhanPolicy`, `LichThiPolicy`) |
+| **Middleware** | **5** | Bổ sung `CheckQuyen` (`quyen:...`) và kích hoạt `CheckTaiKhoanHoatDong` |
+| **Migration** | **50** | Bổ sung CTĐT, thông báo, loại học phần, backfill ngày nhập điểm, 4 bảng RBAC, cột `si_so_hien_tai` |
+| **Artisan Command (Load/Ops)** | **2** | `qllh:chuan-bi-tai-dkhp` (tạo/dọn fixture stress test k6), `qllh:dong-bo-si-so-lop` (đối soát `si_so_hien_tai`) |
+
+### 13.7. Sơ đồ luồng triển khai thực tế (Cloud vs Docker Compose / VPS)
+
+Dự án có **2 mô hình triển khai** với vai trò Nginx và Docker khác nhau rõ rệt:
+
+#### Cách 1: Cloud tách rời (Production Free Tier — Cloudflare Workers + Render)
+
+FE và BE nằm ở **2 nền tảng/tên miền khác nhau**. **Không có Nginx ở FE**; trình duyệt gọi thẳng URL Backend trên Render (cần cấu hình `CORS_ALLOWED_ORIGINS` ở BE và `environment.apiBaseUrl` ở FE).
+
+```mermaid
+flowchart LR
+  B["Trình duyệt người dùng"] -->|"Tải HTML, JS, CSS (SPA tĩnh)"| CF["Cloudflare Workers (FE)\nclassroom-hub.nhom4.workers.dev"]
+  B -->|"Gọi thẳng /api/* (CORS)\nhttps://qllh-backend.onrender.com"| R["Render (HTTPS)\nDocker runtime (backend/Dockerfile)"]
+  subgraph BE_CLOUD["Container Backend trên Render"]
+    NB1["Nginx thứ 2 (Backend)\nnginx.conf.template"] -->|"fastcgi_pass 127.0.0.1:9000"| PHP1["PHP-FPM 32 workers\nLaravel 13 + OPcache"]
+  end
+  R --> NB1
+  PHP1 -->|"PDO TLS :26257"| AIVEN[("Aiven MySQL 8.4")]
+  PHP1 -->|"phpredis TLS DB 0"| UPSTASH[("Upstash Redis")]
+  PHP1 -.->|"HTTPS (tùy chọn)"| CLD1["Cloudinary"]
+```
+
+- **Vì sao cách 1 vẫn cần Docker cho Backend?** Render không có sẵn runtime PHP native, nên bắt buộc dùng `runtime: docker` ([render.yaml](../render.yaml)) để đóng gói trọn bộ `php:8.4-fpm-alpine`, Composer, extension (`pdo_mysql`, `redis`, `opcache`, `gd`, `zip`, `mbstring`, `pcntl`, `bcmath`), Nginx và PHP-FPM từ [backend/Dockerfile](../backend/Dockerfile) — đồng nhất môi trường với máy local/staging.
+
+#### Cách 2: Docker Compose trọn gói (Staging Local / VPS)
+
+Cả **4 thành phần** chạy chung **1 mạng nội bộ Docker** ([docker-compose.staging.yml](../docker-compose.staging.yml)). Lúc này **Nginx ở FE** đóng vai trò **Reverse Proxy** chuyển `/api/*` sang `http://backend:8000`, nên FE chỉ gọi đường dẫn tương đối `/api/*` và **không cần CORS**.
+
+```mermaid
+flowchart LR
+  B["Trình duyệt người dùng"] -->|"HTTP :4200 (Staging)\nhoặc HTTPS :443 (VPS)"| NF["Nginx thứ 1 (Frontend)\nfrontend/nginx.conf"]
+  subgraph DOCKER_NET["Mạng nội bộ Docker Compose"]
+    NF -->|"File tĩnh .html, .js, .css\nSPA fallback -> index.html"| DIST["Thư mục build Angular"]
+    NF -->|"Reverse Proxy /api/*\nhttp://backend:8000"| NB2["Nginx thứ 2 (Backend)\nnginx.conf.template"]
+    NB2 -->|"fastcgi_pass 127.0.0.1:9000"| PHP2["PHP-FPM 32 workers\nLaravel 13 + OPcache"]
+    PHP2 -->|"TCP :3306"| MYSQL2[("MySQL 8.4\n(mysql_staging_data)")]
+    PHP2 -->|"TCP :6379"| REDIS2[("Redis 7")]
+  end
+```
+
+- **Lưu ý cổng `8000:8000` khi lên VPS:** Ở staging local có mở `ports: "8000:8000"` để tiện test/debug API trực tiếp (vd Postman). Khi triển khai lên **VPS production**, nên **bỏ map cổng `8000` (cũng như MySQL `3307` và Redis `6379`) ra ngoài Internet** — chỉ mở cổng `80`/`443` ở cửa trước Nginx; bên trong mạng Docker, Nginx FE vẫn gọi được `http://backend:8000` bình thường.
+
+#### Bảng so sánh nhanh 2 mô hình
+
+| Tiêu chí | Cách 1: Cloud tách rời (Render + Workers) | Cách 2: Docker Compose (Staging / VPS) |
+|---|---|---|
+| **Phục vụ file tĩnh FE** | Cloudflare Workers (`wrangler.jsonc`) | Container Nginx Frontend (`frontend/nginx.conf`) |
+| **Reverse Proxy `/api/*`** | Không có (FE gọi thẳng URL Render) | Nginx FE chuyển tiếp `/api/*` → `http://backend:8000` |
+| **Nginx Backend + PHP-FPM** | Có (trong container Docker trên Render) | Có (trong container `backend`) |
+| **Cấu hình CORS** | Bắt buộc (`CORS_ALLOWED_ORIGINS`) | Không cần (cùng origin với trình duyệt) |
+| **Phạm vi dùng Docker** | Chỉ đóng gói **Backend** | Đóng gói cả **4 service** (FE, BE, MySQL, Redis) |
+| **Database & Redis** | Aiven MySQL (TLS) + Upstash Redis (TLS, DB `0`) | Container MySQL 8.4 + Redis 7 trong mạng Docker |
+| **Cập nhật code** | Push Git tự deploy (`autoDeploy: true`) | Build lại service đổi (`docker compose up -d --build <service>`) |
+
+---
+
 

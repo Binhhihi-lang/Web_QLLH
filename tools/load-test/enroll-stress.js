@@ -40,7 +40,7 @@ export const options = {
 };
 
 export function browseSections() {
-  const token = payload.tokens[0];
+  const token = payload.tokens[(__VU - 1) % payload.tokens.length];
   const res = http.get(
     `${BASE_URL}/api/sections?hoc_ky_id=${payload.hoc_ky_id}&trang_thai=OPEN&per_page=25`,
     {

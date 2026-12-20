@@ -43,11 +43,12 @@ class AppServiceProvider extends ServiceProvider
         // ADMIN bỏ qua mọi kiểm tra Policy (FR-01.04).
         Gate::before(fn ($nguoiDung) => $nguoiDung->laAdmin() ? true : null);
 
-        // Giới hạn tần suất toàn cục cho API: 120 request/phút mỗi tài khoản/IP.
-        // Đủ cho polling 30 giây + các trang bắn nhiều API, vẫn chặn được lạm dụng.
+        // Giới hạn tần suất toàn cục cho API: 120 request/phút mỗi tài khoản Sanctum (hoặc IP nếu chưa đăng nhập).
+        // Phải dùng guard 'sanctum' vì throttleApi() chạy trước middleware auth:sanctum trên từng route;
+        // nhờ đó hàng nghìn sinh viên chung Wi-Fi/NAT trường (1 IP) không bị gom chung bucket.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(
             (int) config('rate_limit.api_per_minute'),
-        )->by($request->user()?->id ?: $request->ip()));
+        )->by($request->user('sanctum')?->id ? 'user|'.$request->user('sanctum')->id : 'ip|'.$request->ip()));
 
         RateLimiter::for('dang-nhap', function (Request $request) {
             $dinhDanh = Str::lower(trim((string) ($request->input('email') ?: $request->input('ma_sv') ?: 'guest')));
