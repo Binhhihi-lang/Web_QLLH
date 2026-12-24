@@ -12,7 +12,7 @@
 | `ADMIN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` (hợp nhất) | Toàn trường | Quản trị toàn hệ thống: phân quyền RBAC (`/phan-quyen`), người dùng, cấu hình, thùng rác, nhật ký và toàn bộ nghiệp vụ đào tạo/học vụ. |
 | `PHONG_DAO_TAO` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Quản lý khoa/ngành/môn học/CTĐT/học kỳ/phòng học/lớp học phần, xếp lịch học và đăng ký học phần hộ — **không** quản trị người dùng hệ thống hay thùng rác nhạy cảm. |
 | `PHONG_KHAO_THI` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Xếp lịch thi thủ công & **xếp lịch thi tự động 5.000 SV**, xem/chốt/mở khóa điểm — **không** sửa danh mục đào tạo hay phân quyền. |
-| `TRUONG_KHOA` | Mở rộng vận hành | `/dang-nhap` | **Data Scope theo `user_role.khoa_id`** | Xem báo cáo, danh sách lớp học phần, lịch thi và điểm của **đúng khoa mình phụ trách** (bị chặn `403` khi truy cập khoa khác). |
+| `TRUONG_KHOA` | Mở rộng vận hành | `/dang-nhap` | **Data Scope bắt buộc theo `user_role.khoa_id`** | Xem báo cáo, lớp học phần, bảng điểm, sinh viên, giảng viên, lịch thi và lịch học thuộc **đúng khoa mình phụ trách** (bị chặn `403` khi truy cập khoa khác; bắt buộc chọn Khoa khi gán vai trò). |
 | `GIANG_VIEN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` | Bắt buộc có `giang_vien` (`user_id` unique) | Giảng dạy các lớp HP được phân công; điểm danh trong cửa sổ `so_ngay_sua_diem_danh` (mặc định 7 ngày); nhập và chốt điểm lớp phụ trách; xem cảnh báo cấm thi và lịch dạy. |
 | `SINH_VIEN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` | Bắt buộc có `sinh_vien` (`user_id` unique) | Tự đăng ký/hủy học phần trực tuyến; theo dõi TKB tuần và lịch thi; xem chuyên cần, cảnh báo cấm thi, bảng điểm, GPA/CPA; cập nhật liên hệ cá nhân. |
 
@@ -23,7 +23,11 @@
 Từ v0.5/v2.0, hệ thống hợp nhất 3 cổng cũ thành **một cổng đăng nhập duy nhất `/dang-nhap`** (giữ redirect tương thích ngược từ `/dang-nhap/sinh-vien`, `/dang-nhap/giang-vien`, `/dang-nhap/admin`):
 
 - Người dùng nhập **Email** hoặc **Mã sinh viên** + mật khẩu → `POST /api/auth/login` (bảo vệ bởi Rate Limit 2 lớp `throttle:dang-nhap`).
-- Backend xác thực, trả về `token` (Sanctum, hạn 7 ngày), thông tin `nguoi_dung` kèm mảng **`quyen: string[]`** và danh sách vai trò/khoa phạm vi → Frontend tự điều hướng vào `/dashboard` tương ứng.
+- Backend xác thực, trả về `token` (Sanctum, hạn 7 ngày), thông tin `nguoi_dung` kèm mảng **`quyen: string[]`**, **`vai_tro_rbac: string[]`** và **`pham_vi_khoa_ids: number[]`** → Frontend tự điều hướng vào `/dashboard` tương ứng.
+- **Quy tắc an toàn Multi-role RBAC (cập nhật 2026-12-20):**
+  - Tài khoản `GIANG_VIEN` có thể kiêm nhiệm `ADMIN` hoặc các vai trò phòng ban/trưởng khoa và lập tức có đầy đủ quyền tương ứng (kể cả đăng nhập cổng Quản trị).
+  - Tài khoản `SINH_VIEN` bị chặn không cho gán vai trò quản trị/nghiệp vụ (`422 STUDENT_ROLE_RESTRICTED`).
+  - Hệ thống chặn lưu `assignments = []`, chặn tự gỡ quyền `ADMIN`/`roles.manage` của chính mình, chặn gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`) và khóa sửa quyền của vai trò hệ thống `ADMIN`.
 
 > **Quy tắc kiểm soát trạng thái tài khoản trước khi cấp phiên:**
 > 1. Sai mật khẩu hoặc không tồn tại → `401 AUTH_INVALID`.

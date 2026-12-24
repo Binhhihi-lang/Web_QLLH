@@ -1004,15 +1004,20 @@ flowchart TD
   - `backend/config/cache.php` dùng connection `cache`, trong khi `backend/config/database.php` đặt mặc định `REDIS_CACHE_DB=1`. **Upstash Redis chỉ hỗ trợ DB `0` (`SELECT 0`)**, nên trên Render **bắt buộc** khai báo thêm `REDIS_CACHE_DB=0`, `REDIS_USERNAME=default`, `REDIS_SCHEME=tls` và chuyển `CACHE_STORE=redis`.
   - Vì cơ chế fallback an toàn không làm API lỗi 500 khi sai cấu hình Redis, cần xác nhận kết nối Upstash thành công bằng cách gọi `GET /api/sections?...` 2 lần trong 8 giây và kiểm tra lần 2 trả header **`X-Cache: HIT`**.
 
-### 13.3. Kiến trúc Phân quyền RBAC & Data Scope theo Khoa
+### 13.3. Kiến trúc Phân quyền RBAC & Data Scope theo Khoa (cập nhật 2026-12-20)
 
-Mở rộng tương thích ngược 100% từ cột `users.vai_tro` cũ:
-- **4 bảng mới** (`2026_12_14_000100_create_rbac_tables.php`): `roles`, `permissions`, `role_permission`, `user_role` (có cột `khoa_id` nullable để giới hạn phạm vi dữ liệu theo Khoa).
-- **6 vai trò chuẩn** (`RbacSeeder`): `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (3 vai trò hệ thống gốc) + `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` (3 vai trò vận hành).
+Mở rộng theo mô hình **Multi-role RBAC chuẩn** trên nền tương thích ngược với cột `users.vai_tro`:
+- **4 bảng RBAC** (`2026_12_14_000100_create_rbac_tables.php`): `roles`, `permissions`, `role_permission`, `user_role` (có cột `khoa_id` nullable để giới hạn phạm vi dữ liệu theo Khoa).
+- **6 vai trò chuẩn** (`RbacSeeder`, kèm tài khoản mẫu `daotao@example.com`, `khaothi@example.com`, `truongkhoa@example.com`): `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (3 vai trò hệ thống gốc) + `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` (3 vai trò vận hành).
+- **Ràng buộc an toàn biên (QuanLyPhanQuyenService + UI `/phan-quyen`):**
+  - Tài khoản `GIANG_VIEN` có thể kiêm nhiệm `ADMIN` / `PHONG_DAO_TAO` / `PHONG_KHAO_THI` / `TRUONG_KHOA` và lập tức có đầy đủ quyền API, Policy, Menu, Frontend Route Guard và đăng nhập cổng Quản trị.
+  - **Chặn leo thang quyền Sinh viên:** tài khoản `SINH_VIEN` bị chặn không cho gán bất kỳ vai trò quản trị/nghiệp vụ nào (`422 STUDENT_ROLE_RESTRICTED`).
+  - **Phạm vi Khoa (`khoa_id`):** bắt buộc chọn Khoa khi gán `TRUONG_KHOA` (`422 FACULTY_SCOPE_REQUIRED`); khóa và chuẩn hóa `khoa_id = null` cho các vai trò toàn trường (`ADMIN`, `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `GIANG_VIEN`, `SINH_VIEN`).
+  - **Chống tự khóa hệ thống:** chặn `assignments = []` (`422`), chặn tự gỡ quyền `ADMIN`/`roles.manage` của chính mình và chặn gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`), khóa gỡ quyền của vai trò hệ thống `ADMIN` (`409 SYSTEM_ROLE_LOCKED`).
 - **Chuỗi kiểm soát quyền 3 lớp:**
-  1. Middleware `quyen:<ma_quyen>` ([CheckQuyen.php](../backend/app/Http/Middleware/CheckQuyen.php)) đọc quyền từ Redis Cache → chặn `403` ngay ở cổng route.
-  2. Policy + `Gate::before` (cho `ADMIN`) kiểm tra quyền sở hữu đối tượng và **Data Scope theo `khoa_id`** (ví dụ `TRUONG_KHOA` chỉ xem lớp/điểm thuộc khoa mình).
-  3. Frontend đồng bộ mảng `quyen: string[]` từ `/api/auth/login` và `/api/auth/me`, dùng directive `*appCoQuyen` ([co-quyen.directive.ts](../frontend/src/app/shared/directives/co-quyen.directive.ts)) và màn quản trị `/phan-quyen` ([phan-quyen.ts](../frontend/src/app/features/he-thong/phan-quyen/phan-quyen.ts)).
+  1. Middleware `quyen:<ma_quyen>` ([CheckQuyen.php](../backend/app/Http/Middleware/CheckQuyen.php)) đọc quyền từ Redis Cache (cache thêm `roles` và `khoa_ids`) → chặn `403` ngay ở cổng route; hầu hết route quản trị/nghiệp vụ trong `routes/api.php` đã chuyển từ `vai.tro:ADMIN` sang `quyen:...` khớp ma trận quyền.
+  2. Policy + `Gate::before` (cho `ADMIN`) kiểm tra quyền sở hữu đối tượng và **Data Scope theo `khoa_id`** cho `TRUONG_KHOA` trên cả **Lớp học phần**, **Bảng điểm**, **Sinh viên**, **Giảng viên**, **Lớp hành chính**, **Đăng ký học phần** và **Lịch học** thuộc khoa mình phụ trách.
+  3. Frontend đồng bộ `quyen: string[]`, `vai_tro_rbac: string[]` và `pham_vi_khoa_ids: number[]` từ `/api/auth/login` và `/api/auth/me`, dùng `AuthService.coVaiTro()` / `coVaiTroQuanTri()`, `roleGuard` ưu tiên `permissions`, directive `*appCoQuyen` ([co-quyen.directive.ts](../frontend/src/app/shared/directives/co-quyen.directive.ts)) và màn quản trị `/phan-quyen` ([phan-quyen.ts](../frontend/src/app/features/he-thong/phan-quyen/phan-quyen.ts)).
 
 ### 13.4. Kiến trúc Xếp lịch thi tự động 5.000 Sinh viên
 

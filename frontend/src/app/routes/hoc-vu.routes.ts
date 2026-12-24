@@ -61,16 +61,16 @@ export const hocVuRoutes: Routes = [
   { path: 'lop-hoc-phan/:id/diem', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-41', title: 'Bảng điểm lớp' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/diem').then((m) => m.LopHocPhanDiem) },
   // Mở lớp hàng loạt theo chương trình (2026-11-13). Phải khai TRƯỚC
   // `lop-hoc-phan/:id` để router không hiểu "mo-theo-chuong-trinh" là id.
-  { path: 'lop-hoc-phan/mo-theo-chuong-trinh', canActivate: [roleGuard], data: { roles: ['ADMIN'], title: 'Mở lớp theo chương trình' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/mo-theo-chuong-trinh').then((m) => m.MoLopTheoChuongTrinh) },
-  { path: 'lop-hoc-phan/them', canActivate: [roleGuard], data: { roles: ['ADMIN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
-  { path: 'lop-hoc-phan/:id/sua', canActivate: [roleGuard], data: { roles: ['ADMIN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
+  { path: 'lop-hoc-phan/mo-theo-chuong-trinh', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'], title: 'Mở lớp theo chương trình' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/mo-theo-chuong-trinh').then((m) => m.MoLopTheoChuongTrinh) },
+  { path: 'lop-hoc-phan/them', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
+  { path: 'lop-hoc-phan/:id/sua', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
   { path: 'lop-hoc-phan/:id', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/chi-tiet').then((m) => m.LopHocPhanChiTiet) },
 
   // SCR-30/31/32/33 — Đăng ký theo vai trò
   {
     path: 'dang-ky',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-30', title: 'Đăng ký' },
+    data: { roles: ['ADMIN'], permissions: ['enrollments.override'], ma: 'SCR-30', title: 'Đăng ký' },
     loadComponent: () => import('@features/hoc-vu/dang-ky/dang-ky-ho').then((m) => m.DangKyHo),
   },
   {

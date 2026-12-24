@@ -574,7 +574,6 @@ export class GiangVienDanhSach {
       error: (e) => {
         const msg =
           e?.error?.message ?? 'Không thể cập nhật trạng thái giảng viên. Vui lòng thử lại.';
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },
@@ -598,7 +597,6 @@ export class GiangVienDanhSach {
       },
       error: (e) => {
         const msg = e?.error?.message ?? 'Không thể xóa giảng viên đã chọn. Vui lòng thử lại.';
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },

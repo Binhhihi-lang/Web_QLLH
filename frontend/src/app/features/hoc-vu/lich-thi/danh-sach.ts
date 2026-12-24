@@ -140,10 +140,6 @@ interface FormXepTuDong {
           </button>
         </div>
 
-        @if (loiXepTuDong()) {
-          <app-alert muc="danger">{{ loiXepTuDong() }}</app-alert>
-        }
-
         <div class="luoi">
           <label>
             Từ ngày *
@@ -234,7 +230,7 @@ interface FormXepTuDong {
             variant="primary"
             [disabled]="!hopLeXepTuDong()"
             [loading]="dangChayTuDong() && cheDoDangChay() === 'APPLY'"
-            (click)="chayXepTuDong('APPLY')"
+            (click)="moXacNhanApDung()"
           >
             <span class="material-icons" aria-hidden="true">check_circle</span>
             Áp dụng lưu lịch thi
@@ -487,6 +483,18 @@ interface FormXepTuDong {
         [nguyHiem]="true"
         (dongY)="xacNhanXoa()"
         (huy)="dongHoiXoa()"
+      />
+    }
+
+    @if (dangHoiApDungTuDong()) {
+      <app-confirm-dialog
+        tieuDe="Xác nhận áp dụng lưu lịch thi?"
+        [moTa]="moTaXacNhanApDung()"
+        nhanDongY="Xác nhận áp dụng"
+        [nguyHiem]="formTuDong().xoa_lich_cu"
+        [dangXuLy]="dangChayTuDong() && cheDoDangChay() === 'APPLY'"
+        (dongY)="xacNhanApDungTuDong()"
+        (huy)="dongXacNhanApDung()"
       />
     }
 
@@ -984,9 +992,9 @@ export class LichThiTrang {
   readonly form = signal<FormCaThi>(this.formRong());
 
   readonly dangMoXepTuDong = signal(false);
+  readonly dangHoiApDungTuDong = signal(false);
   readonly dangChayTuDong = signal(false);
   readonly cheDoDangChay = signal<'PREVIEW' | 'APPLY'>('PREVIEW');
-  readonly loiXepTuDong = signal('');
   readonly ketQuaXepTuDong = signal<KetQuaXepLichThiTuDong | null>(null);
   readonly formTuDong = signal<FormXepTuDong>({
     tu_ngay: '',
@@ -1052,7 +1060,7 @@ export class LichThiTrang {
    */
   @HostListener('document:keydown.escape')
   khiNhanEscape(): void {
-    if (this.dangHoiXoa()) return;
+    if (this.dangHoiXoa() || this.dangHoiApDungTuDong()) return;
     this.dongChiTiet();
   }
 
@@ -1110,7 +1118,6 @@ export class LichThiTrang {
   moXepTuDong(): void {
     this.dangMoForm.set(false);
     this.ketQuaXepTuDong.set(null);
-    this.loiXepTuDong.set('');
     const ky = this.hocKy().find((k) => k.id === this.hocKyId()) as
       | (TuyChon & { ngay_bat_dau?: string; ngay_ket_thuc?: string })
       | undefined;
@@ -1132,7 +1139,38 @@ export class LichThiTrang {
 
   dongXepTuDong(): void {
     this.dangMoXepTuDong.set(false);
-    this.loiXepTuDong.set('');
+    this.dangHoiApDungTuDong.set(false);
+  }
+
+  moXacNhanApDung(): void {
+    if (!this.hopLeXepTuDong()) return;
+    this.dangHoiApDungTuDong.set(true);
+  }
+
+  dongXacNhanApDung(): void {
+    if (!this.dangChayTuDong()) {
+      this.dangHoiApDungTuDong.set(false);
+    }
+  }
+
+  xacNhanApDungTuDong(): void {
+    this.dangHoiApDungTuDong.set(false);
+    this.chayXepTuDong('APPLY');
+  }
+
+  moTaXacNhanApDung(): string {
+    const f = this.formTuDong();
+    const tenKy = this.hocKy().find((k) => k.id === this.hocKyId())?.label ?? `học kỳ #${this.hocKyId()}`;
+    const dotThi = f.dot_thi.trim() || 'Cuối kỳ';
+    const dinhDang = (iso: string): string => {
+      const phan = iso.split('-');
+      return phan.length === 3 ? `${phan[2]}/${phan[1]}/${phan[0]}` : iso;
+    };
+    const coBan = `Hệ thống sẽ xếp lịch thi tự động cho ${tenKy} (đợt "${dotThi}", từ ${dinhDang(f.tu_ngay)} đến ${dinhDang(f.den_ngay)}) và lưu trực tiếp vào cơ sở dữ liệu.`;
+    if (f.xoa_lich_cu) {
+      return `${coBan} CẢNH BÁO: Toàn bộ lịch thi cũ cùng đợt "${dotThi}" trong học kỳ này sẽ bị xóa trước khi ghi lịch mới.`;
+    }
+    return coBan;
   }
 
   datTuNgayTuDong(v: string): void {
@@ -1192,7 +1230,6 @@ export class LichThiTrang {
 
     this.dangChayTuDong.set(true);
     this.cheDoDangChay.set(cheDo);
-    this.loiXepTuDong.set('');
 
     this.service.xepTuDong(payload).subscribe({
       next: (kq) => {
@@ -1205,11 +1242,19 @@ export class LichThiTrang {
           );
           this.dangMoXepTuDong.set(false);
           this.tai();
+        } else {
+          this.toast.hien(
+            `Xem trước xong: xếp ${kq.thong_ke.so_mon_da_xep}/${kq.thong_ke.tong_mon_can_xep} môn, ${kq.thong_ke.so_sv_trung_gio} SV trùng giờ.`,
+            'info',
+          );
         }
       },
       error: (error: unknown) => {
         this.dangChayTuDong.set(false);
-        this.loiXepTuDong.set(this.thongDiepLoi(error, 'Không thể chạy xếp lịch thi tự động.'));
+        this.toast.hien(
+          this.thongDiepLoi(error, 'Không thể chạy xếp lịch thi tự động.'),
+          'danger',
+        );
       },
     });
   }

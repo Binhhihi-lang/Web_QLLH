@@ -32,7 +32,15 @@ class CheckVaiTro
             ], 401);
         }
 
-        if (! in_array($nguoiDung->vai_tro, $vaiTro, true)) {
+        $duocPhep = false;
+        foreach ($vaiTro as $vt) {
+            if ($nguoiDung->vai_tro === $vt || $nguoiDung->coVaiTroRbac($vt)) {
+                $duocPhep = true;
+                break;
+            }
+        }
+
+        if (! $duocPhep) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền thực hiện chức năng này.',

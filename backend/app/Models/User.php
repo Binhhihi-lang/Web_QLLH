@@ -101,7 +101,7 @@ class User extends Authenticatable
                 return $macDinhTheoVaiTro;
             }
 
-            if ($this->laAdmin()) {
+            if ($this->vai_tro === self::ADMIN || in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true)) {
                 $tatCa = Permission::query()->orderBy('ma_quyen')->pluck('ma_quyen')->all();
 
                 return $tatCa !== [] ? $tatCa : $macDinhTheoVaiTro;
@@ -145,21 +145,71 @@ class User extends Authenticatable
         return false;
     }
 
+    /**
+     * Trả danh sách mã vai trò RBAC hiệu lực của tài khoản (cache 10 phút).
+     * Fallback về `users.vai_tro` khi chưa có bản ghi `user_role` để tương thích ngược.
+     *
+     * @return array<int, string>
+     */
+    public function danhSachMaVaiTroRbac(): array
+    {
+        $macDinh = $this->vai_tro ? [$this->vai_tro] : [];
+
+        if (! Schema::hasTable('user_role') || ! Schema::hasTable('roles')) {
+            return $macDinh;
+        }
+
+        return Cache::remember("rbac:user:{$this->id}:roles", 600, function () use ($macDinh): array {
+            $roles = DB::table('user_role')
+                ->join('roles', 'roles.id', '=', 'user_role.role_id')
+                ->where('user_role.user_id', $this->id)
+                ->distinct()
+                ->orderBy('roles.ma_vai_tro')
+                ->pluck('roles.ma_vai_tro')
+                ->all();
+
+            return $roles !== [] ? $roles : $macDinh;
+        });
+    }
+
     public function coVaiTroRbac(string $maVaiTro): bool
     {
         if ($this->vai_tro === $maVaiTro) {
             return true;
         }
 
-        if (! Schema::hasTable('user_role') || ! Schema::hasTable('roles')) {
-            return false;
+        return in_array($maVaiTro, $this->danhSachMaVaiTroRbac(), true);
+    }
+
+    public function coVaiTroQuanTri(): bool
+    {
+        if ($this->laAdmin()) {
+            return true;
         }
 
-        return DB::table('user_role')
-            ->join('roles', 'roles.id', '=', 'user_role.role_id')
-            ->where('user_role.user_id', $this->id)
-            ->where('roles.ma_vai_tro', $maVaiTro)
-            ->exists();
+        $roles = $this->danhSachMaVaiTroRbac();
+        foreach ([Role::PHONG_DAO_TAO, Role::PHONG_KHAO_THI, Role::TRUONG_KHOA] as $ma) {
+            if (in_array($ma, $roles, true)) {
+                return true;
+            }
+        }
+
+        return $this->coBatKyQuyen([
+            'catalog.manage',
+            'students.manage',
+            'sections.manage',
+            'sessions.manage',
+            'enrollments.override',
+            'exams.manage',
+            'exams.auto_schedule',
+            'grades.unlock',
+            'users.manage',
+            'roles.manage',
+            'menus.manage',
+            'settings.manage',
+            'audit_logs.view',
+            'trash.restore',
+        ]);
     }
 
     /** @return array<int, int> */
@@ -184,6 +234,7 @@ class User extends Authenticatable
     {
         Cache::forget("rbac:user:{$this->id}:permissions");
         Cache::forget("rbac:user:{$this->id}:khoa_ids");
+        Cache::forget("rbac:user:{$this->id}:roles");
     }
 
     /** @return array<int, string> */
@@ -240,7 +291,8 @@ class User extends Authenticatable
 
     public function laAdmin(): bool
     {
-        return $this->vai_tro === self::ADMIN;
+        return $this->vai_tro === self::ADMIN
+            || in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true);
     }
 
     public function laGiangVien(): bool

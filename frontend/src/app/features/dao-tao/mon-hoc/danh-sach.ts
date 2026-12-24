@@ -880,7 +880,6 @@ export class MonHocDanhSach {
         this.dangHangLoat.set(false);
         const msg =
           error.error?.message ?? 'Không thể hoàn thành thao tác hàng loạt. Vui lòng thử lại.';
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
       },
     });

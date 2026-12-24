@@ -43,12 +43,22 @@ class AuthController extends Controller
             throw new LoiNghiepVu('FORBIDDEN', 'Tài khoản chưa được phân quyền vai trò trong hệ thống.', 403);
         }
 
-        if (! empty($duLieu['vai_tro']) && $nguoiDung->vai_tro !== $duLieu['vai_tro']) {
-            throw new LoiNghiepVu(
-                'ROLE_MISMATCH',
-                'Tài khoản không thuộc vai trò của cổng đăng nhập này. Vui lòng chọn đúng cổng đăng nhập.',
-                403,
-            );
+        if (! empty($duLieu['vai_tro'])) {
+            $vaiTroCong = $duLieu['vai_tro'];
+            $hopLeCong = match ($vaiTroCong) {
+                User::ADMIN => $nguoiDung->coVaiTroQuanTri(),
+                User::GIANG_VIEN => $nguoiDung->vai_tro === User::GIANG_VIEN || $nguoiDung->coVaiTroRbac(User::GIANG_VIEN),
+                User::SINH_VIEN => $nguoiDung->vai_tro === User::SINH_VIEN,
+                default => false,
+            };
+
+            if (! $hopLeCong) {
+                throw new LoiNghiepVu(
+                    'ROLE_MISMATCH',
+                    'Tài khoản không thuộc vai trò của cổng đăng nhập này. Vui lòng chọn đúng cổng đăng nhập.',
+                    403,
+                );
+            }
         }
 
         if (! $nguoiDung->trang_thai) {

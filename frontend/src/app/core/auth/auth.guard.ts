@@ -75,9 +75,13 @@ export function coQuyenVaoRoute(
   idHoSo?: string | null,
 ): boolean {
   if (!nguoiDung) return false;
-  if (vaiTroChoPhep && !vaiTroChoPhep.includes(nguoiDung.vai_tro)) return false;
+  const tapVaiTro = new Set<string>([
+    nguoiDung.vai_tro,
+    ...(nguoiDung.vai_tro_rbac ?? []),
+  ]);
+  if (vaiTroChoPhep && !vaiTroChoPhep.some((r) => tapVaiTro.has(r))) return false;
 
-  if (chiHoSoGiangVienCuaMinh && nguoiDung.vai_tro === 'GIANG_VIEN') {
+  if (chiHoSoGiangVienCuaMinh && nguoiDung.vai_tro === 'GIANG_VIEN' && !tapVaiTro.has('ADMIN')) {
     return nguoiDung.ho_so?.loai === 'giang_vien' && `${nguoiDung.ho_so.id}` === idHoSo;
   }
   return true;
@@ -89,6 +93,11 @@ export const roleGuard: CanActivateFn = (route) => {
   const roles = route.data['roles'] as VaiTro[] | undefined;
   const permissions = route.data['permissions'] as string[] | undefined;
   const ownTeacherProfile = route.data['ownTeacherProfile'] === true;
+
+  if (permissions && permissions.length > 0 && auth.coBatKyQuyen(permissions)) {
+    return true;
+  }
+
   const roleAllowed = coQuyenVaoRoute(
     auth.nguoiDung(),
     roles,

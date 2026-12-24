@@ -18,7 +18,7 @@ class GiangVienRequest extends FormRequest
         /** @var GiangVien|null $giangVien */
         $giangVien = $this->route('giangVien');
 
-        if ($this->user()?->laGiangVien()) {
+        if ($this->user()?->laGiangVien() && ! $this->user()?->coQuyen('catalog.manage')) {
             return [
                 'so_dien_thoai' => ['present', 'nullable', 'string', 'max:20'],
                 'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],

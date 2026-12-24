@@ -7,6 +7,7 @@ use App\Http\Requests\DangKy\DangKyHangLoatRequest;
 use App\Http\Resources\DangKyHocPhanResource;
 use App\Models\DangKyHocPhan;
 use App\Models\LopHocPhan;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Services\DangKyHocPhanService;
 use App\Traits\ApiResponseTrait;
@@ -36,9 +37,26 @@ class DangKyHocPhanController extends Controller
             'sinhVien', 'lopHocPhan.monHoc', 'lopHocPhan.hocKy', 'nguoiDangKy', 'nguoiHuy',
         ]);
 
-        if ($request->user()->laGiangVien()) {
-            $giangVienId = $request->user()->giangVien?->id ?? 0;
-            $query->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('enrollments.override')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->whereHas('lopHocPhan', function ($lop) use ($phamViKhoa, $giangVienId) {
+                    $lop->whereHas('monHoc', fn ($mon) => $mon->whereIn('khoa_id', $phamViKhoa));
+                    if ($giangVienId !== null) {
+                        $lop->orWhere('giang_vien_id', $giangVienId);
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                $giangVienId = $nguoiDung->giangVien?->id ?? 0;
+                $query->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId));
+            }
         }
 
         $q = trim((string) ($validated['q'] ?? ''));

@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MucMenu } from '../../routes/dao-tao.menu';
+import { AuthService } from '@core/auth/auth.service';
 import { MenuApi, MenuService } from '@core/services/menu.service';
 import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
 import { BrandLogo } from '@shared/ui/brand-logo';
@@ -262,6 +263,7 @@ export type { MucMenu, NhomMenu } from '../../routes/dao-tao.menu';
 })
 export class Sidebar {
   private readonly menuService = inject(MenuService);
+  private readonly auth = inject(AuthService);
   private readonly taiLaiMenuKhiThayDoi = effect(() => {
     this.menuService.phienBan();
     this.taiMenu();
@@ -279,10 +281,20 @@ export class Sidebar {
 
   readonly nhomHienThi = computed(() => {
     const vaiTro = this.vaiTro();
+    const user = this.auth.nguoiDung();
+    const cacVaiTro = Array.from(
+      new Set([vaiTro, ...(user?.vai_tro_rbac ?? [])]),
+    );
+    const coRoleMoRong = cacVaiTro.some((r) =>
+      !['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'].includes(r),
+    );
     const nhomTheoTen = new Map<string, MucMenu[]>();
 
     for (const menu of this.menus()) {
-      if (!vaiTroDuocThayMenu(vaiTro, menu.vai_tro)) continue;
+      // Backend MenuController đã lọc theo cả vai trò RBAC và tập quyền thực tế.
+      // Ở FE chỉ chặn chéo khi tài khoản chỉ có 1 vai trò truyền thống thuần túy.
+      const khopVaiTro = cacVaiTro.some((vt) => vaiTroDuocThayMenu(vt, menu.vai_tro));
+      if (!khopVaiTro && !coRoleMoRong) continue;
 
       const tenNhom = menu.nhom?.trim() || 'Khác';
       const mucNhom = nhomTheoTen.get(tenNhom) ?? [];

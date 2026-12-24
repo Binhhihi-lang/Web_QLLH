@@ -10,11 +10,13 @@ import {
   LichThiService,
 } from '@core/services/lich-thi.service';
 import { LopHocPhanService } from '@core/services/lop-hoc-phan.service';
+import { AppToastService } from '@shared/ui/app-toast.service';
 import { LichThiTrang } from './danh-sach';
 
 describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
   let fixture: ComponentFixture<LichThiTrang>;
   let component: LichThiTrang;
+  let toast: { hien: ReturnType<typeof vi.fn> };
   let service: {
     layDanhSach: ReturnType<typeof vi.fn>;
     tao: ReturnType<typeof vi.fn>;
@@ -97,10 +99,13 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
           }
         : { nguoiDung: signal({ vai_tro: vaiTro }) };
 
+    toast = { hien: vi.fn() };
+
     await TestBed.configureTestingModule({
       imports: [LichThiTrang],
       providers: [
         { provide: LichThiService, useValue: service },
+        { provide: AppToastService, useValue: toast },
         { provide: AuthService, useValue: authStub },
         {
           provide: LopHocPhanService,
@@ -271,13 +276,39 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
     expect(than().textContent).toContain('2/2');
     expect(than().textContent).toContain('INT3306');
 
-    component.chayXepTuDong('APPLY');
+    component.moXacNhanApDung();
+    fixture.detectChanges();
+    expect(component.dangHoiApDungTuDong()).toBe(true);
+    expect(than().textContent).toContain('Xác nhận áp dụng lưu lịch thi?');
+    expect(service.xepTuDong).toHaveBeenCalledTimes(1);
+
+    component.xacNhanApDungTuDong();
     fixture.detectChanges();
 
     expect(service.xepTuDong).toHaveBeenCalledWith(
       expect.objectContaining({ che_do: 'APPLY' }),
     );
     expect(component.dangMoXepTuDong()).toBe(false);
+  });
+
+  it('lỗi xếp lịch thi tự động bắn toast góc trên phải', async () => {
+    await taoTrang('ADMIN', [caThi], ['exams.view', 'exams.manage', 'exams.auto_schedule']);
+    service.xepTuDong.mockReturnValueOnce(
+      throwError(() => ({
+        error: { message: 'Không thể xếp lịch thi bắt đầu từ ngày đã qua.' },
+      })),
+    );
+
+    component.moXepTuDong();
+    component.datTuNgayTuDong('2026-10-01');
+    component.datDenNgayTuDong('2026-10-10');
+    component.chayXepTuDong('PREVIEW');
+    fixture.detectChanges();
+
+    expect(toast.hien).toHaveBeenCalledWith(
+      'Không thể xếp lịch thi bắt đầu từ ngày đã qua.',
+      'danger',
+    );
   });
 
   it('sinh viên không thấy nút xếp lịch thi tự động', async () => {
