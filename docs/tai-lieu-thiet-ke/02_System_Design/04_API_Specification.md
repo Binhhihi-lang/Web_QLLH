@@ -2,7 +2,7 @@
 
 **Base URL:** `/api` · **Định dạng:** JSON UTF-8 · **Xác thực:** Bearer Token (Laravel Sanctum)  
 **Chuẩn trình bày:** Theo cấu trúc Báo cáo Thiết kế API chuẩn (`Endpoint | Method | Tên API (Chức năng) | Quyền hạn (Auth/Role)`), kèm quy ước Envelope & Bảng mã lỗi nghiệp vụ (`ma_loi`).
-**Quy mô hiện tại:** **156 route** (`php artisan route:list`, 2026-12-13; 151 route `/api`); `docs/openapi.yaml` đã phủ **103 path / 151 operation** — đối chiếu `route:list` không còn route `/api` thiếu.
+**Quy mô hiện tại:** **108 path / 109 schema / 22 tag** trong `docs/openapi.yaml` (cập nhật 2026-12-24, đã phủ đầy đủ `/api/rbac/*` và `POST /api/exams/auto-schedule`).
 
 ---
 
@@ -142,7 +142,8 @@
 | `/api/sections/{lopHocPhan}/sessions` | `GET`, `POST`, `POST /generate` | Xem / Tạo buổi học đơn lẻ / Tạo lịch định kỳ theo thứ & khung tiết | Xem: Mọi vai trò · Tạo: `ADMIN` |
 | `/api/sessions/{buoiHoc}` | `PUT`, `DELETE`, `PATCH /status` | Sửa / Xóa / Hủy hoặc Mở lại buổi học | `ADMIN` |
 | `/api/schedules` | `GET` | Lịch học tổng hợp theo tuần/học kỳ | `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (lọc theo quyền) |
-| `/api/exams` (+ `{lichThi}`) | `GET`, `POST`, `PUT`, `DELETE` | Quản lý & Tra cứu Lịch thi chống trùng phòng | Xem: Mọi vai trò · Ghi: `ADMIN` (`LichThiPolicy`) |
+| `/api/exams` (+ `{lichThi}`) | `GET`, `POST`, `PUT`, `DELETE` | Quản lý & Tra cứu Lịch thi chống trùng phòng | Xem: `exams.view` · Ghi: `exams.manage` (`LichThiPolicy`) |
+| `/api/exams/auto-schedule` | `POST` | Xếp lịch thi tự động (`PREVIEW` / `APPLY`, Bitset + DSATUR + Best-Fit Decreasing) | `exams.auto_schedule` (`ADMIN`, `PHONG_KHAO_THI`) |
 
 ### Nhóm 7: Đăng ký hộ, Điểm danh & Điểm (`/api/enrollments`, `/api/sessions/*/attendance`, `/api/sections/*/grades`)
 | Endpoint | Method | Tên API (Chức năng) | Quyền hạn (Auth/Role) |
@@ -162,4 +163,12 @@
 | `/api/menus` (+ `{menu}`) | `GET`, `POST`, `PUT`, `DELETE` | Đọc menu lọc theo mảng vai trò / Quản lý Menu động | Đọc: Mọi vai trò · Ghi: `ADMIN` |
 | `/api/settings` (+ `/semesters`) | `GET`, `PUT` | Đọc / Cập nhật cấu hình quy đổi điểm & số ngày sửa điểm danh mặc định / theo kỳ | Đọc `diem.*`: Mọi vai trò · Khác: `ADMIN` |
 | `/api/trash/{type}` (+ `/{id}/restore`) | `GET`, `POST` | Xem thùng rác 12 loại đối tượng & Khôi phục xóa mềm | `ADMIN` |
-| `/api/logs` (+ `/options`, `/{nhatKy}`), `/api/audit-logs` | `GET` | Tra cứu Nhật ký thao tác hệ thống | `ADMIN` |
+| `/api/logs` (+ `/options`, `/{nhatKy}`), `/api/audit-logs` | `GET` | Tra cứu Nhật ký thao tác hệ thống (trả `doi_tuong_ten` batch-resolved & trạng thái Việt hóa; FE hiện bảng so sánh 3 cột thay JSON thô) | `audit_logs.view` |
+
+### Nhóm 9: Phân quyền RBAC (`/api/rbac`)
+| Endpoint | Method | Tên API (Chức năng) | Quyền hạn (Auth/Role) |
+|---|---|---|---|
+| `/api/rbac/roles` | `GET`, `POST` | Danh sách vai trò kèm quyền / Tạo vai trò tùy chỉnh mới | `roles.manage` |
+| `/api/rbac/roles/{role}` | `PUT`, `DELETE` | Cập nhật quyền vai trò (thu hồi token user thuộc Role) / Xóa vai trò tùy chỉnh (chặn xóa vai trò hệ thống `409 SYSTEM_ROLE_LOCKED`) | `roles.manage` |
+| `/api/rbac/permissions` | `GET` | Danh sách 26 quyền hệ thống (`catalog.manage` bao gồm cả Giảng viên) | `roles.manage` |
+| `/api/rbac/users/{user}/roles` | `GET`, `PUT` | Xem / Ghi đè danh sách vai trò & phạm vi Khoa (`user_role` là nguồn chân lý duy nhất; thu hồi token user bị đổi, trừ Admin đang thao tác) | `roles.manage` |

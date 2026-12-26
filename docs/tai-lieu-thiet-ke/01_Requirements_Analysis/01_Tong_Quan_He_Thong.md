@@ -1,8 +1,8 @@
 # 01 — TỔNG QUAN HỆ THỐNG QUẢN LÝ LỚP HỌC (QLLH)
 
 **Dự án:** Hệ thống Quản lý Lớp học Đại học (QLLH)  
-**Phiên bản tài liệu:** 2.1 (Cập nhật đồng bộ v2.0: RBAC · Xếp lịch thi 5.000 SV · Redis & Chịu tải ĐKHP — 2026-12-18)  
-**Nhánh làm việc:** `develop`  
+**Phiên bản tài liệu:** 2.2 (Cập nhật đồng bộ v2.2: RBAC Single Source of Truth + Thu hồi token · Xếp lịch thi 5.000 SV · Redis & Chịu tải ĐKHP · Nhật ký nghiệp vụ — 2026-12-25)  
+**Nhánh làm việc:** `chore/don-dep-truoc-production` (từ `develop`)  
 **Kiến trúc công nghệ:** Laravel 13 (REST API) · PHP 8.4 (Nginx + PHP-FPM 32 workers + OPcache) · Redis 7 / Upstash TLS · MySQL 8.4 · Angular 22 (Standalone + Signals) · Angular Material 22 · TailwindCSS 3
 
 ---
@@ -49,7 +49,7 @@ Hệ thống **QLLH** được xây dựng để số hóa toàn bộ vòng đ�
 | **4. Lớp học phần & Lịch** | CRUD Lớp học phần, gán/gỡ giảng viên, mở lớp theo CTĐT, xếp lịch học định kỳ/đơn lẻ theo Khung tiết 1–15, dạy bù, hủy/mở lại buổi học, chống trùng lịch phòng & giảng viên; **Xếp lịch thi thủ công & tự động 5.000 SV (`PREVIEW` → `APPLY`)**; môn `THUC_TAP` không xếp lịch/phòng |
 | **5. Đăng ký học phần** | Sinh viên tự đăng ký / hủy học phần trong đợt mở (tối ưu chịu tải bằng Redis Cache + Atomic Conditional Update `si_so_hien_tai`); Admin/Phòng ĐT đăng ký hộ / hủy hộ; kiểm tra trùng lịch, sĩ số, đã đạt môn, đang học cùng môn ở kỳ khác (`SUBJECT_IN_PROGRESS`), điều kiện Đồ án tốt nghiệp (`UNRESOLVED_DEBT_FOR_THESIS`) và hoàn thành CTĐT |
 | **6. Điểm danh & Điểm** | Điểm danh theo buổi (có kiểm tra cửa sổ `so_ngay_sua_diem_danh` = 7 ngày đối với Giảng viên), thống kê chuyên cần sinh viên, nhập điểm thành phần (Đồ án/Thực tập chỉ nhập điểm tổng kết), tự động quy đổi theo học kỳ, cảnh báo cấm thi, chốt điểm, Admin/Khảo thí mở khóa điểm kèm lý do, lịch sử sửa điểm |
-| **7. Hệ thống & Phân quyền** | **Quản lý Vai trò & Phân quyền RBAC (`/phan-quyen`) + Data Scope theo Khoa**, Quản lý Tài khoản (`users`), Menu động, Cấu hình quy đổi mặc định & theo học kỳ, Thùng rác & khôi phục xóa mềm (`soft deletes`), Nhật ký kiểm toán (`nhat_ky`), Thông báo trong ứng dụng có phân trang và polling 30 giây |
+| **7. Hệ thống & Phân quyền** | **Quản lý Vai trò & Phân quyền RBAC (`/phan-quyen`) + Data Scope theo Khoa (`user_role` Single Source of Truth, thu hồi Sanctum token tức thì khi đổi vai trò/quyền, `catalog.manage` gồm Giảng viên)**, Quản lý Tài khoản (`users`), Menu động, Cấu hình quy đổi mặc định & theo học kỳ, Thùng rác & khôi phục xóa mềm (`soft deletes`), Nhật ký kiểm toán (`nhat_ky` hiển thị tên đối tượng nghiệp vụ `doi_tuong_ten` & bảng so sánh 3 cột tiếng Việt thay JSON thô), Thông báo trong ứng dụng có phân trang và polling 30 giây |
 
 ### 3.2. Ngoài phạm vi (Out of Scope)
 

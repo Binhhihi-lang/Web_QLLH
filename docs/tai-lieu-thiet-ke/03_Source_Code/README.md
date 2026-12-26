@@ -1,7 +1,7 @@
 # 03 — MÃ NGUỒN & HƯỚNG DẪN VẬN HÀNH (SOURCE CODE GUIDE)
 
-**Dự án:** Hệ thống Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
-**Nhánh làm việc:** `develop`  
+**Dự án:** Hệ thống Quản lý Lớp học (QLLH) — Cập nhật v2.2 (2026-12-25)  
+**Nhánh làm việc:** `chore/don-dep-truoc-production` (từ `develop`)  
 **Vị trí mã nguồn (tương đối từ thư mục gốc repo):**
 - Backend (Laravel 13 + PHP 8.4 + Nginx/PHP-FPM + Redis): `backend/`
 - Frontend (Angular 22 + Tailwind + Material): `frontend/`
@@ -70,7 +70,7 @@ QLLH/
 
 ### 3.0. Chạy với MySQL Docker local
 
-Repo có sẵn profile `backend/.env.local-docker` trỏ MySQL 8.4 trong Docker (host `127.0.0.1:3307`, DB `QLLopHoc`, user `qllh_user`) và `docker-compose.staging.yml` định nghĩa service `mysql`.
+Repo có sẵn profile `backend/.env.local-docker` trỏ MySQL 8.4 trong Docker (host `127.0.0.1:3307`, DB `QLLopHoc`, user `qllh_user`). File `docker-compose.staging.yml` dùng tiền tố biến riêng `STAGING_*` (`STAGING_DB_PORT`, `STAGING_DB_DATABASE`, `STAGING_DB_USERNAME`, `STAGING_DB_PASSWORD`, `STAGING_REDIS_PORT`) để cách ly hoàn toàn khỏi file `.env` Aiven ở thư mục gốc.
 
 ```powershell
 docker compose -f docker-compose.staging.yml up -d --build
@@ -80,6 +80,8 @@ Copy-Item backend\.env.local-docker backend\.env
 cd backend
 php artisan config:clear
 php -d memory_limit=512M artisan migrate:fresh --seed --force
+# Khi chỉ cần cập nhật danh mục quyền RBAC mà không xóa dữ liệu:
+php artisan db:seed --class=RbacSeeder --force
 ```
 
 - Seeder cần ~512 MB (mặc định PHP CLI 128 MB sẽ chết ở `NhatKySeeder`); nếu thiếu, chạy lại `php artisan db:seed --class=NhatKySeeder --force`.

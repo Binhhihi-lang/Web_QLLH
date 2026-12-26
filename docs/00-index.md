@@ -1,7 +1,7 @@
 # 00 — Mục lục tài liệu dự án QLLH
 
 **Hệ thống quản lý lớp học** — Laravel REST API + Angular + MySQL
-Phiên bản tài liệu: **v0.6** — cập nhật ngày 2026-12-18
+Phiên bản tài liệu: **v0.7** — cập nhật ngày 2026-12-25
 
 ---
 
@@ -13,8 +13,8 @@ Phiên bản tài liệu: **v0.6** — cập nhật ngày 2026-12-18
 | [02-use-cases.md](02-use-cases.md) | Use case + tiêu chí chấp nhận | ✅ Đã chốt | Luồng nghiệp vụ, điều kiện biên |
 | [03-data-model.md](03-data-model.md) | ERD, bảng, cột, kiểu, index, ràng buộc | ✅ Đã chốt | Schema database, quy tắc xóa mềm |
 | [04-api-contract.md](04-api-contract.md) | Quy ước API + danh sách endpoint | ✅ Đã chốt | Hợp đồng FE ↔ BE |
-| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **103 path / 151 operation** (đo 2026-12-13), phủ đủ 151 route `/api` sau đối chiếu `route:list` | ✅ Dùng được | Máy đọc hợp đồng API |
-| [postman/](postman/) | Collection **74 request** + hướng dẫn test API độc lập | ✅ Dùng được | Test backend không cần FE |
+| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **108 path / 109 schema / 22 tag** (đo 2026-12-24), đã bổ sung `/api/rbac/*` và `POST /api/exams/auto-schedule` | ✅ Dùng được | Máy đọc hợp đồng API |
+| [postman/](postman/) | Collection **25 folder / 280 request** + hướng dẫn test API độc lập (đã bổ sung `auto-schedule PREVIEW` & folder `24 — Phân quyền RBAC`) | ✅ Dùng được | Test backend không cần FE |
 | [05-screens.md](05-screens.md) | Danh sách màn hình + điều hướng Angular | ✅ Đã chốt | Cấu trúc frontend |
 | [06-test-plan.md](06-test-plan.md) | Ma trận FR/BR → test case | ✅ Đã chốt | Kiểm thử |
 | [07-decisions.md](07-decisions.md) | Nhật ký quyết định kiến trúc (ADR) | ✅ Đã chốt | Lý do các lựa chọn |
@@ -26,7 +26,22 @@ Phiên bản tài liệu: **v0.6** — cập nhật ngày 2026-12-18
 | [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
 | [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) | Phân loại học phần, điểm Đồ án/Thực tập, cảnh báo Cấm thi, điều kiện đăng ký Đồ án tốt nghiệp | ✅ Đã triển khai | Nghiệp vụ điểm & đăng ký |
 | [15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md](15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md) | Kế hoạch & số đo nâng cấp RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV (Bitset + DSATUR), Chịu tải ĐKHP (Phase 3 xong, Phase 4 định hướng) | ✅ Phase 1–3 xong | Kiến trúc nâng cấp & báo cáo kỹ thuật |
+| [16-huong-dan-kiem-thu-e2e.md](16-huong-dan-kiem-thu-e2e.md) | Hướng dẫn chạy kiểm thử E2E Playwright trên Docker Staging | ✅ Dùng được | Kiểm thử đầu-cuối UI |
+| [17-bo-testcase-phan-quyen-va-nghiep-vu.md](17-bo-testcase-phan-quyen-va-nghiep-vu.md) | Bộ testcase RBAC (`TC-RBAC-01..20`), Xếp lịch thi tự động (`TC-EXAM-01..10`) và UI/UX (`TC-UI-01..05`) | ✅ Cập nhật 2026-12-25 | Nghiệm thu RBAC & báo cáo |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
+
+## Bộ tài liệu thiết kế 2.0 (phục vụ viết báo cáo)
+
+| File | Nội dung |
+|---|---|
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md](tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md) | Tổng quan hệ thống & bài toán |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/02_Phan_Tich_Actor_Role.md](tai-lieu-thiet-ke/01_Requirements_Analysis/02_Phan_Tich_Actor_Role.md) | Phân tích Actor & Vai trò |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/03_Dac_Ta_Yeu_Cau_FR_NFR.md](tai-lieu-thiet-ke/01_Requirements_Analysis/03_Dac_Ta_Yeu_Cau_FR_NFR.md) | Đặc tả FR & NFR |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/06_Dac_Ta_Use_Case.md](tai-lieu-thiet-ke/01_Requirements_Analysis/06_Dac_Ta_Use_Case.md) | Đặc tả Use Case chi tiết |
+| [tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md](tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md) | Từ điển dữ liệu CSDL |
+| [tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md](tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md) | Đặc tả REST API (bảng báo cáo) |
+| [tai-lieu-thiet-ke/02_System_Design/05_Role_Permission_Matrix.md](tai-lieu-thiet-ke/02_System_Design/05_Role_Permission_Matrix.md) | Ma trận phân quyền RBAC v2.2 & sơ đồ thu hồi phiên |
+| [tai-lieu-thiet-ke/02_System_Design/06_Backend_Frontend_Design.md](tai-lieu-thiet-ke/02_System_Design/06_Backend_Frontend_Design.md) | Thiết kế kiến trúc BE/FE & luồng request |
 
 > **Lưu ý dọn tài liệu (2026-12-18):** Đã gỡ bỏ các bản nháp/mockup HTML cũ (`docs/design/*.html`, `tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
 

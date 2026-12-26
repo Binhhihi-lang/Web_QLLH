@@ -10412,6 +10412,309 @@
               }
             }
           ]
+        },
+        {
+          "name": "09. Xếp lịch thi tự động PREVIEW (POST /exams/auto-schedule)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.collectionVariables.get('base_url');",
+                  "const token = pm.collectionVariables.get('token');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/api/semesters?per_page=50',",
+                  "  method: 'GET',",
+                  "  header: { Authorization: 'Bearer ' + token, Accept: 'application/json' }",
+                  "}, (err, res) => {",
+                  "  if (err || res.code !== 200) return;",
+                  "  const list = (res.json().data || []);",
+                  "  const hk = list.find(s => s.trang_thai === 'ONGOING') || list.find(s => s.trang_thai !== 'CLOSED');",
+                  "  if (!hk) return;",
+                  "  pm.collectionVariables.set('exam_auto_hoc_ky_id', String(hk.id));",
+                  "  const homNay = new Date(); homNay.setDate(homNay.getDate() + 1);",
+                  "  const fmt = d => d.toISOString().slice(0, 10);",
+                  "  const bd = hk.ngay_bat_dau && hk.ngay_bat_dau > fmt(homNay) ? hk.ngay_bat_dau : fmt(homNay);",
+                  "  const kt = hk.ngay_ket_thuc || bd;",
+                  "  pm.collectionVariables.set('exam_auto_tu_ngay', bd);",
+                  "  pm.collectionVariables.set('exam_auto_den_ngay', kt);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Xem trước xếp lịch thi tự động (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Có envelope data', () => pm.expect(body).to.have.property('data'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/exams/auto-schedule",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hoc_ky_id\": {{exam_auto_hoc_ky_id}},\n  \"tu_ngay\": \"{{exam_auto_tu_ngay}}\",\n  \"den_ngay\": \"{{exam_auto_den_ngay}}\",\n  \"che_do\": \"PREVIEW\",\n  \"dot_thi\": \"Cuối kỳ\",\n  \"bo_qua_chu_nhat\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 — Phân quyền RBAC (/api/rbac)",
+      "item": [
+        {
+          "name": "01. Danh sách vai trò (GET /rbac/roles)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy danh sách vai trò (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('data là mảng', () => pm.expect(body.data).to.be.an('array'));",
+                  "const admin = (body.data || []).find(r => r.ma_vai_tro === 'ADMIN');",
+                  "if (admin) pm.collectionVariables.set('rbac_admin_role_id', String(admin.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02. Danh sách quyền (GET /rbac/permissions)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy danh sách quyền (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('data là mảng không rỗng', () => pm.expect(body.data).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03. Tạo vai trò tạm (POST /rbac/roles)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ma_vai_tro\": \"{{rbac_role_ma}}\",\n  \"ten_vai_tro\": \"Vai trò kiểm thử tạm\",\n  \"mo_ta\": \"Tạo bởi Postman/Newman để kiểm tra CRUD\",\n  \"permission_ids\": []\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('rbac_role_ma', 'ROLE_TEST_' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tạo vai trò thành công (201)', () => pm.response.to.have.status(201));",
+                  "const role = pm.response.json().data;",
+                  "pm.collectionVariables.set('rbac_role_id', String(role.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04. Cập nhật vai trò tạm (PUT /rbac/roles/:id)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/roles/{{rbac_role_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ten_vai_tro\": \"Vai trò kiểm thử đã sửa\",\n  \"mo_ta\": \"Cập nhật mô tả qua Postman\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cập nhật vai trò thành công (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Tên đã đổi', () => pm.expect(pm.response.json().data.ten_vai_tro).to.eql('Vai trò kiểm thử đã sửa'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05. Chặn xóa vai trò hệ thống ADMIN → 409 (DELETE /rbac/roles/:id)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/roles/{{rbac_admin_role_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chặn xóa vai trò hệ thống (409)', () => pm.response.to.have.status(409));",
+                  "pm.test('Mã lỗi SYSTEM_ROLE_LOCKED', () => pm.expect(pm.response.json().ma_loi).to.eql('SYSTEM_ROLE_LOCKED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06. Xem phân quyền người dùng (GET /rbac/users/1/roles)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/users/1/roles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lấy phân quyền người dùng (200)', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Đủ trường assignments & quyen', () => { pm.expect(d).to.have.property('assignments'); pm.expect(d).to.have.property('quyen'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07. Xóa vai trò tạm (DELETE /rbac/roles/:id)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/rbac/roles/{{rbac_role_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Xóa vai trò tạm thành công (200)', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
@@ -10741,6 +11044,18 @@
       "key": "token_gv_khac",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "rbac_admin_role_id",
+      "value": ""
+    },
+    {
+      "key": "rbac_role_id",
+      "value": ""
+    },
+    {
+      "key": "rbac_role_ma",
+      "value": ""
     }
   ],
   "event": [

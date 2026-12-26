@@ -29,6 +29,18 @@ erDiagram
     buoi_hoc ||--o{ diem_danh : "chứa"
     diem ||--o{ lich_su_diem : "ghi lịch sử"
     quy_doi_diem ||--o{ diem : "được áp dụng"
+    nganh ||--o{ chuong_trinh_dao_tao : "ban hành"
+    chuong_trinh_dao_tao ||--o{ chuong_trinh_mon : "gồm"
+    mon_hoc ||--o{ chuong_trinh_mon : "thuộc khung"
+    hoc_ky ||--o{ lich_thi : "tổ chức"
+    mon_hoc ||--o{ lich_thi : "thi môn"
+    phong_hoc ||--o{ lich_thi : "xếp phòng"
+    users ||--o{ user_role : "được gán"
+    roles ||--o{ user_role : "áp dụng"
+    khoa ||--o{ user_role : "phạm vi khoa"
+    roles ||--o{ role_permission : "sở hữu"
+    permissions ||--o{ role_permission : "cấp cho"
+    users ||--o{ nhat_ky : "thực hiện"
 
     khoa {
         bigint id PK
@@ -190,6 +202,71 @@ erDiagram
         string gia_tri_moi
         bigint nguoi_sua_id
         string ly_do
+        datetime thoi_diem
+    }
+    chuong_trinh_dao_tao {
+        bigint id PK
+        bigint nganh_id FK
+        string ma_ctdt UK
+        string ten
+        string khoa_hoc
+        tinyint so_nam
+        tinyint so_ky
+        boolean trang_thai
+    }
+    chuong_trinh_mon {
+        bigint id PK
+        bigint chuong_trinh_dao_tao_id FK
+        bigint mon_hoc_id FK
+        tinyint ky_thu
+        string loai_mon
+        string nhom_tu_chon
+        string to_hop_tu_chon
+    }
+    lich_thi {
+        bigint id PK
+        bigint hoc_ky_id FK
+        bigint mon_hoc_id FK
+        bigint phong_hoc_id FK
+        date ngay_thi
+        tinyint tiet_bat_dau
+        tinyint tiet_ket_thuc
+        string dot_thi
+        string ghi_chu
+    }
+    roles {
+        bigint id PK
+        string ma_vai_tro UK
+        string ten_vai_tro
+        string mo_ta
+        boolean la_he_thong
+    }
+    permissions {
+        bigint id PK
+        string ma_quyen UK
+        string nhom
+        string ten_quyen
+        string mo_ta
+    }
+    role_permission {
+        bigint role_id FK
+        bigint permission_id FK
+    }
+    user_role {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+        bigint khoa_id FK
+    }
+    nhat_ky {
+        bigint id PK
+        string doi_tuong_loai
+        bigint doi_tuong_id
+        string hanh_dong
+        json gia_tri_cu
+        json gia_tri_moi
+        bigint nguoi_thuc_hien_id FK
+        string ghi_chu
         datetime thoi_diem
     }
 ```

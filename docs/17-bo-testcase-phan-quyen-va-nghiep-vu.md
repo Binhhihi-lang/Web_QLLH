@@ -42,6 +42,14 @@
 | `TC-RBAC-16` | Sửa quyền của chính mình tự đồng bộ `/api/auth/me` | Admin đang đăng nhập | Cập nhật phân quyền cho chính user ID đang login | Frontend tự gọi `auth.layNguoiDung()` cập nhật lại quyền & menu | **🟡 Đã code, chưa có test riêng** | **Backlog test** |
 | `TC-RBAC-17` | SV bị chặn truy cập trực tiếp `/phan-quyen` | SV đăng nhập | Truy cập `/phan-quyen` trên trình duyệt | Route guard chặn và đẩy về `/dashboard` | **✅ E2E đã PASS trước đó** | `02-phan-quyen-rbac.spec.ts` |
 | `TC-RBAC-18` | Kiểm chứng đăng nhập & menu thực tế cho 3 tài khoản demo (`daotao`, `khaothi`, `truongkhoa`) | Staging đã seed lại | Đăng nhập lần lượt qua `/dang-nhap/admin`, kiểm tra menu sidebar hiển thị đúng | Thấy đúng các menu theo quyền RBAC, không bị lộ menu Hệ thống | **🟡 Chờ seed & chạy E2E Staging** | **Backlog E2E** |
+| `TC-RBAC-19` | **Chuyển hẳn `GIANG_VIEN` → `PHONG_DAO_TAO`** (Single Source of Truth `user_role`) | GV đang đăng nhập có token | Admin gỡ `GIANG_VIEN`, gán `PHONG_DAO_TAO` qua `PUT /api/rbac/users/{id}/roles` | Token cũ bị thu hồi (`401`); đăng nhập cổng `GIANG_VIEN` bị `403 ROLE_MISMATCH`; cổng `ADMIN` thành công với `ten_vai_tro_rbac: ['Phòng Đào tạo']`; menu mất `/diem-danh`, có `/khoa`, `/mon-hoc`, `/lop-hoc-phan`, `/dang-ky`; API điểm danh trả `403`; vào được Dashboard Admin & CRUD danh mục | **✅ PHPUnit + Vitest PASS** | `PhanQuyenRbacTest`, `auth.service.spec.ts` |
+| `TC-RBAC-20` | Sửa quyền của Role thu hồi token user liên quan, giữ nguyên token Admin | Admin & user thuộc `PHONG_DAO_TAO` đang đăng nhập | Admin gọi `PUT /api/rbac/roles/{role}` có `permission_ids` | Token của user bị đổi quyền trả `401`; token của Admin vẫn trả `200` | **✅ PHPUnit PASS** | `PhanQuyenRbacTest` |
+
+> **Quy tắc kiến trúc RBAC (chốt 2026-12-24):**
+> - **Nguồn chân lý duy nhất:** Bảng `user_role` (`danhSachMaVaiTroRbac()` / `vai_tro_rbac`) quyết định vai trò & quyền hiệu lực; chỉ fallback sang `users.vai_tro` khi tài khoản chưa có bản ghi nào trong `user_role`.
+> - **Thu hồi phiên tức thì:** Đổi vai trò của user hoặc sửa danh sách `permission_ids` của một Role sẽ thu hồi toàn bộ Sanctum token của các tài khoản bị ảnh hưởng (trừ chính Admin đang thao tác).
+> - **Quyền `catalog.manage`:** Bao gồm quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, **và Giảng viên**).
+> - **Hiển thị Header & Tài khoản cá nhân (`/tai-khoan`):** Hiển thị đúng nhãn vai trò RBAC hiện tại (`ten_vai_tro_rbac`); phần biểu mẫu hồ sơ dựa trên hồ sơ thật gắn với tài khoản (`ho_so.loai`).
 
 ---
 

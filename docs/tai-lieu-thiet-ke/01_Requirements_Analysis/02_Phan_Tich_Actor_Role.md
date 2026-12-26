@@ -1,7 +1,7 @@
 # 02 — PHÂN TÍCH ACTOR & VAI TRÒ (ACTOR & ROLE ANALYSIS)
 
-**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.0 (2026-12-18)  
-**Nguyên tắc cốt lõi:** Phân quyền **RBAC + Data Scope đa tầng** tại Backend: (1) Middleware `quyen:<ma_quyen>` (`CheckQuyen`, đọc tập quyền từ Redis Cache) + tương thích ngược `vai.tro`, (2) Laravel `Policy` kiểm tra quyền sở hữu & **phạm vi Khoa (`khoa_id`)**, (3) `Gate::before` cho `ADMIN` bỏ qua Policy (trừ ràng buộc học kỳ `CLOSED`), (4) Menu động; kết hợp bảo vệ tuyến & UI tại Frontend (`authGuard`, `roleGuard`, `permissionGuard`, `vaiTroCanMatch`, directive `*appCoQuyen`).
+**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.2 (2026-12-25)  
+**Nguyên tắc cốt lõi:** Phân quyền **RBAC Single Source of Truth (`user_role`) + Data Scope đa tầng** tại Backend: (1) Middleware `quyen:<ma_quyen>` (`CheckQuyen`, đọc tập quyền từ Redis Cache + memoize theo request) và `CheckVaiTro` chỉ đọc `danhSachMaVaiTroRbac()` (chỉ fallback `users.vai_tro` khi `user_role` rỗng), (2) Laravel `Policy` kiểm tra quyền sở hữu, quyền hành động (`attendance.manage`, `grades.edit`) & **phạm vi Khoa (`khoa_id`)**, (3) `Gate::before` cho `ADMIN` bỏ qua Policy (trừ ràng buộc học kỳ `CLOSED`), (4) **Thu hồi toàn bộ Sanctum token tức thì** khi đổi vai trò user hoặc sửa quyền của Role (trừ Admin đang thao tác), (5) Menu động & 19 màn hình Frontend kiểm tra trực tiếp `auth.coQuyen(...)`, Header & `/tai-khoan` hiển thị đúng `ten_vai_tro_rbac`.
 
 ---
 
@@ -10,7 +10,7 @@
 | Mã vai trò | Loại | Cổng đăng nhập | Hồ sơ / Phạm vi | Mô tả trách nhiệm chính |
 |---|---|---|---|---|
 | `ADMIN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` (hợp nhất) | Toàn trường | Quản trị toàn hệ thống: phân quyền RBAC (`/phan-quyen`), người dùng, cấu hình, thùng rác, nhật ký và toàn bộ nghiệp vụ đào tạo/học vụ. |
-| `PHONG_DAO_TAO` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Quản lý khoa/ngành/môn học/CTĐT/học kỳ/phòng học/lớp học phần, xếp lịch học và đăng ký học phần hộ — **không** quản trị người dùng hệ thống hay thùng rác nhạy cảm. |
+| `PHONG_DAO_TAO` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Quản lý khoa/ngành/môn học/CTĐT/học kỳ/phòng học/giảng viên (`catalog.manage`), sinh viên, lớp học phần, xếp lịch học và đăng ký học phần hộ — **không** có quyền điểm danh, nhập/chốt điểm, quản trị người dùng hay thùng rác. |
 | `PHONG_KHAO_THI` | Mở rộng vận hành | `/dang-nhap` | Toàn trường (theo quyền gán) | Xếp lịch thi thủ công & **xếp lịch thi tự động 5.000 SV**, xem/chốt/mở khóa điểm — **không** sửa danh mục đào tạo hay phân quyền. |
 | `TRUONG_KHOA` | Mở rộng vận hành | `/dang-nhap` | **Data Scope bắt buộc theo `user_role.khoa_id`** | Xem báo cáo, lớp học phần, bảng điểm, sinh viên, giảng viên, lịch thi và lịch học thuộc **đúng khoa mình phụ trách** (bị chặn `403` khi truy cập khoa khác; bắt buộc chọn Khoa khi gán vai trò). |
 | `GIANG_VIEN` | Hệ thống (`la_he_thong=true`) | `/dang-nhap` | Bắt buộc có `giang_vien` (`user_id` unique) | Giảng dạy các lớp HP được phân công; điểm danh trong cửa sổ `so_ngay_sua_diem_danh` (mặc định 7 ngày); nhập và chốt điểm lớp phụ trách; xem cảnh báo cấm thi và lịch dạy. |

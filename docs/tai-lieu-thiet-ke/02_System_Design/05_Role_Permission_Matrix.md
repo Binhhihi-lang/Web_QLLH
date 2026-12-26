@@ -1,7 +1,7 @@
 # 05 — MA TRẬN PHÂN QUYỀN & BẢO MẬT (ROLE & PERMISSION MATRIX)
 
-**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.1 (2026-12-20)  
-**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập hợp nhất `/dang-nhap`**, **(2) Middleware tuyến API (`throttle:api`, `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau`, `quyen:<ma_quyen>` / `vai.tro` hỗ trợ multi-role)**, **(3) RBAC 4 bảng (`roles`, `permissions`, `role_permission`, `user_role`) + Redis Cache quyền/vai trò/khoa**, **(4) Laravel Policies + Data Scope bắt buộc theo `khoa_id` cho `TRUONG_KHOA` (Lớp HP, Điểm, SV, GV, Lớp HC, Đăng ký, Lịch học) + `Gate::before`**, **(5) Ràng buộc khóa Học kỳ `CLOSED` + chặn leo thang quyền `SINH_VIEN` + chống tự khóa `ADMIN`**, và **(6) Frontend Route Guards (`authGuard`, `roleGuard` ưu tiên `permissions`, `permissionGuard`, `vaiTroCanMatch` hỗ trợ `vai_tro_rbac`) + directive `*appCoQuyen`**.
+**Hệ thống:** Quản lý Lớp học (QLLH) — Cập nhật v2.2 (2026-12-25)  
+**Cơ chế:** Phân quyền đa tầng gồm **(1) Cổng đăng nhập hợp nhất `/dang-nhap`**, **(2) Middleware tuyến API (`throttle:api`, `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau`, `quyen:<ma_quyen>` / `vai.tro` đọc từ `user_role` Single Source of Truth)**, **(3) RBAC 4 bảng (`roles`, `permissions`, `role_permission`, `user_role`) + Redis Cache quyền/vai trò/khoa + Memoize theo request**, **(4) Laravel Policies (`LopHocPhanPolicy`, `DiemPolicy`, `DiemDanhPolicy`...) khóa chặt Data Scope theo `khoa_id` cho `TRUONG_KHOA` + `Gate::before`**, **(5) Thu hồi Sanctum token tức thì khi đổi vai trò/quyền (trừ Admin đang thao tác), khóa Học kỳ `CLOSED`, chặn leo thang quyền `SINH_VIEN`, chống tự khóa `ADMIN`**, và **(6) Frontend Route Guards (`authGuard`, `roleGuard`, `permissionGuard`, `vaiTroCanMatch`) + 19 màn hình kiểm tra trực tiếp `auth.coQuyen(...)` + hiển thị `ten_vai_tro_rbac` trên Header & `/tai-khoan`**.
 
 ---
 
@@ -63,10 +63,38 @@
 
 ## 3. Bảo mật Bổ sung
 
-- **Token Lifecycle:** Sanctum Personal Access Token hết hạn sau **7 ngày**; đăng xuất (`POST /api/auth/logout`) xóa token hiện tại khỏi `personal_access_tokens`.
+- **Token Lifecycle & Thu hồi phiên tức thì:** Sanctum Personal Access Token hết hạn sau **7 ngày**; đăng xuất (`POST /api/auth/logout`) xóa token hiện tại. Khi Admin đổi vai trò của một user (`PUT /api/rbac/users/{user}/roles`) hoặc sửa `permission_ids` của một Role (`PUT /api/rbac/roles/{role}`), hệ thống **xóa cache quyền và thu hồi toàn bộ Sanctum token** của các tài khoản bị ảnh hưởng (trừ chính Admin đang thao tác) để buộc đăng nhập lại đúng cổng và nhận menu/quyền mới ngay lập tức.
 - **Rate Limiting:** limiter toàn cục `api` 120 request/phút theo `user('sanctum')?->id` (nếu đã xác thực Bearer token) hoặc IP (nếu chưa đăng nhập) để không chặn nhầm nhiều sinh viên dùng chung Wi-Fi/NAT trường; `POST /api/auth/login` dùng limiter `dang-nhap` 2 lớp: tài khoản (`5/phút` prod, `60/phút` non-prod) + trần IP (`100/phút` prod, `300/phút` non-prod).
 - **Ẩn dữ liệu cấu hình:** `GET /api/settings` lọc chỉ trả các khóa `diem.*` cho `GIANG_VIEN` và `SINH_VIEN`; chỉ `ADMIN` đọc/sửa đầy đủ.
-- **Menu Isolation:** `MenuController` và FE `Sidebar` lọc theo hợp của vai trò truyền thống + `vai_tro_rbac` + bản đồ `QUYEN_THEO_URL`; `ADMIN` và các vai trò quản trị không tự động thấy các route riêng chỉ dành cho `SINH_VIEN`.
+- **Menu Isolation (Single Source of Truth):** `MenuController` và FE `Sidebar` chỉ đọc từ `danhSachMaVaiTroRbac()` / `vai_tro_rbac` (chỉ fallback sang `users.vai_tro` khi tài khoản chưa có dòng nào trong `user_role`) kết hợp bản đồ `QUYEN_THEO_URL`. Khi gỡ `GIANG_VIEN` để chuyển sang `PHONG_DAO_TAO`, menu `/diem-danh` lập tức biến mất và quyền điểm danh/nhập điểm/chốt điểm bị thu hồi (`403`).
+- **Quyền `catalog.manage`:** bao gồm quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, **và Giảng viên**).
+- **Sơ đồ luồng chuyển vai trò & thu hồi phiên (RBAC Single Source of Truth):**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Quản trị viên
+    actor User as Tài khoản bị đổi vai trò
+    participant API as Laravel API (PhanQuyenController)
+    participant Svc as QuanLyPhanQuyenService
+    participant DB as MySQL (user_role / tokens)
+    participant Redis as Redis Cache
+
+    Admin->>API: PUT /api/rbac/users/{id}/roles (gỡ GIANG_VIEN, gán PHONG_DAO_TAO)
+    API->>Svc: Kiểm tra biên (chống tự khóa / cấm SV)
+    Svc->>DB: Ghi đè user_role (Single Source of Truth)
+    Svc->>Redis: Xóa cache rbac:user:{id}:roles / permissions / khoa_ids
+    Svc->>DB: Thu hồi toàn bộ personal_access_tokens (trừ Admin đang thao tác)
+    Svc-->>Admin: 200 OK (vai_tro_rbac: ["PHONG_DAO_TAO"])
+    User->>API: Request bằng token cũ
+    API-->>User: 401 UNAUTHENTICATED (buộc đăng nhập lại)
+    User->>API: POST /api/auth/login (cổng GIANG_VIEN)
+    API-->>User: 403 ROLE_MISMATCH
+    User->>API: POST /api/auth/login (cổng ADMIN)
+    API-->>User: 200 OK (ten_vai_tro_rbac: ["Phòng Đào tạo"])
+    User->>API: GET /api/menus?vi_tri=sidebar
+    API-->>User: Menu Phòng Đào tạo (không còn /diem-danh)
+```
 - **RBAC Biên & Khóa an toàn (2026-12-20):**
   - Không thể gán vai trò quản trị/nghiệp vụ cho tài khoản `SINH_VIEN` (`422 STUDENT_ROLE_RESTRICTED`).
   - `TRUONG_KHOA` bắt buộc gắn `khoa_id` cụ thể (`422 FACULTY_SCOPE_REQUIRED`); vai trò toàn trường tự chuẩn hóa `khoa_id = null`.

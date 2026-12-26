@@ -60,6 +60,8 @@ tags:
     description: Điểm danh buổi học và chuyên cần của sinh viên
   - name: Nhật ký
     description: Nhật ký hệ thống (ADMIN)
+  - name: Phân quyền (RBAC)
+    description: Quản lý vai trò, quyền và gán vai trò đa phạm vi cho người dùng (quyền roles.manage)
 
 paths:
   /notifications:
@@ -4126,6 +4128,28 @@ paths:
         "409": { $ref: "#/components/responses/Loi409" }
         "422": { $ref: "#/components/responses/Loi422" }
 
+  /exams/auto-schedule:
+    post:
+      operationId: post_exams_auto_schedule
+      tags: [Lịch thi]
+      summary: Xếp lịch thi tự động (quyền exams.auto_schedule)
+      description: Thuật toán Bitset + DSATUR + Best-Fit Decreasing. Hỗ trợ chế độ PREVIEW (xem trước, không ghi DB) và APPLY (lưu ca thi).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/XepLichThiTuDongInput" }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
   /exams/{lichThi}:
     parameters:
       - name: lichThi
@@ -4568,6 +4592,169 @@ paths:
         "401": { $ref: "#/components/responses/Loi401" }
         "403": { $ref: "#/components/responses/Loi403" }
         "404": { $ref: "#/components/responses/Loi404" }
+
+  # ---------- Phân quyền (RBAC) ----------
+  /rbac/roles:
+    get:
+      operationId: get_rbac_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Danh sách vai trò kèm danh sách quyền và số người dùng (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+    post:
+      operationId: post_rbac_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Tạo vai trò tùy chỉnh mới (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacRoleInput" }
+      responses:
+        "201":
+          description: Tạo vai trò thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /rbac/roles/{role}:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: put_rbac_roles_role
+      tags: [Phân quyền (RBAC)]
+      summary: Cập nhật vai trò và danh sách quyền (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacRoleUpdateInput" }
+      responses:
+        "200":
+          description: Cập nhật vai trò thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_rbac_roles_role
+      tags: [Phân quyền (RBAC)]
+      summary: Xóa vai trò tùy chỉnh (roles.manage)
+      description: Chặn xóa vai trò hệ thống (409 SYSTEM_ROLE_LOCKED) hoặc đang được gán (409 ROLE_IN_USE).
+      responses:
+        "200":
+          description: Xóa vai trò thành công
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /rbac/permissions:
+    get:
+      operationId: get_rbac_permissions
+      tags: [Phân quyền (RBAC)]
+      summary: Danh sách toàn bộ quyền trong hệ thống (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/RbacPermission" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /rbac/users/{user}/roles:
+    parameters:
+      - name: user
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_rbac_users_user_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Xem phân quyền hiện tại của người dùng (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacUserRoles" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+    put:
+      operationId: put_rbac_users_user_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Gán lại danh sách vai trò và phạm vi khoa cho người dùng (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacUserAssignmentsInput" }
+      responses:
+        "200":
+          description: Cập nhật phân quyền người dùng thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacUserRoles" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
 
   # ---------- Người dùng đang đăng nhập (alias cũ) ----------
   /user:
@@ -7019,6 +7206,117 @@ components:
               bat_buoc: { type: boolean }
               ket_qua: { type: string, enum: [THANH_CONG, BO_QUA] }
               ma_lop_hp: { type: string, nullable: true }
+
+    XepLichThiTuDongInput:
+      type: object
+      required: [hoc_ky_id, tu_ngay, den_ngay, che_do]
+      properties:
+        hoc_ky_id: { type: integer }
+        tu_ngay: { type: string, format: date }
+        den_ngay: { type: string, format: date }
+        che_do: { type: string, enum: [PREVIEW, APPLY] }
+        dot_thi: { type: string, maxLength: 50, nullable: true }
+        ghi_chu: { type: string, maxLength: 255, nullable: true }
+        bo_qua_chu_nhat: { type: boolean }
+        xoa_lich_cu: { type: boolean }
+        khung_ca_thi:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            required: [tiet_bat_dau, tiet_ket_thuc]
+            properties:
+              tiet_bat_dau: { type: integer, minimum: 1, maximum: 15 }
+              tiet_ket_thuc: { type: integer, minimum: 1, maximum: 15 }
+
+    RbacPermission:
+      type: object
+      properties:
+        id: { type: integer }
+        ma_quyen: { type: string }
+        nhom: { type: string }
+        ten_quyen: { type: string }
+        mo_ta: { type: string, nullable: true }
+
+    RbacRole:
+      type: object
+      properties:
+        id: { type: integer }
+        ma_vai_tro: { type: string }
+        ten_vai_tro: { type: string }
+        mo_ta: { type: string, nullable: true }
+        la_he_thong: { type: boolean }
+        so_nguoi_dung: { type: integer }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/RbacPermission" }
+
+    RbacRoleInput:
+      type: object
+      required: [ma_vai_tro, ten_vai_tro]
+      properties:
+        ma_vai_tro: { type: string, maxLength: 50, pattern: "^[A-Za-z0-9_]+$" }
+        ten_vai_tro: { type: string, maxLength: 100 }
+        mo_ta: { type: string, maxLength: 255, nullable: true }
+        permission_ids:
+          type: array
+          items: { type: integer }
+
+    RbacRoleUpdateInput:
+      type: object
+      properties:
+        ten_vai_tro: { type: string, maxLength: 100 }
+        mo_ta: { type: string, maxLength: 255, nullable: true }
+        permission_ids:
+          type: array
+          items: { type: integer }
+
+    RbacUserAssignmentsInput:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id]
+            properties:
+              role_id: { type: integer }
+              khoa_id: { type: integer, nullable: true }
+
+    RbacUserRoles:
+      type: object
+      properties:
+        user_id: { type: integer }
+        vai_tro_chinh: { type: string }
+        vai_tro_rbac:
+          type: array
+          items: { type: string }
+        assignments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              role_id: { type: integer }
+              ma_vai_tro: { type: string, nullable: true }
+              ten_vai_tro: { type: string, nullable: true }
+              khoa_id: { type: integer, nullable: true }
+              khoa:
+                type: object
+                nullable: true
+                properties:
+                  id: { type: integer }
+                  ma_khoa: { type: string }
+                  ten_khoa: { type: string }
+        quyen:
+          type: array
+          items: { type: string }
+        pham_vi_khoa_ids:
+          type: array
+          items: { type: integer }
 
   responses:
     Loi401:

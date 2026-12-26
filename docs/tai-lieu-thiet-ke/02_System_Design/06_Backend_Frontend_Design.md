@@ -71,11 +71,11 @@ Mọi yêu cầu API khi đi vào hệ thống Backend đều tuân theo luồng
 
 ```mermaid
 flowchart LR
-    REQ["HTTP Request\n(JSON + Bearer Token)"] --> MW["1. Middleware\n(Xác thực & Vai trò)"]
+    REQ["HTTP Request\n(JSON + Bearer Token)"] --> MW["1. Middleware\n(Sanctum & CheckQuyen RBAC)"]
     MW -->|Hợp lệ| FR["2. FormRequest\n(Kiểm tra dữ liệu)"]
-    FR -->|Dữ liệu sạch| CTRL["3. Controller\n(Điều phối & Policy)"]
-    CTRL -->|Ủy quyền| SVC["4. Service\n(Nghiệp vụ & Transaction)"]
-    SVC -->|Truy vấn / Lưu| MDL["5. Eloquent Model\n(MySQL Database)"]
+    FR -->|Dữ liệu sạch| CTRL["3. Controller\n(Điều phối & Policy Data Scope)"]
+    CTRL -->|Ủy quyền| SVC["4. Service\n(Nghiệp vụ, Cache & Transaction)"]
+    SVC -->|Truy vấn / Lưu| MDL["5. Eloquent Model\n(MySQL / Redis Cache)"]
     MDL --> SVC
     SVC --> CTRL
     CTRL --> RES["6. API Resource\n(JSON Envelope)"]
@@ -115,12 +115,13 @@ Hệ thống bảo mật Backend được thiết kế theo cơ chế **Xác th�
 1. **Authentication (Xác thực bằng Laravel Sanctum):**
    - Khi người dùng đăng nhập thành công theo đúng cổng vai trò, hệ thống sinh một **Personal Access Token** có thời hạn và trả về cho Frontend.
    - Các yêu cầu tiếp theo được Middleware `auth:sanctum` xác thực thông qua bảng `personal_access_tokens`.
-2. **Authorization Lớp 1 — Phân quyền theo Vai trò trên Route (RBAC):**
-   - Mỗi nhóm API trên `routes/api.php` được gắn Middleware kiểm tra vai trò (`ADMIN`, `GIANG_VIEN`, `SINH_VIEN`).
-   - Ngăn chặn sớm các truy cập trái vai trò ngay tại tầng định tuyến (trả về `403 FORBIDDEN`).
-3. **Authorization Lớp 2 — Phân quyền theo Quyền sở hữu Đối tượng (Policy / ABAC):**
-   - Giải quyết bài toán kiểm soát dữ liệu ngang hàng trong cùng một vai trò (ví dụ: Giảng viên chỉ được thao tác trên lớp học phần mình phụ trách; Sinh viên chỉ xem được kết quả học tập của chính mình).
-   - Các lớp `Policy` kiểm tra điều kiện sở hữu trên từng bản ghi Model, trong khi vai trò `ADMIN` được cấp quyền ưu tiên thông qua `Gate::before`.
+2. **Authorization Lớp 1 — RBAC động & Single Source of Truth (`user_role`):**
+   - Sử dụng 4 bảng RBAC (`roles`, `permissions`, `role_permission`, `user_role` kèm cột `khoa_id` nullable). `user_role` là nguồn chân lý duy nhất (chỉ fallback sang `users.vai_tro` khi chưa có bản ghi `user_role`).
+   - Route API dùng Middleware `CheckQuyen` (`quyen:<ma_quyen>`) đọc từ Redis Cache + memoize theo request; khi Admin đổi vai trò user hoặc sửa quyền của Role, hệ thống xóa cache và **thu hồi toàn bộ Sanctum token** của tài khoản bị ảnh hưởng (trừ Admin đang thao tác).
+3. **Authorization Lớp 2 — Phân quyền sở hữu & Data Scope theo Khoa (Policy):**
+   - Giải quyết kiểm soát dữ liệu ngang hàng: `TRUONG_KHOA` chỉ xem được dữ liệu trong `pham_vi_khoa_ids`; Giảng viên chỉ thao tác lớp mình phụ trách khi có đúng quyền (`attendance.manage`, `grades.edit`, `grades.lock`); Sinh viên chỉ xem dữ liệu của chính mình.
+   - `LopHocPhanPolicy`, `DiemDanhPolicy`, `DiemPolicy` kiểm tra rõ vai trò & quyền (không để fallthrough sang nhánh sinh viên); `ADMIN` được cấp quyền ưu tiên qua `Gate::before`.
+   - Phía Angular, 19 màn hình Đào tạo & Học vụ kiểm tra trực tiếp `auth.coQuyen(...)`, Header & trang `/tai-khoan` hiển thị `ten_vai_tro_rbac` theo vai trò RBAC hiện tại.
 
 ### 2.5. Xử lý nghiệp vụ và Database Transaction
 

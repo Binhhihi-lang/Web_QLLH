@@ -1,6 +1,6 @@
 # 09 — Kiến trúc hệ thống QLLH
 
-**Phiên bản:** 2.0 · **Cập nhật gần nhất:** 2026-12-18 · **Nhánh gốc:** `develop` (sau PR #5 `450a7b7`)
+**Phiên bản:** 2.2 · **Cập nhật gần nhất:** 2026-12-25 · **Nhánh gốc:** `chore/don-dep-truoc-production` (dựa trên `develop` `e8f4a5f`)
 > **Lưu ý đọc tài liệu:** Phần **§1–§2** và **§13** phản ánh **kiến trúc triển khai thực tế v2.0** (đã tích hợp Nginx + PHP-FPM 32 workers + OPcache, Redis / Upstash TLS, RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV và Tối ưu chịu tải ĐKHP Phase 3). Các mục **§3–§10** giữ nguyên ảnh chụp lịch sử đo ngày 2026-11-09 và **§11–§12** là mốc cập nhật 2026-11-26 / 2026-12-13 để tiện đối chiếu quá trình tiến hóa kiến trúc khi viết báo cáo.
 
 ---
@@ -1004,20 +1004,36 @@ flowchart TD
   - `backend/config/cache.php` dùng connection `cache`, trong khi `backend/config/database.php` đặt mặc định `REDIS_CACHE_DB=1`. **Upstash Redis chỉ hỗ trợ DB `0` (`SELECT 0`)**, nên trên Render **bắt buộc** khai báo thêm `REDIS_CACHE_DB=0`, `REDIS_USERNAME=default`, `REDIS_SCHEME=tls` và chuyển `CACHE_STORE=redis`.
   - Vì cơ chế fallback an toàn không làm API lỗi 500 khi sai cấu hình Redis, cần xác nhận kết nối Upstash thành công bằng cách gọi `GET /api/sections?...` 2 lần trong 8 giây và kiểm tra lần 2 trả header **`X-Cache: HIT`**.
 
-### 13.3. Kiến trúc Phân quyền RBAC & Data Scope theo Khoa (cập nhật 2026-12-20)
+### 13.3. Kiến trúc Phân quyền RBAC & Data Scope theo Khoa (chốt v2.2 — 2026-12-25)
 
-Mở rộng theo mô hình **Multi-role RBAC chuẩn** trên nền tương thích ngược với cột `users.vai_tro`:
+Mở rộng theo mô hình **Multi-role RBAC chuẩn** với **`user_role` là nguồn chân lý duy nhất (Single Source of Truth)**:
 - **4 bảng RBAC** (`2026_12_14_000100_create_rbac_tables.php`): `roles`, `permissions`, `role_permission`, `user_role` (có cột `khoa_id` nullable để giới hạn phạm vi dữ liệu theo Khoa).
-- **6 vai trò chuẩn** (`RbacSeeder`, kèm tài khoản mẫu `daotao@example.com`, `khaothi@example.com`, `truongkhoa@example.com`): `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (3 vai trò hệ thống gốc) + `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` (3 vai trò vận hành).
+- **Single Source of Truth & Memoization:** `User::danhSachMaVaiTroRbac()` / `danhSachMaQuyen()` chỉ fallback sang `users.vai_tro` khi tài khoản chưa có bản ghi nào trong `user_role`; kết quả được cache Redis 10 phút và memoize theo vòng đời request. Gỡ vai trò cũ (`GIANG_VIEN`) chuyển sang `PHONG_DAO_TAO` sẽ lập tức mất toàn bộ quyền, menu và cổng đăng nhập cũ.
+- **Thu hồi phiên tức thì:** Đổi vai trò user (`PUT /api/rbac/users/{user}/roles`) hoặc cập nhật `permission_ids` của Role (`PUT /api/rbac/roles/{role}`) tự động xóa cache và **thu hồi toàn bộ Sanctum token** của các tài khoản bị ảnh hưởng (trừ chính Admin đang thao tác).
+- **6 vai trò chuẩn** (`RbacSeeder`, `catalog.manage` ghi rõ bao gồm cả **Giảng viên**): `ADMIN`, `GIANG_VIEN`, `SINH_VIEN` (3 vai trò hệ thống gốc) + `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` (3 vai trò vận hành).
 - **Ràng buộc an toàn biên (QuanLyPhanQuyenService + UI `/phan-quyen`):**
   - Tài khoản `GIANG_VIEN` có thể kiêm nhiệm `ADMIN` / `PHONG_DAO_TAO` / `PHONG_KHAO_THI` / `TRUONG_KHOA` và lập tức có đầy đủ quyền API, Policy, Menu, Frontend Route Guard và đăng nhập cổng Quản trị.
   - **Chặn leo thang quyền Sinh viên:** tài khoản `SINH_VIEN` bị chặn không cho gán bất kỳ vai trò quản trị/nghiệp vụ nào (`422 STUDENT_ROLE_RESTRICTED`).
   - **Phạm vi Khoa (`khoa_id`):** bắt buộc chọn Khoa khi gán `TRUONG_KHOA` (`422 FACULTY_SCOPE_REQUIRED`); khóa và chuẩn hóa `khoa_id = null` cho các vai trò toàn trường (`ADMIN`, `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `GIANG_VIEN`, `SINH_VIEN`).
   - **Chống tự khóa hệ thống:** chặn `assignments = []` (`422`), chặn tự gỡ quyền `ADMIN`/`roles.manage` của chính mình và chặn gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`), khóa gỡ quyền của vai trò hệ thống `ADMIN` (`409 SYSTEM_ROLE_LOCKED`).
 - **Chuỗi kiểm soát quyền 3 lớp:**
-  1. Middleware `quyen:<ma_quyen>` ([CheckQuyen.php](../backend/app/Http/Middleware/CheckQuyen.php)) đọc quyền từ Redis Cache (cache thêm `roles` và `khoa_ids`) → chặn `403` ngay ở cổng route; hầu hết route quản trị/nghiệp vụ trong `routes/api.php` đã chuyển từ `vai.tro:ADMIN` sang `quyen:...` khớp ma trận quyền.
-  2. Policy + `Gate::before` (cho `ADMIN`) kiểm tra quyền sở hữu đối tượng và **Data Scope theo `khoa_id`** cho `TRUONG_KHOA` trên cả **Lớp học phần**, **Bảng điểm**, **Sinh viên**, **Giảng viên**, **Lớp hành chính**, **Đăng ký học phần** và **Lịch học** thuộc khoa mình phụ trách.
-  3. Frontend đồng bộ `quyen: string[]`, `vai_tro_rbac: string[]` và `pham_vi_khoa_ids: number[]` từ `/api/auth/login` và `/api/auth/me`, dùng `AuthService.coVaiTro()` / `coVaiTroQuanTri()`, `roleGuard` ưu tiên `permissions`, directive `*appCoQuyen` ([co-quyen.directive.ts](../frontend/src/app/shared/directives/co-quyen.directive.ts)) và màn quản trị `/phan-quyen` ([phan-quyen.ts](../frontend/src/app/features/he-thong/phan-quyen/phan-quyen.ts)).
+  1. Middleware `quyen:<ma_quyen>` ([CheckQuyen.php](../backend/app/Http/Middleware/CheckQuyen.php)) và `CheckVaiTro` đọc từ `danhSachMaVaiTroRbac()` / `danhSachMaQuyen()` (Redis Cache + memoize) → chặn `403` ngay ở cổng route; các route `GET` danh mục/lịch/cấu hình dùng chung mở cho mọi tài khoản đã đăng nhập.
+  2. Policy + `Gate::before` (cho `ADMIN`) kiểm tra quyền sở hữu đối tượng, quyền hành động (`attendance.manage`, `grades.edit`), **Data Scope theo `khoa_id`** cho `TRUONG_KHOA`, và chặn fallthrough sang nhánh sinh viên (`LopHocPhanPolicy`, `DiemDanhPolicy`, `DiemPolicy`).
+  3. Frontend đồng bộ `quyen`, `vai_tro_rbac`, `ten_vai_tro_rbac`, `pham_vi_khoa_ids` từ `/api/auth/login` và `/api/auth/me`; 19 màn hình Đào tạo & Học vụ kiểm tra trực tiếp `auth.coQuyen(...)`; Header & `/tai-khoan` hiển thị đúng `ten_vai_tro_rbac` và form hồ sơ theo `ho_so.loai`.
+- **Nhật ký nghiệp vụ & Docker Staging (2026-12-25):**
+  - `GET /api/logs` trả thêm `doi_tuong_ten` (batch-resolve `withTrashed()`, không N+1) và Việt hóa trạng thái; màn `/nhat-ky` bỏ `Mã #ID` và thay JSON thô bằng bảng so sánh 3 cột tiếng Việt.
+  - `docker-compose.staging.yml` tách tiền tố `STAGING_*` cho biến DB/Redis để không bị file `.env` Aiven ở thư mục gốc ghi đè.
+
+```mermaid
+flowchart TD
+  REQ["Request API / Đăng nhập"] --> SRC["Đọc user_role\n(fallback users.vai_tro nếu rỗng)"]
+  SRC --> CACHE["Redis Cache (10 phút)\n+ Memoize theo Request"]
+  CACHE --> PORTAL{"Cổng & Middleware\nCheckVaiTro / CheckQuyen"}
+  PORTAL -->|Thiếu vai trò/quyền| DENY["403 FORBIDDEN /\nROLE_MISMATCH"]
+  PORTAL -->|Đạt| POL["Policy & Data Scope\n(khoa_id / sở hữu lớp / quyền ghi)"]
+  POL -->|Không hợp lệ| DENY
+  POL -->|Hợp lệ| OK["Thực thi Service & Ghi Nhật ký\n(doi_tuong_ten tiếng Việt)"]
+```
 
 ### 13.4. Kiến trúc Xếp lịch thi tự động 5.000 Sinh viên
 

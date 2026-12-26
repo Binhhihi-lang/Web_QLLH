@@ -298,10 +298,10 @@ Xóa ảnh trên Cloudinary và đặt `avatar_url = null`. Trả 200 kèm hồ 
 
 | Method | Endpoint | Chức năng |
 |---|---|---|
-| GET | `/api/users` | Danh sách; lọc `q`, `vai_tro`, `trang_thai`, `sort_by` |
-| POST | `/api/users` | Tạo tài khoản admin |
-| GET | `/api/users/{id}` | Chi tiết |
-| PUT | `/api/users/{id}` | Cập nhật (`name`, `email`, `vai_tro`, `trang_thai`) |
+| GET | `/api/users` | Danh sách; lọc `q`, `vai_tro` (mã vai trò gốc hoặc mã vai trò RBAC), `trang_thai`, `sort_by` |
+| POST | `/api/users` | Tạo tài khoản kèm `assignments` (danh sách `{ role_id, khoa_id }` RBAC) hoặc `vai_tro` gốc |
+| GET | `/api/users/{id}` | Chi tiết (kèm `vai_tro_rbac`, `ten_vai_tro_rbac`, `assignments`) |
+| PUT | `/api/users/{id}` | Cập nhật (`name`, `email`, `vai_tro`, `assignments`, `trang_thai`) |
 | DELETE | `/api/users/{id}` | Xóa mềm (chỉ tài khoản ADMIN) |
 | PATCH | `/api/users/{id}/status` | `{ "trang_thai": false }` — khóa thì **thu hồi toàn bộ token** (BR-30) |
 | PATCH | `/api/users/bulk-status` | Khóa/mở nhiều tài khoản — body `{ "ids": [1,2,3], "trang_thai": false }` |
@@ -1585,7 +1585,7 @@ Bộ lọc: `q`, `deleted_by`, `deleted_tu`, `deleted_den`, `page`, `per_page`.
 
 | Method | Endpoint | Quyền |
 |---|---|---|
-| GET | `/api/menus` | mọi vai trò — tự lọc theo `vai_tro` và `trang_thai`; ADMIN có thể gửi `quan_ly=1` để lấy mọi menu chưa xóa, gồm menu đang ẩn và menu của vai trò khác. Không gửi `quan_ly`, mỗi vai trò chỉ nhận menu có vai trò mình trong `vai_tro` (hoặc `vai_tro = null`); **không có ngoại lệ ADMIN** — xem `docs/05-screens.md` §2 |
+| GET | `/api/menus` | mọi vai trò — tự lọc theo `vai_tro` (mã vai trò RBAC), `quyen` (mã quyền RBAC, kết hợp AND khi điền cả hai) và `trang_thai`; người có quyền `menus.manage` có thể gửi `quan_ly=1` để lấy mọi menu chưa xóa |
 | GET | `/api/menus/{id}` | ADMIN |
 | POST | `/api/menus` | ADMIN |
 | PUT | `/api/menus/{id}` | ADMIN |
@@ -1721,3 +1721,40 @@ Các sự kiện phát thông báo: chốt điểm lớp học phần; thay đ�
 gán/gỡ giảng viên khỏi lớp; quản trị viên đăng ký/hủy học phần thay sinh viên. Sự kiện chỉ
 được lưu khi thao tác nghiệp vụ thành công. Thông báo điểm không chứa điểm cụ thể. FE cập
 nhật badge mỗi 30 giây khi tab hiển thị và dừng polling khi tab bị ẩn.
+
+---
+
+## 21. Phân quyền RBAC (`/api/rbac/*`)
+
+Tất cả endpoint dưới đây yêu cầu `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau` và quyền `roles.manage` (`CheckQuyen`).
+
+| Method | Endpoint | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/api/rbac/roles` | `roles.manage` | Danh sách vai trò (gồm `la_he_thong`, `so_nguoi_dung`, mảng `permissions[]`) |
+| POST | `/api/rbac/roles` | `roles.manage` | Tạo vai trò tùy chỉnh (`201`). Body `{ ma_vai_tro, ten_vai_tro, mo_ta?, permission_ids? }`; `ma_vai_tro` chỉ gồm `[A-Za-z0-9_]+`, tự chuyển chữ hoa, duy nhất |
+| PUT | `/api/rbac/roles/{role}` | `roles.manage` | Cập nhật `ten_vai_tro`, `mo_ta`, `permission_ids`. Chặn gỡ bớt quyền của vai trò `ADMIN` mặc định (`409 SYSTEM_ROLE_LOCKED`). Tự xóa cache quyền người dùng liên quan |
+| DELETE | `/api/rbac/roles/{role}` | `roles.manage` | Xóa vai trò tùy chỉnh. Chặn xóa vai trò hệ thống (`409 SYSTEM_ROLE_LOCKED`) hoặc vai trò đang được gán (`409 ROLE_IN_USE`) |
+| GET | `/api/rbac/permissions` | `roles.manage` | Danh sách toàn bộ quyền (`id`, `ma_quyen`, `nhom`, `ten_quyen`, `mo_ta`) |
+| GET | `/api/rbac/users/{user}/roles` | `roles.manage` | Xem phân quyền hiện tại của người dùng (`user_id`, `vai_tro_chinh`, `vai_tro_rbac[]`, `assignments[]`, `quyen[]`, `pham_vi_khoa_ids[]`) |
+| PUT | `/api/rbac/users/{user}/roles` | `roles.manage` | Ghi đè danh sách vai trò của người dùng. Body `{ assignments: [{ role_id, khoa_id? }] }` (tối thiểu 1 phần tử, rỗng trả `422`). Chặn tự gỡ quyền quản lý phân quyền của chính mình hoặc gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`) |
+
+Mọi thao tác ghi (`POST`/`PUT`/`DELETE`) đều ghi `nhat_ky` (`roles` hoặc `user_role`), xóa cache quyền (`rbac:user:{id}:*`) và **thu hồi toàn bộ Sanctum token** của các tài khoản bị ảnh hưởng (trừ chính Admin đang thao tác).
+
+Quy tắc kiến trúc chốt (2026-12-25):
+- **Nguồn chân lý duy nhất (Single Source of Truth):** bảng `user_role` (`vai_tro_rbac`) quyết định vai trò & quyền hiệu lực; chỉ fallback sang cột `users.vai_tro` khi tài khoản chưa có bản ghi nào trong `user_role`.
+- **`NguoiDungResource`:** trả thêm `ten_vai_tro_rbac[]` (tên tiếng Việt của từng vai trò RBAC hiện tại, hỗ trợ cả vai trò tùy chỉnh).
+- **Quyền `catalog.manage`:** bao gồm quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, **và Giảng viên**).
+
+---
+
+## 22. Nhật ký hệ thống (`/api/logs`)
+
+Yêu cầu `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau` và quyền `audit_logs.view`.
+
+| Method | Endpoint | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/api/logs` (alias `/api/audit-logs`) | `audit_logs.view` | Phân trang (`per_page` ∈ `{10, 25, 50, 100}`). Lọc `q`, `doi_tuong_loai`, `hanh_dong`, `nguoi_thuc_hien_id`, `tu_ngay`, `den_ngay`. Trả thêm `doi_tuong_ten` (batch-resolve `withTrashed()`, không N+1) để UI hiển thị tên nghiệp vụ thay cho `Mã #ID` |
+| GET | `/api/logs/{nhatKy}` | `audit_logs.view` | Chi tiết bản ghi nhật ký kèm `doi_tuong_ten`, `gia_tri_cu`, `gia_tri_moi` (FE hiển thị bảng so sánh 3 cột tiếng Việt, không xổ JSON thô) |
+| GET | `/api/logs/options` | `audit_logs.view` | Danh mục tùy chọn lọc `doi_tuong_loai` và `hanh_dong` |
+
+Tự sinh `ghi_chu` tiếng Việt mặc định (`NhatKy::taoGhiChuMacDinh`) bỏ `#ID` khi đã có tên đối tượng và Việt hóa trạng thái (`UPCOMING`/`ONGOING`/`CLOSED`/`OPEN`/`CANCELLED`/`SCHEDULED`/`DONE`/`ACTIVE`).
