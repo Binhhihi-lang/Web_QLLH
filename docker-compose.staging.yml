@@ -18,12 +18,12 @@ services:
     container_name: qllh-staging-mysql
     restart: unless-stopped
     ports:
-      - "${DB_PORT:-3307}:3306"
+      - "${STAGING_DB_PORT:-3307}:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
-      MYSQL_DATABASE: ${DB_DATABASE:-QLLopHoc}
-      MYSQL_USER: ${DB_USERNAME:-qllh_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_ROOT_PASSWORD: ${STAGING_DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${STAGING_DB_DATABASE:-QLLopHoc}
+      MYSQL_USER: ${STAGING_DB_USERNAME:-qllh_user}
+      MYSQL_PASSWORD: ${STAGING_DB_PASSWORD:-root}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -40,7 +40,7 @@ services:
           "-h",
           "127.0.0.1",
           "-uroot",
-          "-p${DB_PASSWORD:-root}",
+          "-p${STAGING_DB_PASSWORD:-root}",
         ]
       interval: 5s
       timeout: 5s
@@ -52,7 +52,7 @@ services:
     container_name: qllh-staging-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${STAGING_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -78,9 +78,9 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-QLLopHoc}
-      DB_USERNAME: ${DB_USERNAME:-qllh_user}
-      DB_PASSWORD: ${DB_PASSWORD:-root}
+      DB_DATABASE: ${STAGING_DB_DATABASE:-QLLopHoc}
+      DB_USERNAME: ${STAGING_DB_USERNAME:-qllh_user}
+      DB_PASSWORD: ${STAGING_DB_PASSWORD:-root}
       CACHE_STORE: redis
       REDIS_CLIENT: phpredis
       REDIS_SCHEME: tcp
