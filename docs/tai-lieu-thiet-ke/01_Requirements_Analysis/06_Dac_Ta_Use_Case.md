@@ -1,8 +1,8 @@
 # 06 — ĐẶC TẢ USE CASE CHI TIẾT TOÀN HỆ THỐNG (USE CASE SPECIFICATION)
 
 **Hệ thống:** Quản lý Lớp học Đại học (QLLH)  
-**Phiên bản:** 3.0 — Đặc tả chi tiết từng chức năng nghiệp vụ & CRUD (Chốt đặc tả trước khi vẽ Use Case Diagram)  
-**Chuẩn trình bày:** Theo đúng mẫu báo cáo *Use Case Specification* chuẩn (Phạm vi · Actor & Quyền chính · Quy ước Alternative/Exceptional Flow · Use Case Catalogue 85 UC · Bảng đặc tả chi tiết 10 mục thuần nghiệp vụ).
+**Phiên bản:** 3.1 — Đặc tả chi tiết từng chức năng nghiệp vụ & CRUD (đã đồng bộ RBAC động 6 vai trò & Xếp lịch thi tự động 5.000 SV — 2026-12-25)  
+**Chuẩn trình bày:** Theo đúng mẫu báo cáo *Use Case Specification* chuẩn (Phạm vi · Actor & Quyền chính · Quy ước Alternative/Exceptional Flow · Use Case Catalogue 96 UC · 47 bảng đặc tả chi tiết 10 mục thuần nghiệp vụ).
 
 ---
 
@@ -17,27 +17,30 @@
 
 ## 2. Phạm vi & Actor Hệ thống
 
-### 2.1. Phạm vi chức năng (8 Phân hệ — 85 Use Case)
-1. **Xác thực & Hồ sơ cá nhân (`AUTH`, `PRO`):** Đăng nhập tách 3 cổng riêng theo đường dẫn vai trò, đăng xuất có xác nhận, đổi mật khẩu, xem và cập nhật hồ sơ cá nhân kèm ảnh đại diện (tải từ máy hoặc nhập URL).
-2. **Quản trị Người dùng, Menu & Cấu hình (`USR`, `MENU`, `CFG`):** CRUD tài khoản, khóa/mở khóa đơn lẻ & hàng loạt, đặt lại mật khẩu, quản lý menu theo vai trò, cấu hình quy chế quy đổi điểm mặc định và theo học kỳ.
+### 2.1. Phạm vi chức năng (8 Phân hệ — 96 Use Case)
+1. **Xác thực & Hồ sơ cá nhân (`AUTH`, `PRO`):** Đăng nhập tách 3 cổng riêng theo đường dẫn vai trò (cùng cổng hợp nhất `/dang-nhap`), đăng xuất có xác nhận, đổi mật khẩu, xem và cập nhật hồ sơ cá nhân kèm ảnh đại diện (tải từ máy hoặc nhập URL).
+2. **Quản trị Người dùng, Phân quyền RBAC, Menu & Cấu hình (`USR`, `RBAC`, `MENU`, `CFG`):** CRUD tài khoản, khóa/mở khóa đơn lẻ & hàng loạt, đặt lại mật khẩu, quản lý vai trò & ma trận 26 quyền RBAC động, gán đa vai trò kèm phạm vi Khoa (`user_role` Single Source of Truth), quản lý menu theo vai trò, cấu hình quy chế quy đổi điểm mặc định và theo học kỳ.
 3. **Danh mục Khoa & Ngành (`KHOA`, `NGH`):** CRUD danh mục 2 cấp Khoa và Ngành đào tạo.
 4. **Hồ sơ Sinh viên, Giảng viên & Lớp hành chính (`SV`, `GV`, `LHC`):** CRUD hồ sơ sinh viên, giảng viên (kèm ảnh đại diện từ máy/URL và tài khoản liên kết), thao tác hàng loạt, quản lý lớp hành chính và biên chế sinh viên vào lớp.
 5. **Môn học, Chương trình đào tạo, Học kỳ & Phòng học (`MH`, `CTDT`, `HK`, `PH`):** CRUD môn học (duy nhất cả mã và tên môn), quản lý khung CTĐT theo Ngành × Khóa, phân bổ môn theo kỳ thứ, quản lý vòng đời học kỳ một chiều (`UPCOMING → ONGOING → CLOSED`), quản lý phòng học và khung tiết học.
-6. **Tổ chức Lớp học phần, Lịch học & Lịch thi (`LHP`, `BH`, `LT`):** CRUD lớp học phần, mở lớp hàng loạt theo CTĐT, phân công giảng viên, xếp buổi học lẻ/định kỳ, hủy buổi/mở lại/dạy bù, tra cứu thời khóa biểu và quản lý lịch thi.
+6. **Tổ chức Lớp học phần, Lịch học & Lịch thi (`LHP`, `BH`, `LT`):** CRUD lớp học phần, mở lớp hàng loạt theo CTĐT, phân công giảng viên, xếp buổi học lẻ/định kỳ, hủy buổi/mở lại/dạy bù, tra cứu thời khóa biểu, quản lý lịch thi thủ công và **xếp lịch thi tự động quy mô 5.000 SV (`PREVIEW → APPLY`)**.
 7. **Đăng ký học phần, Điểm danh & Quản lý Điểm (`DK`, `DD`, `DIEM`):** Sinh viên tự đăng ký/hủy học phần, Quản trị viên đăng ký/hủy hộ (cá nhân & theo lớp hành chính) kèm lọc học kỳ, điểm danh buổi học (giới hạn 7 ngày đối với Giảng viên), nhập điểm, tự động quy đổi, chốt điểm, Quản trị viên mở khóa điểm kèm lý do, sinh viên xem bảng điểm & GPA/CPA.
-8. **Dashboard, Thông báo, Thùng rác & Nhật ký (`DASH`, `NOTI`, `SYS`):** Dashboard theo 3 vai trò, thông báo sự kiện có phân trang, khôi phục dữ liệu xóa mềm trong thùng rác và tra cứu nhật ký kiểm toán.
+8. **Dashboard, Thông báo, Thùng rác & Nhật ký (`DASH`, `NOTI`, `SYS`):** Dashboard theo vai trò, thông báo sự kiện có phân trang, khôi phục dữ liệu xóa mềm trong thùng rác và tra cứu nhật ký kiểm toán.
 
 ### 2.2. Actor & Quyền hạn Nghiệp vụ
 | Actor | Vai trò | Quyền hạn nghiệp vụ chính |
 |---|---|---|
-| **Quản trị viên (`ADMIN`)** | Chuyên viên Phòng Đào tạo / Quản trị hệ thống | Đăng nhập tại cổng `/dang-nhap/admin`; toàn quyền quản trị danh mục, tài khoản, CTĐT, mở lớp học phần, xếp lịch học/thi, đăng ký/hủy học phần hộ, hỗ trợ điểm danh khi đã quá hạn 7 ngày, mở khóa bảng điểm đã chốt kèm lý do, khôi phục thùng rác và xem nhật ký (mọi thao tác ghi vẫn bị khóa khi Học kỳ ở trạng thái Đã đóng). |
-| **Giảng viên (`GIANG_VIEN`)** | Cán bộ giảng dạy | Đăng nhập tại cổng `/dang-nhap/giang-vien`; xem danh mục đào tạo, lịch giảng dạy, danh sách lớp hành chính và sinh viên thuộc lớp học phần mình dạy; thực hiện điểm danh trong thời hạn 7 ngày kể từ ngày học; nhập điểm và chốt bảng điểm lớp phụ trách; xem Dashboard giảng viên. |
-| **Sinh viên (`SINH_VIEN`)** | Người học | Đăng nhập tại cổng `/dang-nhap/sinh-vien`; tự đăng ký và hủy học phần trong đợt mở đăng ký; xem thời khóa biểu, lịch thi, khung CTĐT của khóa mình; theo dõi tỷ lệ chuyên cần, bảng điểm học kỳ, điểm trung bình lớp, GPA/CPA và Dashboard sinh viên. |
-| **Hệ thống (`SYSTEM`)** | Tác nhân tự động nội bộ | Tự động kiểm tra xung đột lịch/sĩ số/điều kiện môn, tự động tính điểm tổng kết & quy đổi điểm chữ/hệ 4/xếp loại theo quy chế học kỳ, tự động phát thông báo sự kiện và lưu vết nhật ký kiểm toán. |
+| **Quản trị viên (`ADMIN`)** | Chuyên viên Quản trị hệ thống (Vai trò hệ thống gốc) | Phạm vi toàn trường; toàn quyền quản trị RBAC (`/phan-quyen`), người dùng, cấu hình, thùng rác, nhật ký và toàn bộ nghiệp vụ đào tạo/học vụ, hỗ trợ điểm danh quá hạn 7 ngày, mở khóa bảng điểm đã chốt kèm lý do (mọi thao tác ghi vẫn bị khóa khi Học kỳ ở trạng thái Đã đóng). |
+| **Phòng Đào tạo (`PHONG_DAO_TAO`)** | Cán bộ vận hành đào tạo (Vai trò mở rộng) | Phạm vi toàn trường theo quyền được gán; quản lý danh mục Khoa, Ngành, Môn học, CTĐT, Học kỳ, Phòng học, Giảng viên (`catalog.manage`), Sinh viên, Lớp học phần, xếp lịch học và đăng ký/hủy học phần hộ — không có quyền điểm danh, nhập/chốt điểm, quản trị người dùng hay khôi phục thùng rác. |
+| **Phòng Khảo thí (`PHONG_KHAO_THI`)** | Cán bộ khảo thí (Vai trò mở rộng) | Phạm vi toàn trường theo quyền được gán; quản lý lịch thi thủ công, chạy **xếp lịch thi tự động 5.000 SV (`exams.auto_schedule`)**, xem/chốt/mở khóa điểm và cấu hình điểm — không sửa danh mục đào tạo hay phân quyền RBAC. |
+| **Trưởng khoa (`TRUONG_KHOA`)** | Lãnh đạo Khoa (Vai trò mở rộng) | **Giới hạn phạm vi dữ liệu bắt buộc theo Khoa (`user_role.khoa_id`)**; chỉ xem báo cáo, lớp học phần, bảng điểm, sinh viên, giảng viên, lịch học và lịch thi thuộc đúng Khoa mình phụ trách (bị từ chối khi truy cập dữ liệu Khoa khác). |
+| **Giảng viên (`GIANG_VIEN`)** | Cán bộ giảng dạy (Vai trò hệ thống gốc) | Xem danh mục đào tạo, lịch giảng dạy, danh sách lớp hành chính và sinh viên thuộc lớp học phần mình dạy; thực hiện điểm danh trong thời hạn 7 ngày kể từ ngày học; nhập điểm và chốt bảng điểm lớp phụ trách; xem cảnh báo cấm thi và Dashboard giảng viên. Có thể kiêm nhiệm các vai trò vận hành/quản trị theo `user_role`. |
+| **Sinh viên (`SINH_VIEN`)** | Người học (Vai trò hệ thống gốc) | Tự đăng ký và hủy học phần trong đợt mở đăng ký (bao gồm học lại/học cải thiện theo quy chế); xem thời khóa biểu, lịch thi, khung CTĐT của khóa mình; theo dõi tỷ lệ chuyên cần, cảnh báo cấm thi, bảng điểm học kỳ, điểm trung bình lớp, GPA/CPA và Dashboard sinh viên. Bị chặn gán thêm vai trò quản trị/vận hành. |
+| **Hệ thống (`SYSTEM`)** | Tác nhân tự động nội bộ | Tự động kiểm tra xung đột lịch/sĩ số/điều kiện môn, tự động tính điểm tổng kết & quy đổi điểm chữ/hệ 4/xếp loại theo quy chế học kỳ, tự động tính cảnh báo cấm thi, thu hồi phiên khi đổi vai trò/quyền, phát thông báo sự kiện và lưu vết nhật ký kiểm toán. |
 
 ---
 
-## 3. Danh mục Toàn bộ Use Case (Use Case Catalogue — 85 Use Cases)
+## 3. Danh mục Toàn bộ Use Case (Use Case Catalogue — 96 Use Cases)
 
 | STT | UC ID | UC Name | Actor | Mô tả ngắn |
 |---|---|---|---|---|
@@ -130,6 +133,13 @@
 | 87 | **DASH-01** | Xem Dashboard thống kê theo vai trò | Sinh viên / Giảng viên / Quản trị viên | Xem số liệu tổng quan, biểu đồ và công việc học vụ theo học kỳ tương ứng với từng vai trò. |
 | 88 | **NOTI-01** | Xem Thông báo có phân trang & Đánh dấu đã đọc | Sinh viên / Giảng viên / Quản trị viên | Xem danh sách thông báo theo từng trang, theo dõi số tin chưa đọc và đánh dấu đã đọc. |
 | 89 | **SYS-01** | Quản lý Thùng rác & Tra cứu Nhật ký kiểm toán | Quản trị viên | Xem và khôi phục bản ghi đã xóa mềm trong Thùng rác; tra cứu lịch sử thao tác toàn hệ thống. |
+| 90 | **MH-06** | Phân loại học phần & Cập nhật số tiết | Quản trị viên | Gán `loai_hoc_phan` (Lý thuyết / Thực hành / Đồ án / Thực tập) và số tiết lý thuyết/thực hành cho môn học; hệ thống tự suy luận khi tạo mới. |
+| 91 | **DIEM-02** | Theo dõi cảnh báo cấm thi theo tỷ lệ vắng | Giảng viên / Sinh viên / Quản trị viên | Tính số tiết vắng không phép, ngưỡng tối đa theo `diem.ty_le_vang_cam_thi` (mặc định 20%) và hiển thị cảnh báo `Cấm thi` kèm lý do; không khóa nhập điểm. |
+| 92 | **DK-03** | Đăng ký Đồ án tốt nghiệp | Sinh viên / Quản trị viên | Kiểm tra sinh viên đã hoàn thành môn bắt buộc và không còn nợ môn trước khi cho đăng ký lớp Đồ án tốt nghiệp (`UNRESOLVED_DEBT_FOR_THESIS`). |
+| 93 | **DK-04** | Chặn đăng ký trùng môn đang học & đã xong CTĐT | Sinh viên / Quản trị viên | Chặn `SUBJECT_IN_PROGRESS` khi đang học cùng môn ở kỳ khác chưa có điểm; chặn `SUBJECT_ALREADY_PASSED` khi sinh viên đã hoàn thành toàn bộ CTĐT. |
+| 94 | **RBAC-01** | Quản lý Vai trò & Ma trận 26 Quyền RBAC | Quản trị viên | Tạo/sửa/xóa vai trò tùy chỉnh, gán ma trận 26 quyền, khóa vai trò hệ thống `ADMIN` và tự động thu hồi phiên người dùng bị đổi quyền. |
+| 95 | **RBAC-02** | Gán đa Vai trò & Phạm vi Khoa cho Người dùng | Quản trị viên | Gán một hoặc nhiều vai trò RBAC (`user_role` Single Source of Truth), bắt buộc chọn Khoa cho Trưởng khoa, chặn leo thang Sinh viên, chống tự khóa Admin và thu hồi phiên đăng nhập tức thì. |
+| 96 | **LT-03** | Xếp lịch thi tự động quy mô 5.000 SV (`PREVIEW → APPLY`) | Quản trị viên / Phòng Khảo thí | Chạy thuật toán xếp lịch thi tự động (`Bitset + DSATUR + Best-Fit Decreasing`) xem trước không ghi CSDL, kiểm tra 0 trùng giờ/phòng, xác nhận popup và lưu trong 1 giao dịch khóa học kỳ. |
 
 ---
 
@@ -334,7 +344,7 @@
 | **Post-condition** | Cấu trúc menu được lưu trữ và hiển thị đúng cho từng vai trò (mục nào gắn vai trò nào thì chỉ vai trò đó nhìn thấy, không có ngoại lệ tự động hiển thị mục của Sinh viên cho Quản trị viên). |
 | **Basic Flow** | 1. **Xem danh sách (`MENU-01`):** Người dùng tải ứng dụng sẽ nhận danh sách các mục menu đang hoạt động có chứa vai trò của mình; Quản trị viên vào màn **Quản lý Menu** sẽ thấy toàn bộ các mục menu để quản trị.<br>2. **Xem chi tiết (`MENU-02`):** Quản trị viên chọn một mục menu để xem tên, đường dẫn URL, vị trí (`sidebar`/`header`), nhóm, thứ tự và các vai trò được gán.<br>3. **Tạo mới (`MENU-03`):** Quản trị viên nhập Tên mục, Đường dẫn URL, Vị trí, Nhóm, Thứ tự hiển thị, tích chọn các Vai trò được phép thấy và nhấn Lưu.<br>4. **Cập nhật (`MENU-04`):** Quản trị viên chỉnh sửa thông tin mục menu, danh sách vai trò hiển thị hoặc bật/tắt trạng thái hoạt động.<br>5. **Xóa mềm (`MENU-05`):** Quản trị viên chọn xóa một mục menu và xác nhận; hệ thống đánh dấu xóa mềm mục menu đó. |
 | **Alternative Flow** | **3a.** Quản trị viên để trống không giới hạn vai trò cụ thể → Mục menu hiển thị cho cả 3 vai trò. |
-| **Exceptional Flow** | **3b/4a.** Đường dẫn URL không đúng quy격 (không bắt đầu bằng `/`, `#` hoặc `http(s)://`) hoặc thiếu tên mục → Hệ thống báo lỗi dữ liệu không hợp lệ. |
+| **Exceptional Flow** | **3b/4a.** Đường dẫn URL không đúng quy cách (không bắt đầu bằng `/`, `#` hoặc `http(s)://`) hoặc thiếu tên mục → Hệ thống báo lỗi dữ liệu không hợp lệ. |
 | **Priority** | 2 (High) |
 
 #### CFG-01 & CFG-02. Xem và Cập nhật Cấu hình quy chế điểm & điểm danh
@@ -350,6 +360,34 @@
 | **Alternative Flow** | **1a.** Giảng viên và Sinh viên xem trọng số và thang điểm quy đổi trên màn hình Bảng điểm để đối chiếu cách tính điểm tổng kết. |
 | **Exceptional Flow** | **4a.** Tổng 3 trọng số không bằng 100% hoặc các khoảng điểm bị hở/chồng lấn → Hệ thống từ chối lưu và chỉ rõ khoảng điểm lỗi.<br>**4b.** Quản trị viên cố sửa cấu hình quy đổi của học kỳ Đang diễn ra (`ONGOING`) hoặc Đã đóng (`CLOSED`) → Hệ thống chặn thao tác để bảo toàn tính nhất quán của điểm đã nhập trong kỳ. |
 | **Priority** | 2 (High) |
+
+#### RBAC-01. Quản lý Vai trò & Ma trận 26 Quyền RBAC
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Quản lý Vai trò & Ma trận 26 Quyền RBAC |
+| **UC ID** | RBAC-01 |
+| **Description** | Cho phép Quản trị viên xem danh sách 6 vai trò chuẩn cùng các vai trò tùy chỉnh, tạo mới vai trò vận hành, cập nhật danh sách quyền trong ma trận 26 quyền (4 nhóm: Đào tạo, Học vụ, Khảo thí, Hệ thống), hoặc xóa vai trò tùy chỉnh không còn dùng. Mọi thay đổi quyền của vai trò đều tự động xóa bộ nhớ đệm quyền và thu hồi phiên đăng nhập của người dùng thuộc vai trò đó. |
+| **Người dùng** | Quản trị viên (có quyền quản lý phân quyền) |
+| **Pre-condition** | - Quản trị viên đã đăng nhập với vai trò hợp lệ có quyền quản lý phân quyền.<br>- Hệ thống đã khởi tạo sẵn 3 vai trò hệ thống gốc (`ADMIN`, `GIANG_VIEN`, `SINH_VIEN`) và danh mục 26 quyền. |
+| **Post-condition** | - Cấu hình vai trò và tập quyền mới được lưu trong cơ sở dữ liệu kèm nhật ký kiểm toán.<br>- Các tài khoản đang thuộc vai trò vừa chỉnh sửa quyền bị thu hồi phiên đăng nhập tức thì để nhận quyền và menu mới ở lần đăng nhập kế tiếp (riêng phiên của Quản trị viên đang thao tác được giữ nguyên). |
+| **Basic Flow** | 1. Quản trị viên mở màn hình **Quản lý Vai trò & Phân quyền** (Thẻ 1: Vai trò & Quyền).<br>2. Hệ thống hiển thị danh sách vai trò kèm số lượng tài khoản đang được gán và ma trận 26 quyền phân nhóm theo 4 phân hệ.<br>3. Quản trị viên chọn một vai trò tùy chỉnh hoặc nhấn **Thêm vai trò**, nhập Mã vai trò (chữ in hoa), Tên vai trò, Mô tả và tích chọn các quyền cần cấp.<br>4. Quản trị viên nhấn **Lưu thay đổi**.<br>5. Hệ thống kiểm tra dữ liệu hợp lệ, lưu thông tin vai trò và tập quyền mới, xóa bộ nhớ đệm quyền của các tài khoản liên quan, thu hồi toàn bộ phiên đăng nhập của những người dùng thuộc vai trò bị đổi quyền (trừ Quản trị viên đang thao tác) và ghi nhật ký hệ thống.<br>6. Hệ thống thông báo cập nhật thành công và làm mới số liệu hiển thị. |
+| **Alternative Flow** | **3a. Tạo mới vai trò tùy chỉnh:** Quản trị viên tạo vai trò mới phục vụ phòng ban đặc thù → Vai trò mới được đánh dấu là vai trò mở rộng (không phải vai trò hệ thống gốc) và có thể chỉnh sửa hoặc xóa về sau.<br>**3b. Xóa vai trò tùy chỉnh:** Quản trị viên chọn **Xóa** trên một vai trò mở rộng và xác nhận → Hệ thống gỡ vai trò đó, xóa bộ nhớ đệm quyền và ghi nhật ký.<br>**3c. Chọn nhanh cả nhóm quyền:** Quản trị viên tích chọn ô nhóm để bật/tắt nhanh toàn bộ quyền trong một phân hệ. |
+| **Exceptional Flow** | **3d.** Người dùng không có quyền quản lý phân quyền cố truy cập màn hình hoặc gửi yêu cầu thay đổi → Hệ thống từ chối truy cập (`403 FORBIDDEN`).<br>**5a.** Mã vai trò bị trùng hoặc sai định dạng → Hệ thống từ chối lưu và thông báo lỗi dữ liệu.<br>**5b.** Quản trị viên cố tình gỡ bớt quyền hoặc xóa vai trò hệ thống gốc `ADMIN` → Hệ thống khóa toàn bộ thao tác chỉnh/xóa trên giao diện và từ chối ở máy chủ (`409 SYSTEM_ROLE_LOCKED`). |
+| **Priority** | 1 (Critical) |
+
+#### RBAC-02. Gán đa Vai trò & Phạm vi Khoa cho Người dùng
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Gán đa Vai trò & Phạm vi Khoa cho Người dùng |
+| **UC ID** | RBAC-02 |
+| **Description** | Cho phép Quản trị viên gán một hoặc nhiều vai trò RBAC cho từng tài khoản người dùng (bảng gán vai trò là nguồn chân lý duy nhất quyết định quyền và menu hiệu lực), đồng thời thiết lập phạm vi dữ liệu theo Khoa đối với vai trò Trưởng khoa (`TRUONG_KHOA`). Hệ thống bảo vệ chống leo thang quyền Sinh viên, chống tự khóa Quản trị viên và thu hồi phiên đăng nhập tức thì khi vai trò thay đổi. |
+| **Người dùng** | Quản trị viên (có quyền quản lý phân quyền) |
+| **Pre-condition** | - Quản trị viên đã đăng nhập.<br>- Tài khoản người dùng đích đang tồn tại và chưa bị xóa mềm; danh mục Khoa đã có dữ liệu để chọn phạm vi cho Trưởng khoa. |
+| **Post-condition** | - Danh sách vai trò và phạm vi Khoa mới của tài khoản đích được cập nhật làm nguồn chân lý duy nhất.<br>- Bộ nhớ đệm quyền và toàn bộ phiên đăng nhập hiện hành của tài khoản bị đổi vai trò bị thu hồi tức thì (trừ phiên của chính Quản trị viên đang thao tác); nhật ký kiểm toán được ghi nhận. |
+| **Basic Flow** | 1. Quản trị viên mở màn hình **Quản lý Vai trò & Phân quyền** (Thẻ 2: Gán vai trò người dùng).<br>2. Hệ thống hiển thị danh sách tài khoản kèm các nhãn vai trò và phạm vi Khoa hiện tại.<br>3. Quản trị viên tìm kiếm, chọn một tài khoản người dùng và thêm/gỡ các vai trò phù hợp.<br>4. Đối với vai trò **Trưởng khoa**, Quản trị viên chọn một Khoa phụ trách cụ thể; đối với các vai trò toàn trường khác, hệ thống tự động đặt phạm vi **Toàn trường**.<br>5. Quản trị viên nhấn **Lưu phân quyền**.<br>6. Hệ thống kiểm tra đầy đủ các ràng buộc an toàn (không rỗng, không leo thang quyền Sinh viên, bắt buộc chọn Khoa cho Trưởng khoa, không tự gỡ quyền Quản trị viên hoặc gỡ Quản trị viên cuối cùng).<br>7. Hệ thống ghi đè danh sách vai trò, xóa bộ nhớ đệm quyền, thu hồi toàn bộ phiên đăng nhập cũ của tài khoản bị thay đổi, ghi nhật ký và cập nhật ngay nhãn vai trò cùng số lượng tài khoản trên giao diện. |
+| **Alternative Flow** | **3a. Chuyển hẳn vai trò Giảng viên sang Phòng Đào tạo:** Khi Quản trị viên gỡ vai trò `GIANG_VIEN` và gán `PHONG_DAO_TAO`, người dùng đó ngay lập tức bị thu hồi phiên cũ, không thể đăng nhập cổng Giảng viên nữa, mất menu điểm danh và nhận menu cùng quyền của Phòng Đào tạo.<br>**3b. Kiêm nhiệm đa vai trò cho Giảng viên:** Quản trị viên giữ `GIANG_VIEN` và gán thêm `ADMIN` hoặc `TRUONG_KHOA` → Tài khoản sở hữu hợp của cả hai tập quyền ngay sau khi đăng nhập lại.<br>**7a. Quản trị viên tự cập nhật phân quyền của chính mình (nhưng vẫn giữ quyền Quản trị):** Giao diện tự đồng bộ lại thông tin vai trò, quyền hạn và thanh menu mà không ngắt phiên hiện tại. |
+| **Exceptional Flow** | **6a.** Gửi danh sách vai trò rỗng (gỡ trắng toàn bộ vai trò của tài khoản) → Hệ thống từ chối thao tác và khóa nút gỡ khi tài khoản chỉ còn 1 vai trò (`422`).<br>**6b.** Cố tình gán vai trò quản trị hoặc vận hành cho tài khoản **Sinh viên** → Hệ thống từ chối với thông báo giới hạn vai trò Sinh viên (`422 STUDENT_ROLE_RESTRICTED`) và vô hiệu hóa các lựa chọn vai trò khác trên giao diện.<br>**6c.** Chọn vai trò **Trưởng khoa** nhưng chưa chọn Khoa phụ trách → Hệ thống từ chối lưu và hiển thị cảnh báo bắt buộc chọn phạm vi Khoa (`422 FACULTY_SCOPE_REQUIRED`).<br>**6d.** Quản trị viên tự gỡ vai trò `ADMIN` của chính mình hoặc gỡ vai trò `ADMIN` khỏi tài khoản Quản trị viên hoạt động cuối cùng → Hệ thống chặn thao tác (`409 ADMIN_LOCKOUT_PREVENTED`). |
+| **Priority** | 1 (Critical) |
 
 ---
 
@@ -619,6 +657,20 @@
 | **Exceptional Flow** | **2a.** Phòng thi đã được sử dụng cho một ca thi khác hoặc buổi học khác trong cùng ngày và giao khung giờ/tiết → Hệ thống từ chối lưu và cảnh báo xung đột phòng.<br>**2b.** Ngày thi nằm ngoài thời gian của học kỳ hoặc học kỳ đã đóng → Hệ thống từ chối thao tác. |
 | **Priority** | 2 (High) |
 
+#### LT-03. Xếp lịch thi tự động quy mô 5.000 SV (PREVIEW → APPLY)
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Xếp lịch thi tự động quy mô lớn (`PREVIEW → APPLY`) |
+| **UC ID** | LT-03 |
+| **Description** | Cho phép Quản trị viên hoặc Phòng Khảo thí tự động lập lịch thi cho toàn bộ các môn học trong học kỳ (đáp ứng quy mô **5.000 sinh viên × 120+ môn học** trong dưới 1 giây) theo quy trình 2 bước an toàn: **Xem trước (`PREVIEW`)** không ghi dữ liệu để kiểm tra thống kê 0 trùng giờ/phòng, sau đó xác nhận qua hộp thoại và **Áp dụng lưu (`APPLY`)** toàn bộ ca thi trong một giao dịch khóa học kỳ. Thuật toán đảm bảo không sinh viên nào trùng giờ thi, không phòng nào trùng ca, tránh trùng lịch học đang có và tự động tách nhiều phòng trong cùng 1 ca đối với môn đông sinh viên. |
+| **Người dùng** | Quản trị viên, Phòng Khảo thí (có quyền xếp lịch thi tự động) |
+| **Pre-condition** | - Người dùng đã đăng nhập và có quyền xếp lịch thi tự động.<br>- Học kỳ cần xếp lịch chưa ở trạng thái Đã đóng (`CLOSED`).<br>- Trong học kỳ đã có danh sách sinh viên đăng ký học phần hoạt động, danh mục phòng học khả dụng và khung tiết thi hợp lệ. |
+| **Post-condition** | - Ở chế độ **Xem trước (`PREVIEW`)**: Không có bất kỳ thay đổi nào được ghi vào cơ sở dữ liệu; thống kê và danh sách ca thi dự kiến được hiển thị.<br>- Ở chế độ **Áp dụng (`APPLY`)**: Toàn bộ ca thi được lưu trọn vẹn trong một giao dịch có khóa mức học kỳ (kèm tùy chọn xóa lịch cũ cùng đợt); nhật ký kiểm toán được ghi nhận. |
+| **Basic Flow** | 1. Người dùng mở màn hình **Quản lý Lịch thi** và mở bảng điều khiển **Xếp lịch thi tự động**.<br>2. Người dùng chọn **Học kỳ**, **Đợt thi** (Giữa kỳ / Cuối kỳ), **Khoảng ngày thi** (Từ ngày – Đến ngày), các khung ca thi cho phép và tùy chọn **Xóa lịch thi cũ cùng đợt** (nếu cần).<br>3. Người dùng nhấn nút **Xem trước lịch thi**.<br>4. Hệ thống kiểm tra quyền hạn, trạng thái học kỳ, tính hợp lệ của khoảng ngày thi, sau đó nạp danh sách sinh viên đăng ký từng môn, lịch học và các ca thi giữ lại để chạy thuật toán tối ưu (nén danh sách sinh viên dạng bit, dựng đồ thị xung đột, ưu tiên môn bị ràng buộc nhiều nhất, hạn chế 1 sinh viên thi nhiều môn trong ngày và phân bổ phòng vừa nhất, tự động tách nhiều phòng cùng ca cho môn đông).<br>5. Hệ thống trả về và hiển thị kết quả **Xem trước** gồm số môn đã xếp/tổng số môn, số sinh viên trùng giờ (`0`), số phòng trùng (`0`), thời gian xử lý (ms), danh sách môn chưa xếp được (nếu có) và bảng chi tiết các ca thi/phòng thi dự kiến.<br>6. Sau khi rà soát hợp lý, người dùng nhấn **Áp dụng lưu lịch thi**.<br>7. Hệ thống hiển thị hộp thoại xác nhận nêu rõ Học kỳ, Đợt thi, Khoảng ngày thi và cảnh báo màu đỏ nếu đang chọn xóa lịch thi cũ.<br>8. Người dùng nhấn xác nhận **Lưu lịch thi**.<br>9. Hệ thống khóa học kỳ để tránh xếp lịch đồng thời gây xung đột, thực thi lưu toàn bộ ca thi trong một giao dịch nguyên tử, ghi nhật ký kiểm toán và thông báo hoàn tất kèm làm mới bảng lịch thi chính thức. |
+| **Alternative Flow** | **5a. Điều chỉnh tham số và xem trước lại:** Nếu thấy còn môn chưa xếp được hoặc muốn dãn ngày thi, người dùng thay đổi khoảng ngày/ca thi và nhấn **Xem trước lịch thi** lại mà không ảnh hưởng dữ liệu đang lưu.<br>**8a. Hủy xác nhận lưu:** Người dùng chọn **Hủy** trên hộp thoại xác nhận → Hệ thống đóng hộp thoại và không lưu lịch thi.<br>**9a. Tùy chọn giữ lại lịch cũ:** Khi không tích chọn xóa lịch cũ, hệ thống giữ nguyên các ca thi đã xếp trước đó và chỉ bổ sung lịch cho các môn chưa có ca thi. |
+| **Exceptional Flow** | **4a.** Người dùng không có quyền xếp lịch thi tự động (Sinh viên, Giảng viên, Phòng Đào tạo) → Hệ thống từ chối truy cập (`403 FORBIDDEN`).<br>**4b.** Học kỳ đã đóng (`CLOSED`) → Hệ thống từ chối và bắn thông báo lỗi góc trên bên phải (`409 SEMESTER_CLOSED`).<br>**4c.** Ngày bắt đầu xếp lịch nằm trong quá khứ → Hệ thống từ chối và bắn thông báo lỗi (`409 PAST_DATE`).<br>**4d.** Khoảng ngày thi nằm ngoài khoảng thời gian của học kỳ → Hệ thống từ chối kèm thông báo nêu rõ khoảng ngày hợp lệ của học kỳ định dạng `dd/mm/yyyy` (`409 SESSION_OUTSIDE_SEMESTER`).<br>**5b.** Không đủ phòng trống hoặc khung ca thi để xếp hết toàn bộ các môn → Hệ thống không báo lỗi sập hệ thống và không xếp chồng ca; thay vào đó liệt kê rõ danh sách môn không xếp được để người dùng mở rộng khoảng ngày thi hoặc bổ sung phòng. |
+| **Priority** | 1 (Critical) |
+
 ---
 
 ### PHÂN HỆ 7: ĐĂNG KÝ HỌC PHẦN, ĐIỂM DANH & QUẢN LÝ ĐIỂM (`DK`, `DD`, `DIEM`)
@@ -723,4 +775,64 @@
 | **Basic Flow** | 1. Quản trị viên mở màn hình **Thùng rác**, chọn loại dữ liệu cần xem (Người dùng, Sinh viên, Giảng viên, Lớp hành chính, Khoa, Ngành, Môn học, Học kỳ, Phòng học, Lớp học phần, Buổi học, Menu).<br>2. Hệ thống hiển thị danh sách các bản ghi đã xóa mềm thuộc loại đó kèm người xóa và thời điểm xóa.<br>3. Quản trị viên nhấn **Khôi phục** trên một bản ghi đã xóa.<br>4. Hệ thống kiểm tra bản ghi cha của đối tượng đó (nếu có) vẫn đang tồn tại và chưa bị xóa mềm.<br>5. Hệ thống khôi phục bản ghi về trạng thái hoạt động, ghi nhận người khôi phục và lưu vào Nhật ký hệ thống. |
 | **Alternative Flow** | **1a. Tra cứu Nhật ký kiểm toán:** Quản trị viên mở màn hình **Nhật ký hệ thống**, lọc theo loại đối tượng, hành động (`TẠO`, `CẬP NHẬT`, `XÓA`, `KHÔI PHỤC`, `KHÓA`, `MỞ KHÓA`, `CHỐT ĐIỂM`), người thực hiện và khoảng thời gian → Hệ thống hiển thị danh sách nhật ký và cho phép xem chi tiết giá trị cũ / giá trị mới cùng lý do ghi chú. |
 | **Exceptional Flow** | **4a.** Bản ghi cha của đối tượng cần khôi phục hiện vẫn đang nằm trong Thùng rác (ví dụ khôi phục Ngành khi Khoa chủ quản vẫn đang bị xóa mềm, hoặc khôi phục Buổi học khi Lớp học phần vẫn đang bị xóa mềm) → Hệ thống từ chối khôi phục và yêu cầu Quản trị viên khôi phục bản ghi cha trước. |
+| **Priority** | 2 (High) |
+
+---
+
+### PHÂN HỆ 7B: BỔ SUNG NGHIỆP VỤ HỌC PHẦN & ĐIỀU KIỆN DỰ THI (2026-12)
+
+#### MH-06. Phân loại học phần & Cập nhật số tiết
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Phân loại học phần & Cập nhật số tiết lý thuyết/thực hành |
+| **UC ID** | MH-06 |
+| **Description** | Quản trị viên cấu hình `loai_hoc_phan` (`LY_THUYET`, `THUC_HANH`, `DO_AN`, `THUC_TAP`) và số tiết lý thuyết/thực hành cho môn học; hệ thống tự suy luận loại khi tạo mới nếu để trống. |
+| **Người dùng** | Quản trị viên |
+| **Pre-condition** | Quản trị viên đã đăng nhập; môn học đang hoạt động. |
+| **Post-condition** | Môn học có loại học phần và số tiết đúng; các màn điểm/lịch học dùng dữ liệu này để tính ngưỡng cấm thi và chặn xếp lịch Thực tập. |
+| **Basic Flow** | 1. Quản trị viên mở form Môn học.<br>2. Nhập/chọn loại học phần và số tiết lý thuyết, thực hành.<br>3. Hệ thống lưu và áp dụng quy tắc tương ứng cho nhập điểm và lịch học. |
+| **Alternative Flow** | **2a.** Bỏ trống loại học phần khi tạo mới → Hệ thống suy luận theo tên môn và số tiết (Thực tập tốt nghiệp → `THUC_TAP`; Đồ án không có tiết lý thuyết → `DO_AN`; chỉ có tiết thực hành → `THUC_HANH`; còn lại → `LY_THUYET`). |
+| **Exceptional Flow** | **3a.** Giá trị loại học phần không hợp lệ → Hệ thống trả lỗi validate 422. |
+| **Priority** | 2 (High) |
+
+#### DIEM-02. Theo dõi cảnh báo cấm thi theo tỷ lệ vắng
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Xem cảnh báo cấm thi theo tỷ lệ vắng không phép |
+| **UC ID** | DIEM-02 |
+| **Description** | Hệ thống tính số tiết vắng không phép của từng đăng ký, so với ngưỡng `diem.ty_le_vang_cam_thi` (mặc định 20%) để hiển thị cảnh báo `Cấm thi` cho giảng viên và sinh viên; không khóa nhập điểm. |
+| **Người dùng** | Giảng viên / Sinh viên / Quản trị viên |
+| **Pre-condition** | Có đăng ký `ACTIVE` và dữ liệu điểm danh của lớp học phần. |
+| **Post-condition** | `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi` được trả đúng cho từng môn. |
+| **Basic Flow** | 1. Hệ thống đọc ngưỡng từ `cau_hinh`.<br>2. Tính tổng số tiết vắng không phép từ các buổi `ABSENT`.<br>3. So sánh với `floor(tong_so_tiet * ty_le / 100)` và hiển thị cảnh báo nếu vượt. |
+| **Alternative Flow** | **1a.** Không có cấu hình → Dùng mặc định 20%. **3a.** Môn `DO_AN`/`THUC_TAP` → `duoc_du_thi = null`, không áp dụng cảnh báo. |
+| **Exceptional Flow** | **2a.** Buổi học thiếu tiết bắt đầu/kết thúc → Mỗi buổi tính fallback 3 tiết. |
+| **Priority** | 2 (High) |
+
+#### DK-03. Đăng ký Đồ án tốt nghiệp
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Đăng ký học phần Đồ án tốt nghiệp |
+| **UC ID** | DK-03 |
+| **Description** | Sinh viên đăng ký lớp Đồ án tốt nghiệp sau khi đã hoàn thành môn bắt buộc các kỳ trước và không còn môn nợ chưa có kết quả thay thế. |
+| **Người dùng** | Sinh viên / Quản trị viên |
+| **Pre-condition** | Sinh viên đã đăng nhập, lớp Đồ án tốt nghiệp đang mở và thuộc CTĐT. |
+| **Post-condition** | Đăng ký được tạo `ACTIVE` nếu đủ điều kiện; ngược lại bị chặn kèm lý do. |
+| **Basic Flow** | 1. Sinh viên chọn lớp Đồ án tốt nghiệp.<br>2. Hệ thống kiểm tra CTĐT, môn bắt buộc và các môn `KHONG_DAT` chưa có kết quả thay thế.<br>3. Đủ điều kiện → tạo đăng ký và trả kết quả. |
+| **Alternative Flow** | **2a.** Còn môn nợ → Chặn `422 UNRESOLVED_DEBT_FOR_THESIS` và liệt kê môn cần hoàn thành. |
+| **Exceptional Flow** | **2b.** Lớp đầy hoặc trùng lịch → Chặn theo `SECTION_FULL` / `SCHEDULE_CONFLICT`. |
+| **Priority** | 2 (High) |
+
+#### DK-04. Chặn đăng ký trùng môn đang học & đã xong CTĐT
+| Mục | Nội dung |
+|---|---|
+| **UC Name** | Kiểm tra trùng môn đang học và hoàn thành CTĐT khi đăng ký |
+| **UC ID** | DK-04 |
+| **Description** | Chặn sinh viên đăng ký môn đang học ở kỳ khác chưa có điểm, hoặc đăng ký thêm khi đã hoàn thành toàn bộ CTĐT. |
+| **Người dùng** | Sinh viên / Quản trị viên |
+| **Pre-condition** | Sinh viên đã đăng nhập và chọn lớp học phần. |
+| **Post-condition** | Chỉ tạo đăng ký khi không vi phạm hai điều kiện trên. |
+| **Basic Flow** | 1. Hệ thống tra các đăng ký `ACTIVE` cùng môn ở học kỳ khác chưa có kết quả.<br>2. Tra tiến độ CTĐT và các môn bắt buộc.<br>3. Không vi phạm → cho phép đăng ký. |
+| **Alternative Flow** | **1a.** Đang học cùng môn → `409 SUBJECT_IN_PROGRESS`. **2a.** Đã hoàn thành CTĐT → `409 SUBJECT_ALREADY_PASSED`. |
+| **Exceptional Flow** | **2b.** Sinh viên đã đạt môn này trước đó → `409 SUBJECT_ALREADY_PASSED`. |
 | **Priority** | 2 (High) |

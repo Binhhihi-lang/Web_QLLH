@@ -204,7 +204,8 @@ class QuanLyHoSoService
         }
 
         DB::transaction(function () use ($lopHanhChinh) {
-            $lopHanhChinh->update(['deleted_by' => auth()->id()]);
+            $lopHanhChinh->deleted_by = auth()->id();
+            $lopHanhChinh->save();
             $lopHanhChinh->delete();
             NhatKy::ghi('lop_hanh_chinh', $lopHanhChinh->id, NhatKy::XOA);
         });
@@ -419,8 +420,10 @@ class QuanLyHoSoService
     {
         $nguoiDung = $hoSo->user;
         $nguoiDung->tokens()->delete();
-        $hoSo->update(['deleted_by' => auth()->id()]);
-        $nguoiDung->update(['deleted_by' => auth()->id()]);
+        $hoSo->deleted_by = auth()->id();
+        $hoSo->save();
+        $nguoiDung->deleted_by = auth()->id();
+        $nguoiDung->save();
         $hoSo->delete();
         $nguoiDung->delete();
         NhatKy::ghi($loai, $hoSo->id, NhatKy::XOA);

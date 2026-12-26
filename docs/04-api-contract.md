@@ -96,32 +96,39 @@ Lỗi validation (422):
 | `AUTH_INVALID` | 401 | Sai email hoặc mật khẩu |
 | `UNAUTHENTICATED` | 401 | Chưa đăng nhập, token sai hoặc đã hết hạn |
 | `ACCOUNT_LOCKED` | 403 | Tài khoản bị khóa |
+| `ROLE_MISMATCH` | 403 | Đăng nhập nhầm cổng vai trò |
 | `MUST_CHANGE_PASSWORD` | 403 | Phải đổi mật khẩu trước khi dùng chức năng khác |
 | `FORBIDDEN` | 403 | Không có quyền |
 | `NOT_FOUND` | 404 | Không tìm thấy |
 | `VALIDATION_ERROR` | 422 | Lỗi validate theo trường |
-| `TOO_MANY_REQUESTS` | 429 | Quá giới hạn đăng nhập (5 lần/phút) |
+| `TOO_MANY_REQUESTS` | 429 | Quá giới hạn tần suất: API chung 120 request/phút; đăng nhập 5 lần/phút ở production (60 lần/phút ở môi trường khác) |
 | `UPLOAD_FAILED` | 502 | Cloudinary từ chối hoặc không phản hồi |
 | `UPLOAD_NOT_CONFIGURED` | 503 | Máy chủ thiếu `CLOUDINARY_NAME` / `API_KEY` / `API_SECRET` |
-| `DUPLICATE_CODE` | 422 | Mã đã tồn tại (kể cả bản ghi đã xóa) |
+| `DUPLICATE_CODE` | 409 | Mã đã tồn tại (kể cả bản ghi đã xóa) |
 | `DUPLICATE_EMAIL` | 422 | Email đã tồn tại trên toàn hệ thống |
 | `SEMESTER_CLOSED` | 409 | Học kỳ đã đóng, chỉ đọc — **áp cho mọi vai trò, kể cả ADMIN** (2026-11-12, docs/11 V3) |
 | `SEMESTER_HAS_SECTIONS` | 409 | Học kỳ còn lớp học phần |
 | `DELETE_BLOCKED` | 409 | Không xóa được do phụ thuộc đang hoạt động |
 | `SECTION_FULL` | 409 | Lớp học phần đã đủ sĩ số |
 | `SECTION_NOT_OPEN` | 409 | Lớp không nhận đăng ký |
+| `INTERNSHIP_NO_SCHEDULE` | 409 | Học phần `THUC_TAP` không có lịch học/phòng học |
 | `DUPLICATE_ENROLLMENT` | 409 | Đã đăng ký lớp này |
 | `DUPLICATE_SUBJECT_IN_SEMESTER` | 409 | Đã đăng ký lớp khác cùng môn trong học kỳ |
 | `SCHEDULE_CONFLICT` | 409 | Có xung đột lịch; tùy API, lỗi trả chi tiết buổi/đối tượng bị trùng |
 | `OUTSIDE_REGISTRATION` | 409 | Ngoài đợt đăng ký |
 | `STUDENT_INACTIVE` | 409 | Sinh viên không hoạt động |
 | `HAS_GRADE_OR_ATTENDANCE` | 409 | Đã có điểm/điểm danh, không tự hủy được |
+| `ENROLLMENT_NOT_IN_SECTION` | 422 | Đăng ký không thuộc lớp học phần tương ứng |
 | `GRADE_LOCKED` | 409 | Lớp đã chốt điểm |
+| `GRADE_ENTRY_NOT_OPEN` | 409 | Chưa đến ngày bắt đầu nhập điểm |
 | `NO_ACTIVE_ENROLLMENTS` | 409 | Lớp chưa có đăng ký đang hoạt động, không thể chốt điểm |
 | `GRADE_INCOMPLETE` | 409 | Chưa đủ điểm thành phần để chốt |
 | `RESTORE_PARENT_DELETED` | 409 | Bản ghi cha đã bị xóa |
 | `ATTENDANCE_EDIT_EXPIRED` | 409 | Quá hạn sửa điểm danh |
-| `SUBJECT_ALREADY_PASSED` | 409 | Sinh viên đã đạt môn này ở kỳ trước, không đăng ký lại được (BR-33) |
+| `ATTENDANCE_NOT_ALLOWED` | 409 | Không được phép điểm danh buổi/lớp này |
+| `SUBJECT_ALREADY_PASSED` | 409 | Sinh viên đã đạt môn này ở kỳ trước, không đăng ký lại được (BR-33); cũng dùng khi sinh viên đã hoàn thành toàn bộ CTĐT (BR-38) |
+| `SUBJECT_IN_PROGRESS` | 409 | Sinh viên đang có đăng ký ACTIVE cùng môn ở lớp khác chưa có kết quả điểm (BR-38) |
+| `UNRESOLVED_DEBT_FOR_THESIS` | 422 | Đăng ký Đồ án tốt nghiệp khi còn môn nợ hoặc chưa hoàn thành môn bắt buộc các kỳ trước (BR-37) |
 | `SUBJECT_CHANGE_BLOCKED` | 409 | Không đổi môn của lớp đã có đăng ký ACTIVE (FR-08.03) |
 | `SEMESTER_CHANGE_BLOCKED` | 409 | Không đổi học kỳ của lớp đã có đăng ký ACTIVE (FR-08.03) |
 | `SEMESTER_TRANSITION_INVALID` | 409 | Chuyển trạng thái học kỳ không hợp lệ (chỉ tiến, một kỳ ONGOING) |
@@ -291,10 +298,10 @@ Xóa ảnh trên Cloudinary và đặt `avatar_url = null`. Trả 200 kèm hồ 
 
 | Method | Endpoint | Chức năng |
 |---|---|---|
-| GET | `/api/users` | Danh sách; lọc `q`, `vai_tro`, `trang_thai`, `sort_by` |
-| POST | `/api/users` | Tạo tài khoản admin |
-| GET | `/api/users/{id}` | Chi tiết |
-| PUT | `/api/users/{id}` | Cập nhật (`name`, `email`, `vai_tro`, `trang_thai`) |
+| GET | `/api/users` | Danh sách; lọc `q`, `vai_tro` (mã vai trò gốc hoặc mã vai trò RBAC), `trang_thai`, `sort_by` |
+| POST | `/api/users` | Tạo tài khoản kèm `assignments` (danh sách `{ role_id, khoa_id }` RBAC) hoặc `vai_tro` gốc |
+| GET | `/api/users/{id}` | Chi tiết (kèm `vai_tro_rbac`, `ten_vai_tro_rbac`, `assignments`) |
+| PUT | `/api/users/{id}` | Cập nhật (`name`, `email`, `vai_tro`, `assignments`, `trang_thai`) |
 | DELETE | `/api/users/{id}` | Xóa mềm (chỉ tài khoản ADMIN) |
 | PATCH | `/api/users/{id}/status` | `{ "trang_thai": false }` — khóa thì **thu hồi toàn bộ token** (BR-30) |
 | PATCH | `/api/users/bulk-status` | Khóa/mở nhiều tài khoản — body `{ "ids": [1,2,3], "trang_thai": false }` |
@@ -544,7 +551,7 @@ Khi tạo/cập nhật học kỳ, hệ thống chỉ so khoảng ngày học (`
 
 | Method | Endpoint | Quyền | Ghi chú |
 |---|---|---|---|
-| GET | `/api/sections` | theo vai trò | Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `nam_thu`, `trang_thai`, `con_cho` |
+| GET | `/api/sections` | theo vai trò (`sections.view`) | Lọc `q`, `hoc_ky_id`, `mon_hoc_id`, `giang_vien_id`, `nam_thu`, `trang_thai`, `con_cho`. Khi `trang_thai=OPEN` (không bị scope khoa/GV riêng) trả thêm header `X-Cache: HIT\|MISS` |
 | POST | `/api/sections` | ADMIN | |
 | GET | `/api/sections/{id}` | theo vai trò | Kèm `si_so_hien_tai`, `si_so_toi_da`, `da_chot_diem` |
 | PUT | `/api/sections/{id}` | ADMIN | Kiểm tra FR-08.03 |
@@ -567,7 +574,6 @@ Response chi tiết:
   "giang_vien": { "id": 5, "ma_gv": "GV005", "ho_ten": "Trần Thị B" },
   "si_so_toi_da": 60,
   "si_so_hien_tai": 42,
-  "nam_thu": 4,
   "trang_thai": "OPEN",
   "da_chot_diem": false,
   "chot_diem_luc": null,
@@ -591,8 +597,9 @@ Response chi tiết:
 | PUT | `/api/sessions/{id}/attendance` | TEACHER (lớp mình), ADMIN | Điểm danh hàng loạt |
 | GET | `/api/schedules` | theo vai trò | Lịch tổng hợp, lọc `hoc_ky_id`, `giang_vien_id`, `phong_hoc_id`, `tu_ngay`, `den_ngay` |
 | GET | `/api/options/periods` | mọi vai trò | 15 tiết + ca + giờ, dùng cho ô chọn tiết |
-| GET | `/api/exams` | theo vai trò | Ca thi theo kỳ; sinh viên chỉ thấy môn đã đăng ký ACTIVE. Lọc `hoc_ky_id`, `mon_hoc_id`, `tu_ngay`, `den_ngay` |
-| POST | `/api/exams` | ADMIN | `{ hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id, dot_thi? }`; 409 `SCHEDULE_CONFLICT` — xem mục "Xung đột lịch" |
+| GET | `/api/exams` | theo vai trò (`exams.view`) | Ca thi theo kỳ; sinh viên chỉ thấy môn đã đăng ký ACTIVE. Lọc `hoc_ky_id`, `mon_hoc_id`, `tu_ngay`, `den_ngay` |
+| POST | `/api/exams/auto-schedule` | quyền `exams.auto_schedule` | Xếp lịch thi tự động (Bitset + DSATUR + Best-Fit Decreasing). Body `{ hoc_ky_id, tu_ngay, den_ngay, che_do: 'PREVIEW'\|'APPLY', dot_thi?, ghi_chu?, bo_qua_chu_nhat?, xoa_lich_cu?, khung_ca_thi? }`. Trả `{ che_do, thong_ke, danh_sach_ca_thi, mon_khong_xep_duoc }` |
+| POST | `/api/exams` | quyền `exams.manage` | `{ hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id, dot_thi? }`; 409 `SCHEDULE_CONFLICT` — xem mục "Xung đột lịch" |
 | PUT | `/api/exams/{id}` | ADMIN | Cùng kiểm tra xung đột như POST |
 | DELETE | `/api/exams/{id}` | ADMIN | Xóa mềm |
 
@@ -921,13 +928,20 @@ hoặc đăng ký không ACTIVE/không thuộc lớp. Các endpoint nhập đi�
       "ma_mon": "INT3306",
       "ten_mon": "Lập trình web",
       "so_tin_chi": 3,
+      "loai_hoc_phan": "LY_THUYET",
+      "chi_nhap_diem_tong_ket": false,
       "diem_chuyen_can": 8.5,
       "diem_giua_ky": 7.0,
       "diem_cuoi_ky": 8.0,
       "diem_tong_ket": 7.88,
       "diem_chu": "B",
       "diem_he_4": 3.0,
-      "ket_qua": "DAT"
+      "ket_qua": "DAT",
+      "diem_tb_lop": 7.4,
+      "duoc_du_thi": true,
+      "so_tiet_vang": 1,
+      "so_tiet_vang_toi_da": 9,
+      "ly_do_cam_thi": null
     }
   ],
   "gpa_he_10": 7.88,
@@ -937,6 +951,8 @@ hoặc đăng ký không ACTIVE/không thuộc lớp. Các endpoint nhập đi�
 ```
 
 > Học lại một môn: chỉ tính lần có `diem_tong_ket` cao nhất (BR-28, ADR-018).
+> `loai_hoc_phan` ∈ `LY_THUYET`/`THUC_HANH`/`DO_AN`/`THUC_TAP`. Với `DO_AN`/`THUC_TAP`: `chi_nhap_diem_tong_ket = true`, CC/GK/CK = `null`, `duoc_du_thi = null` (BR-35).
+> `duoc_du_thi`, `so_tiet_vang`, `so_tiet_vang_toi_da`, `ly_do_cam_thi` là cảnh báo theo `cau_hinh` `diem.ty_le_vang_cam_thi`; chỉ tính vắng không phép và **không khoá nhập điểm** (BR-36).
 
 ### `GET /api/me/gpa` — response
 
@@ -1109,7 +1125,7 @@ Dashboard ADMIN (`GET /api/dashboard/admin`) — đủ dữ liệu cho SCR-03:
   "lop_sap_mo": [
     { "id": 31, "ma_lop_hp": "INT2215-2026-1-31", "ten_mon_hoc": "Lập trình web",
       "ten_giang_vien": "Nguyễn Văn An", "si_so": "38/45", "ty_le": 84,
-      "trang_thai": "OPEN", "nam_thu": 4 }
+      "trang_thai": "OPEN" }
   ],
   "dang_ky_gan_day": [
     { "id": 1, "ma_sv": "2100001", "ho_ten": "Nguyễn Văn An",
@@ -1208,15 +1224,15 @@ Ví dụ (số liệu tính tại thời điểm `2026-11-08 20:00`, học kỳ 
     "lop_phu_trach": [
       { "id": 61, "ma_lop_hp": "68PM2-INT3306",
         "ma_mon": "INT3306", "ten_mon": "Lập trình web", "so_tin_chi": 3,
-        "si_so": "38/45", "ty_le": 84, "nam_thu": 3,
+        "si_so": "38/45", "ty_le": 84,
         "trang_thai": "OPEN", "da_chot_diem": false, "diem_tb_lop": 7.83 },
       { "id": 62, "ma_lop_hp": "INT2204-2026-1-62",
         "ma_mon": "INT2204", "ten_mon": "Cơ sở dữ liệu", "so_tin_chi": 3,
-        "si_so": "41/45", "ty_le": 91, "nam_thu": 3,
+        "si_so": "41/45", "ty_le": 91,
         "trang_thai": "OPEN", "da_chot_diem": false, "diem_tb_lop": null },
       { "id": 63, "ma_lop_hp": "MAT1093-2026-1-63",
         "ma_mon": "MAT1093", "ten_mon": "Đại số tuyến tính", "so_tin_chi": 3,
-        "si_so": "39/50", "ty_le": 78, "nam_thu": 3,
+        "si_so": "39/50", "ty_le": 78,
         "trang_thai": "CLOSED", "da_chot_diem": true, "diem_tb_lop": 6.45 }
     ],
     "buoi_sap_toi": [
@@ -1298,7 +1314,6 @@ nào → `viec_can_lam: []`.
 | `the_so_lieu[].khoa` | string | `lop_phu_trach`, `sinh_vien_phu_trach`, `buoi_sap_toi`, `buoi_chua_diem_danh` — FE cần map thêm 4 khoá này sang icon |
 | `lop_phu_trach[].si_so` | string | Dạng `"38/45"`, hiển thị trực tiếp — cùng quy ước với dashboard ADMIN |
 | `lop_phu_trach[].ty_le` | int 0–100 | Độ dài thanh tiến trình |
-| `lop_phu_trach[].nam_thu` | int \| null | `null` = lớp phục vụ mọi năm (BR-23) |
 | `lop_phu_trach[].da_chot_diem` | bool | `chot_diem_luc !== null` |
 | `lop_phu_trach[].diem_tb_lop` | number \| null | Trung bình `diem_tong_ket` của mọi đăng ký `ACTIVE` trong lớp, thang 10, làm tròn 2 chữ số. `null` = **chưa ai được chấm điểm** (không phải `0`) — FE bỏ lớp đó khỏi biểu đồ "Điểm TB lớp phụ trách" chứ không vẽ cột 0 |
 | `buoi_sap_toi[].thu` | int 2–8 | 2 = Thứ 2 … 7 = Thứ 7, 8 = Chủ nhật |
@@ -1570,7 +1585,7 @@ Bộ lọc: `q`, `deleted_by`, `deleted_tu`, `deleted_den`, `page`, `per_page`.
 
 | Method | Endpoint | Quyền |
 |---|---|---|
-| GET | `/api/menus` | mọi vai trò — tự lọc theo `vai_tro` và `trang_thai`; ADMIN có thể gửi `quan_ly=1` để lấy mọi menu chưa xóa, gồm menu đang ẩn và menu của vai trò khác. Không gửi `quan_ly`, mỗi vai trò chỉ nhận menu có vai trò mình trong `vai_tro` (hoặc `vai_tro = null`); **không có ngoại lệ ADMIN** — xem `docs/05-screens.md` §2 |
+| GET | `/api/menus` | mọi vai trò — tự lọc theo `vai_tro` (mã vai trò RBAC), `quyen` (mã quyền RBAC, kết hợp AND khi điền cả hai) và `trang_thai`; người có quyền `menus.manage` có thể gửi `quan_ly=1` để lấy mọi menu chưa xóa |
 | GET | `/api/menus/{id}` | ADMIN |
 | POST | `/api/menus` | ADMIN |
 | PUT | `/api/menus/{id}` | ADMIN |
@@ -1589,7 +1604,7 @@ Bộ lọc: `q`, `deleted_by`, `deleted_tu`, `deleted_den`, `page`, `per_page`.
 | GET | `/api/options/teachers` | `[{ id, label }]` |
 | GET | `/api/options/rooms` | `[{ id, label, suc_chua }]` |
 | GET | `/api/options/admin-classes` | `[{ id, label, khoa_hoc, nganh_id, nganh }]` (`nganh` là **tên** ngành) |
-| GET | `/api/options/sections` | `[{ id, label, con_cho, nam_thu }]` |
+| GET | `/api/options/sections` | `[{ id, label, con_cho }]` |
 | GET | `/api/options/khoa` | `[{ id, label, ma_khoa }]` |
 | GET | `/api/options/nganh` | `[{ id, label, khoa_id, ma_nganh }]` — nhận thêm `?khoa_id=` để lọc |
 
@@ -1706,3 +1721,40 @@ Các sự kiện phát thông báo: chốt điểm lớp học phần; thay đ�
 gán/gỡ giảng viên khỏi lớp; quản trị viên đăng ký/hủy học phần thay sinh viên. Sự kiện chỉ
 được lưu khi thao tác nghiệp vụ thành công. Thông báo điểm không chứa điểm cụ thể. FE cập
 nhật badge mỗi 30 giây khi tab hiển thị và dừng polling khi tab bị ẩn.
+
+---
+
+## 21. Phân quyền RBAC (`/api/rbac/*`)
+
+Tất cả endpoint dưới đây yêu cầu `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau` và quyền `roles.manage` (`CheckQuyen`).
+
+| Method | Endpoint | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/api/rbac/roles` | `roles.manage` | Danh sách vai trò (gồm `la_he_thong`, `so_nguoi_dung`, mảng `permissions[]`) |
+| POST | `/api/rbac/roles` | `roles.manage` | Tạo vai trò tùy chỉnh (`201`). Body `{ ma_vai_tro, ten_vai_tro, mo_ta?, permission_ids? }`; `ma_vai_tro` chỉ gồm `[A-Za-z0-9_]+`, tự chuyển chữ hoa, duy nhất |
+| PUT | `/api/rbac/roles/{role}` | `roles.manage` | Cập nhật `ten_vai_tro`, `mo_ta`, `permission_ids`. Chặn gỡ bớt quyền của vai trò `ADMIN` mặc định (`409 SYSTEM_ROLE_LOCKED`). Tự xóa cache quyền người dùng liên quan |
+| DELETE | `/api/rbac/roles/{role}` | `roles.manage` | Xóa vai trò tùy chỉnh. Chặn xóa vai trò hệ thống (`409 SYSTEM_ROLE_LOCKED`) hoặc vai trò đang được gán (`409 ROLE_IN_USE`) |
+| GET | `/api/rbac/permissions` | `roles.manage` | Danh sách toàn bộ quyền (`id`, `ma_quyen`, `nhom`, `ten_quyen`, `mo_ta`) |
+| GET | `/api/rbac/users/{user}/roles` | `roles.manage` | Xem phân quyền hiện tại của người dùng (`user_id`, `vai_tro_chinh`, `vai_tro_rbac[]`, `assignments[]`, `quyen[]`, `pham_vi_khoa_ids[]`) |
+| PUT | `/api/rbac/users/{user}/roles` | `roles.manage` | Ghi đè danh sách vai trò của người dùng. Body `{ assignments: [{ role_id, khoa_id? }] }` (tối thiểu 1 phần tử, rỗng trả `422`). Chặn tự gỡ quyền quản lý phân quyền của chính mình hoặc gỡ `ADMIN` cuối cùng (`409 ADMIN_LOCKOUT_PREVENTED`) |
+
+Mọi thao tác ghi (`POST`/`PUT`/`DELETE`) đều ghi `nhat_ky` (`roles` hoặc `user_role`), xóa cache quyền (`rbac:user:{id}:*`) và **thu hồi toàn bộ Sanctum token** của các tài khoản bị ảnh hưởng (trừ chính Admin đang thao tác).
+
+Quy tắc kiến trúc chốt (2026-12-25):
+- **Nguồn chân lý duy nhất (Single Source of Truth):** bảng `user_role` (`vai_tro_rbac`) quyết định vai trò & quyền hiệu lực; chỉ fallback sang cột `users.vai_tro` khi tài khoản chưa có bản ghi nào trong `user_role`.
+- **`NguoiDungResource`:** trả thêm `ten_vai_tro_rbac[]` (tên tiếng Việt của từng vai trò RBAC hiện tại, hỗ trợ cả vai trò tùy chỉnh).
+- **Quyền `catalog.manage`:** bao gồm quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, **và Giảng viên**).
+
+---
+
+## 22. Nhật ký hệ thống (`/api/logs`)
+
+Yêu cầu `auth:sanctum`, `tai.khoan.hoat.dong`, `doi.mat.khau` và quyền `audit_logs.view`.
+
+| Method | Endpoint | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/api/logs` (alias `/api/audit-logs`) | `audit_logs.view` | Phân trang (`per_page` ∈ `{10, 25, 50, 100}`). Lọc `q`, `doi_tuong_loai`, `hanh_dong`, `nguoi_thuc_hien_id`, `tu_ngay`, `den_ngay`. Trả thêm `doi_tuong_ten` (batch-resolve `withTrashed()`, không N+1) để UI hiển thị tên nghiệp vụ thay cho `Mã #ID` |
+| GET | `/api/logs/{nhatKy}` | `audit_logs.view` | Chi tiết bản ghi nhật ký kèm `doi_tuong_ten`, `gia_tri_cu`, `gia_tri_moi` (FE hiển thị bảng so sánh 3 cột tiếng Việt, không xổ JSON thô) |
+| GET | `/api/logs/options` | `audit_logs.view` | Danh mục tùy chọn lọc `doi_tuong_loai` và `hanh_dong` |
+
+Tự sinh `ghi_chu` tiếng Việt mặc định (`NhatKy::taoGhiChuMacDinh`) bỏ `#ID` khi đã có tên đối tượng và Việt hóa trạng thái (`UPCOMING`/`ONGOING`/`CLOSED`/`OPEN`/`CANCELLED`/`SCHEDULED`/`DONE`/`ACTIVE`).

@@ -29,6 +29,18 @@ erDiagram
     buoi_hoc ||--o{ diem_danh : "chứa"
     diem ||--o{ lich_su_diem : "ghi lịch sử"
     quy_doi_diem ||--o{ diem : "được áp dụng"
+    nganh ||--o{ chuong_trinh_dao_tao : "ban hành"
+    chuong_trinh_dao_tao ||--o{ chuong_trinh_mon : "gồm"
+    mon_hoc ||--o{ chuong_trinh_mon : "thuộc khung"
+    hoc_ky ||--o{ lich_thi : "tổ chức"
+    mon_hoc ||--o{ lich_thi : "thi môn"
+    phong_hoc ||--o{ lich_thi : "xếp phòng"
+    users ||--o{ user_role : "được gán"
+    roles ||--o{ user_role : "áp dụng"
+    khoa ||--o{ user_role : "phạm vi khoa"
+    roles ||--o{ role_permission : "sở hữu"
+    permissions ||--o{ role_permission : "cấp cho"
+    users ||--o{ nhat_ky : "thực hiện"
 
     khoa {
         bigint id PK
@@ -192,6 +204,71 @@ erDiagram
         string ly_do
         datetime thoi_diem
     }
+    chuong_trinh_dao_tao {
+        bigint id PK
+        bigint nganh_id FK
+        string ma_ctdt UK
+        string ten
+        string khoa_hoc
+        tinyint so_nam
+        tinyint so_ky
+        boolean trang_thai
+    }
+    chuong_trinh_mon {
+        bigint id PK
+        bigint chuong_trinh_dao_tao_id FK
+        bigint mon_hoc_id FK
+        tinyint ky_thu
+        string loai_mon
+        string nhom_tu_chon
+        string to_hop_tu_chon
+    }
+    lich_thi {
+        bigint id PK
+        bigint hoc_ky_id FK
+        bigint mon_hoc_id FK
+        bigint phong_hoc_id FK
+        date ngay_thi
+        tinyint tiet_bat_dau
+        tinyint tiet_ket_thuc
+        string dot_thi
+        string ghi_chu
+    }
+    roles {
+        bigint id PK
+        string ma_vai_tro UK
+        string ten_vai_tro
+        string mo_ta
+        boolean la_he_thong
+    }
+    permissions {
+        bigint id PK
+        string ma_quyen UK
+        string nhom
+        string ten_quyen
+        string mo_ta
+    }
+    role_permission {
+        bigint role_id FK
+        bigint permission_id FK
+    }
+    user_role {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+        bigint khoa_id FK
+    }
+    nhat_ky {
+        bigint id PK
+        string doi_tuong_loai
+        bigint doi_tuong_id
+        string hanh_dong
+        json gia_tri_cu
+        json gia_tri_moi
+        bigint nguoi_thuc_hien_id FK
+        string ghi_chu
+        datetime thoi_diem
+    }
 ```
 
 ---
@@ -303,6 +380,9 @@ erDiagram
 | khoa_id | bigint unsigned | yes | FK `khoa.id`, `nullOnDelete` (ADR-020). Khoa quản lý môn |
 | ten_mon | varchar(255) | no | |
 | so_tin_chi | tinyint unsigned | no | 1–10 (validate app) |
+| so_tiet_ly_thuyet | smallint unsigned | no | Mặc định 0. Dùng tính tổng tiết & ngưỡng cấm thi |
+| so_tiet_thuc_hanh | smallint unsigned | no | Mặc định 0 |
+| loai_hoc_phan | varchar(20) | no | `LY_THUYET` (mặc định), `THUC_HANH`, `DO_AN`, `THUC_TAP`. Quy tắc phân loại & hệ quả: [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) §1 |
 | mo_ta | text | yes | |
 | trang_thai | boolean | no | |
 | deleted_at, deleted_by, restored_by | | yes | |
@@ -353,18 +433,19 @@ erDiagram
 | hoc_ky_id | bigint unsigned | no | FK `hoc_ky.id`, `restrictOnDelete` |
 | giang_vien_id | bigint unsigned | no | FK `giang_vien.id`, `restrictOnDelete` |
 | si_so_toi_da | smallint unsigned | no | > 0 |
+| si_so_hien_tai | smallint unsigned | no | mặc định `0`; cập nhật nguyên tử (Atomic Conditional Update) khi ĐK/hủy |
 | trang_thai | varchar(20) | no | `OPEN`, `CLOSED`, `CANCELLED` |
 | chot_diem_luc | datetime | yes | null = chưa chốt |
 | chot_diem_boi | bigint unsigned | yes | FK `users.id`, `nullOnDelete` |
 | deleted_at, deleted_by, restored_by | | yes | |
 | created_at, updated_at | timestamp | yes | |
 
-**Index:** `unique(hoc_ky_id, ma_lop_hp)`, `index(mon_hoc_id)`, `index(giang_vien_id)`, `index(trang_thai)`, `index(deleted_at)`.
+**Index:** `unique(hoc_ky_id, ma_lop_hp)`, `index(mon_hoc_id)`, `index(giang_vien_id)`, `index(trang_thai)`, `index(deleted_at)`, `index(hoc_ky_id, trang_thai, si_so_hien_tai)` (`idx_lhp_hk_tt_siso`).
 
 > `unique(hoc_ky_id, ma_lop_hp)` **không** lọc `deleted_at`, nên bản ghi xóa mềm vẫn giữ chỗ mã — đúng BR-01.
 > Mã môn nằm ngay trong `ma_lop_hp` nên ràng buộc này vẫn đủ: hai lớp khác môn không thể trùng mã,
 > không cần thêm `mon_hoc_id` vào unique key.
-> Không lưu `si_so_hien_tai`; tính bằng `count` đăng ký ACTIVE (tránh lệch dữ liệu).
+> `si_so_hien_tai` được cập nhật nguyên tử ngay trong transaction đăng ký/hủy (và đồng bộ về 0 khi hủy lớp), tránh chạy `COUNT(*)` lặp lại trên mọi request; có lệnh `php artisan qllh:sync-si-so` để đối chiếu lại khi cần.
 > **`nam_thu` đã bị xoá 2026-11-12.** Đây từng là ràng buộc thô ở cấp lớp (ADR-016), nhưng nó chặn
 > luôn sinh viên khóa trước đăng ký học lại vào lớp khóa dưới. Luật thay thế: chặn môn đã **đạt**
 > (BR-33), cho phép môn **chưa đạt**. Xem `docs/11`.
@@ -514,7 +595,7 @@ legacy chưa biết nguồn gốc; không backfill suy đoán.
 được chọn, `quy_doi_diem.hoc_ky_id` là nguồn cấu hình riêng; điểm đã tính giữ
 nguyên kết quả và khóa tham chiếu của nó.
 
-### 3.15. `nhat_ky`
+### 3.15b. `nhat_ky`
 
 | Cột | Kiểu | Null | Ghi chú |
 |---|---|---|---|
@@ -617,15 +698,39 @@ Một môn trong chương trình, kèm kỳ thứ và loại bắt buộc/tự c
 | mon_hoc_id | bigint unsigned | no | FK `mon_hoc.id`, `restrictOnDelete` |
 | ky_thu | tinyint unsigned | yes | Kỳ thứ 1–10 trong chương trình. **`null` = chưa gán kỳ** — sinh viên không thấy môn này khi đăng ký |
 | bat_buoc | boolean | no | `true` = bắt buộc, `false` = tự chọn |
+| loai_mon | varchar(20) | no | `BAT_BUOC` / `TU_CHON` / `DIEU_KIEN`. Môn `DIEU_KIEN` (GDQP, GDTC) phải qua nhưng **không cộng vào tổng tín chỉ** và không tính GPA |
+| nhom_tu_chon | varchar(40) | yes | Cụm tự chọn — một "điểm chọn" độc lập (vd `HK8`). `null` với môn bắt buộc/điều kiện |
+| to_hop_tu_chon | varchar(40) | yes | Phương án trong cụm (vd `TC1`, `TC2`, `A`, `B`). Sinh viên chọn **đúng một** phương án mỗi cụm |
 | created_at, updated_at | timestamp | yes | |
 
-**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`.
+**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`, `index(chuong_trinh_id, nhom_tu_chon, to_hop_tu_chon)` (`ctm_nhom_tohop_idx`).
+
+> **Tổng tín chỉ tối thiểu để tốt nghiệp** (`tong_tin_chi_toi_thieu`): bắt buộc + tự chọn lẻ
+> + mỗi cụm tự chọn lấy phương án nhỏ nhất; **bỏ môn điều kiện**. Cài đặt ở
+> `App\Support\TongTinChiToiThieu` (chi tiết) và truy vấn phụ trong
+> `QuanLyChuongTrinhService::ganTongToiThieu` (danh sách). Khác với `tong_tin_chi`
+> là tổng thô mọi dòng trong khung (KTPM: thô 197, tối thiểu 180).
 
 > Không có xóa mềm: gỡ môn khỏi chương trình là xóa cứng dòng này, lịch sử nằm ở `nhat_ky`.
 > Không có cột nối `lop_hoc_phan` với CTĐT — quan hệ suy qua `(nganh_id, khoa_hoc)`.
 
 
-### 3.21. Bảng hệ thống giữ nguyên
+### 3.21. `notifications` (Laravel Notification)
+
+| Cột | Kiểu | Null | Ghi chú |
+|---|---|---|---|
+| id | uuid | PK | |
+| type | varchar(255) | no | Lớp notification |
+| notifiable_type, notifiable_id | varchar, bigint | no | Morph tới `users` |
+| data | text | no | JSON nội dung thông báo |
+| read_at | timestamp | yes | `null` = chưa đọc |
+| created_at, updated_at | timestamp | yes | |
+
+**Index:** `notifications_unread_lookup (notifiable_type, notifiable_id, read_at)`.
+
+> Nguồn thông báo duy nhất hiện tại là Laravel Notification với `via() = ['database']`; FE polling `GET /api/notifications/unread-count` (30 giây, dừng khi tab ẩn).
+
+### 3.22. Bảng hệ thống giữ nguyên
 
 `personal_access_tokens` (Sanctum), `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`.
 
@@ -655,6 +760,8 @@ diem_tong_ket = round(
 ```
 
 Sau đó tra `cau_hinh["diem.bang_quy_doi"]` để lấy `diem_chu`, `diem_he_4`, `xep_loai`, `ket_qua`.
+
+> **Ngoại lệ BR-35:** với `DO_AN` và `THUC_TAP`, **không** dùng công thức 25/25/50; `diem_tong_ket` được nhập trực tiếp, `diem_chuyen_can`/`diem_giua_ky`/`diem_cuoi_ky` = `null`, sau đó quy đổi trực tiếp sang điểm chữ/hệ 4. Cảnh báo cấm thi (BR-36) không áp dụng (`duoc_du_thi = null`). Xem `docs/14`.
 
 Bảng quy đổi mặc định (theo quy chế trường):
 
@@ -706,8 +813,10 @@ Nếu mẫu số = 0 → trả `null`, UI hiển thị "—".
 
 ### 5.4. Sĩ số hiện tại
 
+- Cột `lop_hoc_phan.si_so_hien_tai` lưu số đăng ký `ACTIVE` theo thời gian thực bằng Atomic Conditional Update (`UPDATE ... SET si_so_hien_tai = si_so_hien_tai + 1 WHERE id = ? AND trang_thai = 'OPEN' AND si_so_hien_tai < si_so_toi_da`), đảm bảo bất biến:
+
 ```
-si_so_hien_tai = count(dang_ky_hoc_phan WHERE lop_hoc_phan_id = ? AND trang_thai = 'ACTIVE')
+si_so_hien_tai = count(dang_ky_hoc_phan WHERE lop_hoc_phan_id = ? AND trang_thai = 'ACTIVE') <= si_so_toi_da
 ```
 
 ### 5.5. Trùng lịch
@@ -777,6 +886,8 @@ migration — chi tiết lý do và kết luận "không bắt buộc" nằm ở
 2026_10_28_000100_noi_dai_cot_url_menu                          (varchar 255 → 2048)
 2026_10_30_000100_tao_bang_khoa_va_nganh                        (ADR-020)
 2026_10_30_000200_them_khoa_nganh_vao_mon_hoc_giang_vien_lop_hanh_chinh  (ADR-020, có chuyển dữ liệu)
+2026_12_14_000100_create_rbac_tables                                (Phase 1 RBAC: roles, permissions, role_permission, user_role)
+2026_12_14_000200_them_si_so_hien_tai_vao_lop_hoc_phan              (Phase 3: cột si_so_hien_tai + idx_lhp_hk_tt_siso + backfill)
 ```
 
 Migration cũ của `lop_hocs`, `sinh_viens`, `menus` đã **xóa** (dữ liệu chỉ là seed), thay bằng bộ mới. Xem [07-decisions.md](07-decisions.md) ADR-003.
@@ -811,4 +922,4 @@ Số liệu **thực tế sau khi chạy `php artisan migrate:fresh --seed`** ng
 - Điểm chữ phân bố theo `2025-2`; `2026-1` chỉ sinh điểm cho lớp đã qua đủ buổi, và **không** chốt điểm (chốt là thao tác của giảng viên).
 
 Tài khoản demo: `admin@example.com` / `password`, `giangvien@example.com` / `password`, `sinhvien@example.com` / `password`.
-Ngoài ra `admin2@example.com`, `admin3@example.com` cùng mật khẩu.
+Ngoài ra có `admin2@example.com`, `admin3@example.com` và 3 tài khoản RBAC mẫu cùng mật khẩu `password`: `daotao@example.com` (`PHONG_DAO_TAO`), `khaothi@example.com` (`PHONG_KHAO_THI`), `truongkhoa@example.com` (`TRUONG_KHOA` — phạm vi Khoa CNTT, kèm hồ sơ giảng viên).

@@ -102,7 +102,7 @@ export const routes: Routes = [
       {
         path: 'thung-rac',
         canActivate: [roleGuard],
-        data: { roles: ['ADMIN'], ma: 'SCR-45', title: 'Thùng rác' },
+        data: { roles: ['ADMIN'], permissions: ['trash.restore'], ma: 'SCR-45', title: 'Thùng rác' },
         loadComponent: () => import('@features/thung-rac/thung-rac').then((m) => m.ThungRacPage),
       },
 

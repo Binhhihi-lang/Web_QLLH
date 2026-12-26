@@ -46,10 +46,27 @@ tags:
     description: Lịch tổng hợp theo vai trò, BR-06 và BR-22
   - name: Thông báo
     description: Thông báo trong ứng dụng theo tài khoản đang đăng nhập
+  - name: Đăng ký học phần
+    description: Đăng ký/hủy học phần (FR-09)
+  - name: Điểm
+    description: Nhập điểm, điểm của tôi, GPA/CPA, lịch sử sửa điểm
+  - name: Chương trình đào tạo
+    description: CTĐT, môn trong chương trình và chương trình của sinh viên
+  - name: Lịch thi
+    description: Ca thi theo học kỳ và môn
+  - name: Buổi học
+    description: Buổi học của lớp học phần và sinh lịch
+  - name: Điểm danh
+    description: Điểm danh buổi học và chuyên cần của sinh viên
+  - name: Nhật ký
+    description: Nhật ký hệ thống (ADMIN)
+  - name: Phân quyền (RBAC)
+    description: Quản lý vai trò, quyền và gán vai trò đa phạm vi cho người dùng (quyền roles.manage)
 
 paths:
   /notifications:
     get:
+      operationId: get_notifications
       tags: [Thông báo]
       summary: Lấy danh sách thông báo của tôi
       parameters:
@@ -75,6 +92,7 @@ paths:
         '422': { $ref: '#/components/responses/Loi422' }
   /notifications/unread-count:
     get:
+      operationId: get_notifications_unread_count
       tags: [Thông báo]
       summary: Đếm thông báo chưa đọc của tôi
       responses:
@@ -96,6 +114,7 @@ paths:
         '403': { $ref: '#/components/responses/Loi403' }
   /notifications/{notification}/read:
     patch:
+      operationId: patch_notifications_notification_read
       tags: [Thông báo]
       summary: Đánh dấu thông báo của tôi đã đọc
       parameters:
@@ -119,6 +138,7 @@ paths:
         '404': { $ref: '#/components/responses/Loi404' }
   /notifications/read-all:
     post:
+      operationId: post_notifications_read_all
       tags: [Thông báo]
       summary: Đánh dấu tất cả thông báo của tôi đã đọc
       responses:
@@ -140,6 +160,7 @@ paths:
         '403': { $ref: '#/components/responses/Loi403' }
   /schedules:
     get:
+      operationId: get_schedules
       tags: [Lịch học]
       summary: Xem lịch tổng hợp theo vai trò
       description: |
@@ -197,6 +218,7 @@ paths:
 
   /auth/login:
     post:
+      operationId: post_auth_login
       tags: [Auth]
       summary: Đăng nhập, trả token Sanctum
       security: []
@@ -245,6 +267,7 @@ paths:
 
   /auth/logout:
     post:
+      operationId: post_auth_logout
       tags: [Auth]
       summary: Thu hồi token hiện tại
       responses:
@@ -255,6 +278,7 @@ paths:
 
   /auth/me:
     get:
+      operationId: get_auth_me
       tags: [Auth]
       summary: Thông tin người dùng đang đăng nhập
       responses:
@@ -269,6 +293,7 @@ paths:
 
   /auth/change-password:
     post:
+      operationId: post_auth_change_password
       tags: [Auth]
       summary: Đổi mật khẩu (bắt buộc ở lần đăng nhập đầu)
       requestBody:
@@ -296,6 +321,7 @@ paths:
 
   /me/avatar:
     post:
+      operationId: post_me_avatar
       tags: [Auth]
       summary: Tải ảnh đại diện lên Cloudinary (FR-01.10)
       description: |
@@ -333,6 +359,7 @@ paths:
         "503":
           $ref: "#/components/responses/Loi503"
     delete:
+      operationId: delete_me_avatar
       tags: [Auth]
       summary: Gỡ ảnh đại diện (FR-01.11)
       description: Xóa ảnh trên Cloudinary và đặt `avatar_url = null`.
@@ -353,6 +380,7 @@ paths:
 
   /options/subjects:
     get:
+      operationId: get_options_subjects
       tags: [Options]
       summary: Danh sách môn học cho ô chọn
       responses:
@@ -376,6 +404,7 @@ paths:
 
   /options/semesters:
     get:
+      operationId: get_options_semesters
       tags: [Options]
       summary: Danh sách học kỳ cho ô chọn
       responses:
@@ -399,6 +428,7 @@ paths:
 
   /options/teachers:
     get:
+      operationId: get_options_teachers
       tags: [Options]
       summary: Danh sách giảng viên cho ô chọn
       responses:
@@ -422,6 +452,7 @@ paths:
 
   /options/rooms:
     get:
+      operationId: get_options_rooms
       tags: [Options]
       summary: Danh sách phòng học cho ô chọn
       responses:
@@ -445,6 +476,7 @@ paths:
 
   /options/khoa:
     get:
+      operationId: get_options_khoa
       tags: [Options]
       summary: Danh sách khoa cho ô chọn
       responses:
@@ -466,6 +498,7 @@ paths:
 
   /options/nganh:
     get:
+      operationId: get_options_nganh
       tags: [Options]
       summary: Danh sách ngành cho ô chọn
       parameters:
@@ -493,6 +526,7 @@ paths:
 
   /options/admin-classes:
     get:
+      operationId: get_options_admin_classes
       tags: [Options]
       summary: Danh sách lớp hành chính cho ô chọn
       responses:
@@ -516,6 +550,7 @@ paths:
 
   /options/sections:
     get:
+      operationId: get_options_sections
       tags: [Options]
       summary: Danh sách lớp học phần đang mở cho ô chọn
       responses:
@@ -539,6 +574,7 @@ paths:
 
   /khoa:
     get:
+      operationId: get_khoa
       tags: [Khoa]
       summary: Danh sách khoa — đọc mở cho cả ba vai trò (ADR-020)
       parameters:
@@ -571,6 +607,7 @@ paths:
         "401":
           $ref: "#/components/responses/Loi401"
     post:
+      operationId: post_khoa
       tags: [Khoa]
       summary: Tạo khoa (ADMIN)
       requestBody:
@@ -602,6 +639,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_khoa_id
       tags: [Khoa]
       summary: Chi tiết khoa
       responses:
@@ -621,6 +659,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_khoa_id
       tags: [Khoa]
       summary: Cập nhật khoa (ADMIN)
       requestBody:
@@ -650,6 +689,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_khoa_id
       tags: [Khoa]
       summary: Xóa mềm khoa (ADMIN)
       description: Tra 409 DELETE_BLOCKED khi khoa còn ngành hoặc còn môn học.
@@ -671,6 +711,7 @@ paths:
 
   /nganh:
     get:
+      operationId: get_nganh
       tags: [Ngành]
       summary: Danh sách ngành — đọc mở cho cả ba vai trò (ADR-020)
       parameters:
@@ -707,6 +748,7 @@ paths:
         "401":
           $ref: "#/components/responses/Loi401"
     post:
+      operationId: post_nganh
       tags: [Ngành]
       summary: Tạo ngành (ADMIN)
       requestBody:
@@ -738,6 +780,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_nganh_id
       tags: [Ngành]
       summary: Chi tiết ngành
       responses:
@@ -757,6 +800,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_nganh_id
       tags: [Ngành]
       summary: Cập nhật ngành (ADMIN)
       requestBody:
@@ -786,6 +830,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_nganh_id
       tags: [Ngành]
       summary: Xóa mềm ngành (ADMIN)
       description: Tra 409 DELETE_BLOCKED khi ngành còn giảng viên hoặc còn lớp hành chính.
@@ -807,6 +852,7 @@ paths:
 
   /students:
     get:
+      operationId: get_students
       tags: [Sinh viên]
       summary: Danh sách sinh viên (ADMIN; TEACHER chỉ lớp mình phụ trách)
       parameters:
@@ -859,6 +905,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_students
       tags: [Sinh viên]
       summary: Tạo sinh viên kèm tài khoản (ADMIN)
       description: Mật khẩu ban đầu ngẫu nhiên 12 ký tự, trả **một lần** trong `mat_khau_ban_dau` và bắt đổi ở lần đăng nhập đầu.
@@ -889,6 +936,7 @@ paths:
 
   /students/bulk-status:
     patch:
+      operationId: patch_students_bulk_status
       tags: [Sinh viên]
       summary: Khóa/mở nhiều sinh viên (ADMIN) — BR-30, BR-31
       description: Khóa thì khóa luôn tài khoản và **thu hồi toàn bộ token** (BR-30). Luôn trả 200, đọc `chi_tiet` để biết dòng nào hỏng.
@@ -919,6 +967,7 @@ paths:
 
   /students/bulk-delete:
     post:
+      operationId: post_students_bulk_delete
       tags: [Sinh viên]
       summary: Xóa mềm nhiều sinh viên (ADMIN) — BR-31
       description: Từng bản ghi áp điều kiện FR-02.06; dòng còn đăng ký ACTIVE bị từ chối riêng với `DELETE_BLOCKED`.
@@ -951,6 +1000,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_students_id
       tags: [Sinh viên]
       summary: Chi tiết sinh viên
       description: ADMIN xem mọi hồ sơ; TEACHER chỉ sinh viên thuộc lớp mình; STUDENT chỉ bản thân.
@@ -973,6 +1023,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_students_id
       tags: [Sinh viên]
       summary: Cập nhật sinh viên (ADMIN)
       requestBody:
@@ -1002,6 +1053,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_students_id
       tags: [Sinh viên]
       summary: Xóa mềm sinh viên (ADMIN)
       responses:
@@ -1024,6 +1076,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_students_id_status
       tags: [Sinh viên]
       summary: Khóa/mở một sinh viên (ADMIN)
       requestBody:
@@ -1057,6 +1110,7 @@ paths:
 
   /teachers:
     get:
+      operationId: get_teachers
       tags: [Giảng viên]
       summary: Danh sách giảng viên (mọi vai trò, chỉ xem)
       parameters:
@@ -1090,6 +1144,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_teachers
       tags: [Giảng viên]
       summary: Tạo giảng viên kèm tài khoản (ADMIN)
       requestBody:
@@ -1119,6 +1174,7 @@ paths:
 
   /teachers/bulk-status:
     patch:
+      operationId: patch_teachers_bulk_status
       tags: [Giảng viên]
       summary: Khóa/mở nhiều giảng viên (ADMIN) — BR-30, BR-31
       requestBody:
@@ -1148,6 +1204,7 @@ paths:
 
   /teachers/bulk-delete:
     post:
+      operationId: post_teachers_bulk_delete
       tags: [Giảng viên]
       summary: Xóa mềm nhiều giảng viên (ADMIN) — BR-31
       description: Từng bản ghi áp điều kiện FR-04.05.
@@ -1180,6 +1237,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_teachers_id
       tags: [Giảng viên]
       summary: Chi tiết giảng viên
       responses:
@@ -1201,6 +1259,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_teachers_id
       tags: [Giảng viên]
       summary: Cập nhật giảng viên
       description: ADMIN sửa mọi trường; TEACHER chỉ sửa `so_dien_thoai` của bản thân.
@@ -1231,6 +1290,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_teachers_id
       tags: [Giảng viên]
       summary: Xóa mềm giảng viên (ADMIN)
       responses:
@@ -1253,6 +1313,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_teachers_id_status
       tags: [Giảng viên]
       summary: Khóa/mở một giảng viên (ADMIN)
       requestBody:
@@ -1286,6 +1347,7 @@ paths:
 
   /admin-classes:
     get:
+      operationId: get_admin_classes
       tags: [Lớp hành chính]
       summary: Danh sách lớp hành chính
       parameters:
@@ -1323,6 +1385,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_admin_classes
       tags: [Lớp hành chính]
       summary: Tạo lớp hành chính (ADMIN)
       requestBody:
@@ -1354,6 +1417,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_admin_classes_id
       tags: [Lớp hành chính]
       summary: Chi tiết lớp hành chính
       responses:
@@ -1375,6 +1439,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_admin_classes_id
       tags: [Lớp hành chính]
       summary: Cập nhật lớp hành chính (ADMIN)
       requestBody:
@@ -1404,6 +1469,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_admin_classes_id
       tags: [Lớp hành chính]
       summary: Xóa mềm lớp hành chính (ADMIN)
       responses:
@@ -1426,6 +1492,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_admin_classes_id_students
       tags: [Lớp hành chính]
       summary: Danh sách sinh viên của lớp
       parameters:
@@ -1454,6 +1521,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     post:
+      operationId: post_admin_classes_id_students
       tags: [Lớp hành chính]
       summary: Gán sinh viên vào lớp (ADMIN)
       requestBody:
@@ -1494,6 +1562,7 @@ paths:
         schema:
           type: integer
     delete:
+      operationId: delete_admin_classes_id_students_studentId
       tags: [Lớp hành chính]
       summary: Gỡ sinh viên khỏi lớp (ADMIN)
       responses:
@@ -1512,6 +1581,7 @@ paths:
 
   /subjects:
     get:
+      operationId: get_subjects
       tags: [Môn học]
       summary: Danh sách môn học (mọi vai trò)
       parameters:
@@ -1542,6 +1612,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_subjects
       tags: [Môn học]
       summary: Tạo môn học (ADMIN)
       requestBody:
@@ -1571,6 +1642,7 @@ paths:
 
   /subjects/bulk-status:
     patch:
+      operationId: patch_subjects_bulk_status
       tags: [Môn học]
       summary: Khóa/mở nhiều môn học (ADMIN) — BR-31
       requestBody:
@@ -1600,6 +1672,7 @@ paths:
 
   /subjects/bulk-delete:
     post:
+      operationId: post_subjects_bulk_delete
       tags: [Môn học]
       summary: Xóa mềm nhiều môn học (ADMIN) — BR-31
       description: Từng bản ghi áp điều kiện FR-05.03.
@@ -1632,6 +1705,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_subjects_id
       tags: [Môn học]
       summary: Chi tiết môn học
       responses:
@@ -1651,6 +1725,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_subjects_id
       tags: [Môn học]
       summary: Cập nhật môn học (ADMIN)
       requestBody:
@@ -1680,6 +1755,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_subjects_id
       tags: [Môn học]
       summary: Xóa mềm môn học (ADMIN)
       responses:
@@ -1702,6 +1778,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_subjects_id_status
       tags: [Môn học]
       summary: Khóa/mở một môn học (ADMIN)
       requestBody:
@@ -1735,6 +1812,7 @@ paths:
 
   /semesters:
     get:
+      operationId: get_semesters
       tags: [Học kỳ]
       summary: Danh sách học kỳ (mọi vai trò)
       parameters:
@@ -1778,6 +1856,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_semesters
       tags: [Học kỳ]
       summary: Tạo học kỳ (ADMIN)
       description: Luôn tạo ở trạng thái `UPCOMING`; chuyển trạng thái qua endpoint riêng.
@@ -1812,6 +1891,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_semesters_id
       tags: [Học kỳ]
       summary: Chi tiết học kỳ
       responses:
@@ -1831,6 +1911,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_semesters_id
       tags: [Học kỳ]
       summary: Cập nhật học kỳ (ADMIN)
       requestBody:
@@ -1862,6 +1943,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_semesters_id
       tags: [Học kỳ]
       summary: Xóa mềm học kỳ (ADMIN)
       description: Chỉ xóa được học kỳ `UPCOMING` và không còn lớp học phần. `CLOSED` không bao giờ xóa (FR-06.04).
@@ -1885,6 +1967,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_semesters_id_status
       tags: [Học kỳ]
       summary: Chuyển trạng thái học kỳ (ADMIN) — BR-24
       description: |
@@ -1928,6 +2011,7 @@ paths:
 
   /rooms:
     get:
+      operationId: get_rooms
       tags: [Phòng học]
       summary: Danh sách phòng học
       parameters:
@@ -1957,6 +2041,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_rooms
       tags: [Phòng học]
       summary: Tạo phòng học (ADMIN)
       requestBody:
@@ -1986,6 +2071,7 @@ paths:
 
   /rooms/bulk-status:
     patch:
+      operationId: patch_rooms_bulk_status
       tags: [Phòng học]
       summary: Khóa/mở nhiều phòng học (ADMIN) — BR-31
       requestBody:
@@ -2015,6 +2101,7 @@ paths:
 
   /rooms/bulk-delete:
     post:
+      operationId: post_rooms_bulk_delete
       tags: [Phòng học]
       summary: Xóa mềm nhiều phòng học (ADMIN) — BR-31
       description: Từng bản ghi áp điều kiện FR-07.03.
@@ -2047,6 +2134,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_rooms_id
       tags: [Phòng học]
       summary: Chi tiết phòng học
       responses:
@@ -2068,6 +2156,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_rooms_id
       tags: [Phòng học]
       summary: Cập nhật phòng học (ADMIN)
       requestBody:
@@ -2097,6 +2186,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_rooms_id
       tags: [Phòng học]
       summary: Xóa mềm phòng học (ADMIN)
       responses:
@@ -2119,6 +2209,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_rooms_id_status
       tags: [Phòng học]
       summary: Khóa/mở một phòng học (ADMIN)
       requestBody:
@@ -2152,6 +2243,7 @@ paths:
 
   /menus:
     get:
+      operationId: get_menus
       tags: [Menu]
       summary: Danh sách menu — tự lọc theo vai trò người gọi
       description: |
@@ -2188,6 +2280,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     post:
+      operationId: post_menus
       tags: [Menu]
       summary: Tạo menu (ADMIN)
       requestBody:
@@ -2219,6 +2312,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_menus_id
       tags: [Menu]
       summary: Chi tiết menu (ADMIN)
       responses:
@@ -2240,6 +2334,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_menus_id
       tags: [Menu]
       summary: Cập nhật menu (ADMIN)
       requestBody:
@@ -2269,6 +2364,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_menus_id
       tags: [Menu]
       summary: Xóa mềm menu (ADMIN)
       responses:
@@ -2287,6 +2383,7 @@ paths:
 
   /settings/semesters:
     get:
+      operationId: get_settings_semesters
       tags: [Cấu hình]
       summary: Danh sách học kỳ và tình trạng cấu hình điểm (ADMIN)
       responses:
@@ -2321,6 +2418,7 @@ paths:
 
   /settings:
     get:
+      operationId: get_settings
       tags: [Cấu hình]
       summary: Đọc cấu hình hệ thống (ADMIN, GIANG_VIEN, SINH_VIEN)
       description: >-
@@ -2353,6 +2451,7 @@ paths:
         "403":
           $ref: "#/components/responses/Loi403"
     put:
+      operationId: put_settings
       tags: [Cấu hình]
       summary: Tạo hoặc cập nhật cấu hình điểm cho học kỳ sắp diễn ra (ADMIN)
       description: Mỗi học kỳ có một cấu hình riêng. Có thể cập nhật khi trạng thái là UPCOMING; ONGOING/CLOSED chỉ đọc. `HALF_UP_2` làm tròn half-up đến hai chữ số trước khi quy đổi.
@@ -2385,6 +2484,7 @@ paths:
 
   /dashboard/admin:
     get:
+      operationId: get_dashboard_admin
       tags: [Dashboard]
       summary: Dữ liệu thống kê tổng quan cho ADMIN (SCR-03)
       responses:
@@ -2406,6 +2506,7 @@ paths:
 
   /dashboard/teacher:
     get:
+      operationId: get_dashboard_teacher
       tags: [Dashboard]
       summary: Dashboard của giảng viên (SCR-04, FR-13.02)
       description: >
@@ -2430,6 +2531,7 @@ paths:
 
   /dashboard/student:
     get:
+      operationId: get_dashboard_student
       tags: [Dashboard]
       summary: Dashboard của sinh viên (SCR-05, FR-13.03)
       description: >
@@ -2454,6 +2556,7 @@ paths:
 
   /trash/{type}:
     get:
+      operationId: get_trash_type
       tags: [Thùng rác]
       summary: Danh sách bản ghi đã xóa mềm theo loại thực thể (ADMIN)
       parameters:
@@ -2527,6 +2630,7 @@ paths:
 
   /trash/{type}/{id}/restore:
     post:
+      operationId: post_trash_type_id_restore
       tags: [Thùng rác]
       summary: Khôi phục bản ghi đã xóa mềm (ADMIN)
       parameters:
@@ -2569,6 +2673,7 @@ paths:
 
   /me:
     put:
+      operationId: put_me
       tags: [Hồ sơ]
       summary: Sửa hồ sơ cá nhân (FR-01.06)
       description: |
@@ -2600,6 +2705,7 @@ paths:
 
   /users:
     get:
+      operationId: get_users
       tags: [Người dùng]
       summary: Danh sách tài khoản (ADMIN)
       parameters:
@@ -2641,6 +2747,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     post:
+      operationId: post_users
       tags: [Người dùng]
       summary: Tạo tài khoản (ADMIN)
       description: Mật khẩu sinh ngẫu nhiên 12 ký tự, chỉ trả về duy nhất lần này. Tài khoản mới buộc đổi mật khẩu ở lần đăng nhập đầu.
@@ -2671,6 +2778,7 @@ paths:
 
   /users/bulk-status:
     patch:
+      operationId: patch_users_bulk_status
       tags: [Người dùng]
       summary: Khóa/mở nhiều tài khoản (ADMIN, BR-31)
       description: Luôn trả 200 kèm kết quả từng dòng; khóa thì thu hồi toàn bộ token (BR-30). Không khóa được tài khoản của chính mình.
@@ -2703,6 +2811,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_users_id
       tags: [Người dùng]
       summary: Chi tiết tài khoản (ADMIN)
       responses:
@@ -2724,6 +2833,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_users_id
       tags: [Người dùng]
       summary: Cập nhật tài khoản (ADMIN)
       requestBody:
@@ -2753,6 +2863,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_users_id
       tags: [Người dùng]
       summary: Xóa mềm tài khoản (ADMIN)
       description: Chỉ xóa được tài khoản vai trò ADMIN. Tài khoản giảng viên/sinh viên xóa ở endpoint của nhóm tương ứng. Không xóa được chính mình.
@@ -2777,6 +2888,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_users_id_status
       tags: [Người dùng]
       summary: Khóa/mở một tài khoản (ADMIN, BR-30)
       description: Khóa thì thu hồi toàn bộ token Sanctum ngay; không khóa được tài khoản của chính mình (403).
@@ -2813,6 +2925,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     post:
+      operationId: post_users_id_reset_password
       tags: [Người dùng]
       summary: Đặt lại mật khẩu (ADMIN)
       description: Trả mật khẩu mới một lần, đặt `must_change_password = true` và thu hồi toàn bộ token cũ.
@@ -2842,6 +2955,7 @@ paths:
 
   /sections:
     get:
+      operationId: get_sections
       tags: [Lớp học phần]
       summary: Danh sách lớp học phần — phạm vi theo vai trò (FR-08.02)
       description: |
@@ -2856,7 +2970,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [id, ma_lop_hp, si_so_toi_da, nam_thu, trang_thai]
+            enum: [id, ma_lop_hp, si_so_toi_da, trang_thai]
             default: id
         - name: hoc_ky_id
           in: query
@@ -2870,12 +2984,6 @@ paths:
           in: query
           schema:
             type: integer
-        - name: nam_thu
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 6
         - name: trang_thai
           in: query
           schema:
@@ -2908,11 +3016,12 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     post:
+      operationId: post_sections
       tags: [Lớp học phần]
       summary: Mở lớp học phần (ADMIN, FR-08.01)
       description: |
         422 khi mã lớp đã tồn tại trong học kỳ (kể cả bản ghi xóa mềm), môn/giảng viên
-        đang ngừng hoạt động, hoặc `nam_thu` ngoài 1–6. 409 `SEMESTER_CLOSED` khi học kỳ đã đóng.
+        đang ngừng hoạt động. 409 `SEMESTER_CLOSED` khi học kỳ đã đóng.
       requestBody:
         required: true
         content:
@@ -2944,6 +3053,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_sections_id
       tags: [Lớp học phần]
       summary: Chi tiết lớp học phần
       responses:
@@ -2965,6 +3075,7 @@ paths:
         "404":
           $ref: "#/components/responses/Loi404"
     put:
+      operationId: put_sections_id
       tags: [Lớp học phần]
       summary: Cập nhật lớp học phần (ADMIN, FR-08.03)
       description: |
@@ -3001,6 +3112,7 @@ paths:
         "422":
           $ref: "#/components/responses/Loi422"
     delete:
+      operationId: delete_sections_id
       tags: [Lớp học phần]
       summary: Xóa mềm lớp học phần (ADMIN, FR-08.06)
       description: Xóa mềm lớp và các buổi học của lớp. 409 `DELETE_BLOCKED` nếu còn đăng ký ACTIVE.
@@ -3025,6 +3137,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     patch:
+      operationId: patch_sections_id_status
       tags: [Lớp học phần]
       summary: Chuyển trạng thái lớp (ADMIN, FR-08.04)
       description: |
@@ -3068,6 +3181,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_sections_id_students
       tags: [Lớp học phần]
       summary: Sinh viên của lớp (ADMIN, TEACHER chủ lớp, STUDENT đã đăng ký ACTIVE)
       description: >-
@@ -3099,6 +3213,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_sections_id_grades
       tags: [Lớp học phần]
       summary: Bảng điểm cả lớp (ADMIN, TEACHER chủ lớp)
       responses:
@@ -3123,6 +3238,7 @@ paths:
           $ref: "#/components/responses/Loi404"
 
     put:
+      operationId: put_sections_id_grades
       tags: [Lớp học phần]
       summary: Nhập điểm hàng loạt (TEACHER phụ trách lớp)
       description: |
@@ -3208,6 +3324,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     get:
+      operationId: get_sections_id_attendance_summary
       tags: [Lớp học phần]
       summary: Thống kê chuyên cần cả lớp (ADMIN, TEACHER chủ lớp)
       responses:
@@ -3233,6 +3350,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     post:
+      operationId: post_sections_id_finalize
       tags: [Lớp học phần]
       summary: Chốt điểm cả lớp (TEACHER chủ lớp)
       description: |
@@ -3270,6 +3388,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/IdPath"
     post:
+      operationId: post_sections_id_unlock
       tags: [Lớp học phần]
       summary: Mở khóa điểm (ADMIN)
       description: Bắt buộc có `ly_do`; thao tác luôn ghi `nhat_ky`. Lớp chưa chốt điểm thì không làm gì và trả thông báo tương ứng.
@@ -3304,6 +3423,1352 @@ paths:
           $ref: "#/components/responses/Loi404"
         "422":
           $ref: "#/components/responses/Loi422"
+
+  # ---------- Đăng ký học phần (FR-09) ----------
+  /enrollments:
+    get:
+      operationId: get_enrollments
+      tags: [Đăng ký học phần]
+      summary: Danh sách đăng ký học phần (ADMIN, GIANG_VIEN)
+      description: GIANG_VIEN chỉ thấy đăng ký thuộc lớp mình phụ trách.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: hoc_ky_id
+          in: query
+          schema: { type: integer }
+        - name: lop_hoc_phan_id
+          in: query
+          schema: { type: integer }
+        - name: sinh_vien_id
+          in: query
+          schema: { type: integer }
+        - name: trang_thai
+          in: query
+          schema: { type: string, enum: [ACTIVE, CANCELLED] }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+    post:
+      operationId: post_enrollments
+      tags: [Đăng ký học phần]
+      summary: Đăng ký hộ sinh viên (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DangKyHocPhanInput" }
+      responses:
+        "201":
+          description: Đăng ký thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /enrollments/bulk:
+    post:
+      operationId: post_enrollments_bulk
+      tags: [Đăng ký học phần]
+      summary: Đăng ký hàng loạt (ADMIN)
+      description: Mỗi sinh viên xử lý độc lập; tối đa 500 sinh viên mỗi lần.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DangKyBulkInput" }
+      responses:
+        "200":
+          description: Đã xử lý (một số dòng có thể thất bại)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DangKyBulkKetQua" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /enrollments/{dangKy}:
+    parameters:
+      - name: dangKy
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: delete_enrollments_dangKy
+      tags: [Đăng ký học phần]
+      summary: Hủy đăng ký học phần (ADMIN)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ly_do: { type: string, maxLength: 500, nullable: true }
+      responses:
+        "200":
+          description: Đã hủy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /enrollments/{dangKyHocPhan}/grade:
+    parameters:
+      - name: dangKyHocPhan
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: put_enrollments_dangKyHocPhan_grade
+      tags: [Điểm]
+      summary: Nhập/sửa điểm một đăng ký (ADMIN, GIANG_VIEN phụ trách)
+      description: >
+        Với DO_AN/THUC_TAP chỉ dùng `diem_tong_ket`; ba điểm thành phần phải gửi null.
+        Không ghi được khi học kỳ CLOSED, lớp đã chốt điểm hoặc chưa đến ngày nhập điểm.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NhapDiemInput" }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DongDiemLop" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /enrollments/{dangKyHocPhan}/grade-history:
+    parameters:
+      - name: dangKyHocPhan
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_enrollments_dangKyHocPhan_grade_history
+      tags: [Điểm]
+      summary: Lịch sử sửa điểm của một đăng ký (ADMIN, GIANG_VIEN phụ trách)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/LichSuDiem" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+
+  # ---------- Sinh viên tự phục vụ ----------
+  /me/enrollments:
+    get:
+      operationId: get_me_enrollments
+      tags: [Đăng ký học phần]
+      summary: Đăng ký của tôi (SINH_VIEN)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - name: hoc_ky_id
+          in: query
+          schema: { type: integer }
+        - name: trang_thai
+          in: query
+          schema: { type: string, enum: [ACTIVE, CANCELLED] }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+    post:
+      operationId: post_me_enrollments
+      tags: [Đăng ký học phần]
+      summary: Tự đăng ký lớp học phần (SINH_VIEN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lop_hoc_phan_id]
+              properties:
+                lop_hoc_phan_id: { type: integer }
+      responses:
+        "201":
+          description: Đăng ký thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /me/enrollments/{dangKy}:
+    parameters:
+      - name: dangKy
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: delete_me_enrollments_dangKy
+      tags: [Đăng ký học phần]
+      summary: Tự hủy đăng ký (SINH_VIEN)
+      responses:
+        "200":
+          description: Đã hủy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DangKyHocPhan" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /me/grades:
+    get:
+      operationId: get_me_grades
+      tags: [Điểm]
+      summary: Điểm và GPA theo học kỳ (SINH_VIEN)
+      parameters:
+        - name: hoc_ky_id
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/MeGrades" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /me/gpa:
+    get:
+      operationId: get_me_gpa
+      tags: [Điểm]
+      summary: GPA học kỳ hiện tại và CPA tích lũy (SINH_VIEN)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/GpaCuaToi" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /me/attendance:
+    get:
+      operationId: get_me_attendance
+      tags: [Điểm danh]
+      summary: Lịch sử điểm danh của tôi (SINH_VIEN)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - name: hoc_ky_id
+          in: query
+          schema: { type: integer }
+        - name: lop_hoc_phan_id
+          in: query
+          schema: { type: integer }
+        - name: mon_hoc_id
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/MeAttendanceRow" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /me/attendance-summary:
+    get:
+      operationId: get_me_attendance_summary
+      tags: [Điểm danh]
+      summary: Thống kê chuyên cần theo lớp học phần của tôi (SINH_VIEN)
+      parameters:
+        - name: hoc_ky_id
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/MeAttendanceSummary" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /me/curriculum:
+    get:
+      operationId: get_me_curriculum
+      tags: [Chương trình đào tạo]
+      summary: Chương trình đào tạo của tôi (SINH_VIEN)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/MeCurriculum" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  # ---------- Chương trình đào tạo ----------
+  /curriculums:
+    get:
+      operationId: get_curriculums
+      tags: [Chương trình đào tạo]
+      summary: Danh sách chương trình đào tạo (cả 3 vai trò đọc)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: nganh_id
+          in: query
+          schema: { type: integer }
+        - name: khoa_hoc
+          in: query
+          schema: { type: string }
+        - name: trang_thai
+          in: query
+          schema: { type: boolean }
+        - name: sort_by
+          in: query
+          schema: { type: string, enum: [id, ma_ctdt, ten, khoa_hoc, trang_thai], default: id }
+        - $ref: "#/components/parameters/SortDir"
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/ChuongTrinhDaoTao" }
+        "401": { $ref: "#/components/responses/Loi401" }
+    post:
+      operationId: post_curriculums
+      tags: [Chương trình đào tạo]
+      summary: Tạo chương trình đào tạo (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChuongTrinhDaoTaoInput" }
+      responses:
+        "201":
+          description: Tạo thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ChuongTrinhDaoTao" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /curriculums/{chuongTrinh}:
+    parameters:
+      - name: chuongTrinh
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_curriculums_chuongTrinh
+      tags: [Chương trình đào tạo]
+      summary: Chi tiết chương trình đào tạo
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ChuongTrinhDaoTao" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "404": { $ref: "#/components/responses/Loi404" }
+    put:
+      operationId: put_curriculums_chuongTrinh
+      tags: [Chương trình đào tạo]
+      summary: Cập nhật chương trình đào tạo (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChuongTrinhDaoTaoInput" }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ChuongTrinhDaoTao" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_curriculums_chuongTrinh
+      tags: [Chương trình đào tạo]
+      summary: Xóa chương trình đào tạo (ADMIN)
+      responses:
+        "200":
+          description: Đã xóa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /curriculums/{chuongTrinh}/subjects:
+    parameters:
+      - name: chuongTrinh
+        in: path
+        required: true
+        schema: { type: integer }
+    post:
+      operationId: post_curriculums_chuongTrinh_subjects
+      tags: [Chương trình đào tạo]
+      summary: Thêm môn vào chương trình (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChuongTrinhThemMonInput" }
+      responses:
+        "200":
+          description: Đã xử lý
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          thanh_cong: { type: integer }
+                          bo_qua: { type: integer }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /curriculums/{chuongTrinh}/subjects/{mon}:
+    parameters:
+      - name: chuongTrinh
+        in: path
+        required: true
+        schema: { type: integer }
+      - name: mon
+        in: path
+        required: true
+        description: id dòng `chuong_trinh_mon`, không phải id môn học
+        schema: { type: integer }
+    put:
+      operationId: put_curriculums_chuongTrinh_subjects_mon
+      tags: [Chương trình đào tạo]
+      summary: Sửa môn trong chương trình (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChuongTrinhSuaMonInput" }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ChuongTrinhMon" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_curriculums_chuongTrinh_subjects_mon
+      tags: [Chương trình đào tạo]
+      summary: Gỡ môn khỏi chương trình (ADMIN)
+      responses:
+        "200":
+          description: Đã gỡ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /curriculums/{chuongTrinh}/import:
+    parameters:
+      - name: chuongTrinh
+        in: path
+        required: true
+        schema: { type: integer }
+    post:
+      operationId: post_curriculums_chuongTrinh_import
+      tags: [Chương trình đào tạo]
+      summary: Import danh sách môn vào chương trình (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportChuongTrinhInput" }
+      responses:
+        "200":
+          description: Import xong
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          thanh_cong: { type: integer }
+                          that_bai: { type: integer }
+                          chi_tiet:
+                            type: array
+                            items:
+                              type: object
+                              additionalProperties: true
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  # ---------- Lịch thi ----------
+  /exams:
+    get:
+      operationId: get_exams
+      tags: [Lịch thi]
+      summary: Danh sách ca thi (cả 3 vai trò)
+      description: SINH_VIEN chỉ thấy ca thi của môn đã đăng ký ACTIVE.
+      parameters:
+        - name: hoc_ky_id
+          in: query
+          schema: { type: integer }
+        - name: mon_hoc_id
+          in: query
+          schema: { type: integer }
+        - name: tu_ngay
+          in: query
+          schema: { type: string, format: date }
+        - name: den_ngay
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/LichThi" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+    post:
+      operationId: post_exams
+      tags: [Lịch thi]
+      summary: Thêm ca thi (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LichThiInput" }
+      responses:
+        "201":
+          description: Thêm thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/LichThi" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /exams/auto-schedule:
+    post:
+      operationId: post_exams_auto_schedule
+      tags: [Lịch thi]
+      summary: Xếp lịch thi tự động (quyền exams.auto_schedule)
+      description: Thuật toán Bitset + DSATUR + Best-Fit Decreasing. Hỗ trợ chế độ PREVIEW (xem trước, không ghi DB) và APPLY (lưu ca thi).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/XepLichThiTuDongInput" }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /exams/{lichThi}:
+    parameters:
+      - name: lichThi
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: put_exams_lichThi
+      tags: [Lịch thi]
+      summary: Cập nhật ca thi (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LichThiInput" }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/LichThi" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_exams_lichThi
+      tags: [Lịch thi]
+      summary: Xóa ca thi (ADMIN)
+      responses:
+        "200":
+          description: Đã xóa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  # ---------- Buổi học & điểm danh ----------
+  /sessions/{buoiHoc}/attendance:
+    parameters:
+      - name: buoiHoc
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_sessions_buoiHoc_attendance
+      tags: [Điểm danh]
+      summary: Danh sách điểm danh của buổi học (ADMIN, GIANG_VIEN phụ trách)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/DiemDanhBuoi" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+    put:
+      operationId: put_sessions_buoiHoc_attendance
+      tags: [Điểm danh]
+      summary: Lưu điểm danh hàng loạt (ADMIN, GIANG_VIEN phụ trách)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiemDanhInput" }
+      responses:
+        "200":
+          description: Đã lưu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          buoi_hoc_id: { type: integer }
+                          so_luong: { type: integer }
+                          trang_thai_buoi_hoc: { type: string, enum: [SCHEDULED, DONE, CANCELLED] }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /sessions/{buoiHoc}/status:
+    parameters:
+      - name: buoiHoc
+        in: path
+        required: true
+        schema: { type: integer }
+    patch:
+      operationId: patch_sessions_buoiHoc_status
+      tags: [Buổi học]
+      summary: Hủy hoặc mở lại buổi học (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trang_thai]
+              properties:
+                trang_thai: { type: string, enum: [CANCELLED, SCHEDULED] }
+                ly_do_huy: { type: string, maxLength: 255, nullable: true }
+                xac_nhan: { type: boolean }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/BuoiHoc" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /sessions/{buoiHoc}:
+    parameters:
+      - name: buoiHoc
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: put_sessions_buoiHoc
+      tags: [Buổi học]
+      summary: Cập nhật buổi học (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BuoiHocInput" }
+      responses:
+        "200":
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/BuoiHoc" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_sessions_buoiHoc
+      tags: [Buổi học]
+      summary: Xóa buổi học (ADMIN)
+      parameters:
+        - name: xac_nhan
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Đã xóa
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  # ---------- Lớp học phần: mở lớp & buổi học ----------
+  /sections/open-by-curriculum:
+    post:
+      operationId: post_sections_open_by_curriculum
+      tags: [Lớp học phần]
+      summary: Mở lớp hàng loạt theo chương trình + kỳ thứ (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoLopTheoChuongTrinhInput" }
+      responses:
+        "200":
+          description: Đã xử lý
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/MoLopTheoChuongTrinhKetQua" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /sections/{lopHocPhan}/sessions:
+    parameters:
+      - name: lopHocPhan
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_sections_lopHocPhan_sessions
+      tags: [Buổi học]
+      summary: Danh sách buổi học của lớp (cả 3 vai trò có quyền xem)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/BuoiHoc" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+    post:
+      operationId: post_sections_lopHocPhan_sessions
+      tags: [Buổi học]
+      summary: Thêm một buổi học (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BuoiHocInput" }
+      responses:
+        "201":
+          description: Thêm thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/BuoiHoc" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /sections/{lopHocPhan}/sessions/generate:
+    parameters:
+      - name: lopHocPhan
+        in: path
+        required: true
+        schema: { type: integer }
+    post:
+      operationId: post_sections_lopHocPhan_sessions_generate
+      tags: [Buổi học]
+      summary: Sinh lịch hàng loạt cho lớp (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SinhLichInput" }
+      responses:
+        "201":
+          description: Đã sinh lịch
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/BuoiHoc" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  # ---------- Tiết học ----------
+  /options/periods:
+    get:
+      operationId: get_options_periods
+      tags: [Options]
+      summary: Danh sách tiết học để chọn khung giờ
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/TietHocOption" }
+        "401": { $ref: "#/components/responses/Loi401" }
+
+  # ---------- Nhật ký hệ thống ----------
+  /logs:
+    get:
+      operationId: get_logs
+      tags: [Nhật ký]
+      summary: Danh sách nhật ký hệ thống (ADMIN)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - name: doi_tuong_loai
+          in: query
+          schema: { type: string }
+        - name: hanh_dong
+          in: query
+          schema: { type: string }
+        - name: nguoi_thuc_hien_id
+          in: query
+          schema: { type: integer }
+        - name: tu_ngay
+          in: query
+          schema: { type: string, format: date }
+        - name: den_ngay
+          in: query
+          schema: { type: string, format: date }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: sort_by
+          in: query
+          schema: { type: string, enum: [id, doi_tuong_loai, hanh_dong, thoi_diem], default: id }
+        - $ref: "#/components/parameters/SortDir"
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/NhatKy" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /audit-logs:
+    get:
+      operationId: get_audit_logs
+      tags: [Nhật ký]
+      summary: Alias của GET /logs (ADMIN)
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - $ref: "#/components/schemas/PhanTrang"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/NhatKy" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /logs/options:
+    get:
+      operationId: get_logs_options
+      tags: [Nhật ký]
+      summary: Danh mục lọc của màn nhật ký (ADMIN)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/NhatKyOptions" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /logs/{nhatKy}:
+    parameters:
+      - name: nhatKy
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_logs_nhatKy
+      tags: [Nhật ký]
+      summary: Chi tiết một bản ghi nhật ký (ADMIN)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/NhatKy" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+
+  # ---------- Phân quyền (RBAC) ----------
+  /rbac/roles:
+    get:
+      operationId: get_rbac_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Danh sách vai trò kèm danh sách quyền và số người dùng (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+    post:
+      operationId: post_rbac_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Tạo vai trò tùy chỉnh mới (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacRoleInput" }
+      responses:
+        "201":
+          description: Tạo vai trò thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  /rbac/roles/{role}:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      operationId: put_rbac_roles_role
+      tags: [Phân quyền (RBAC)]
+      summary: Cập nhật vai trò và danh sách quyền (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacRoleUpdateInput" }
+      responses:
+        "200":
+          description: Cập nhật vai trò thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacRole" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+    delete:
+      operationId: delete_rbac_roles_role
+      tags: [Phân quyền (RBAC)]
+      summary: Xóa vai trò tùy chỉnh (roles.manage)
+      description: Chặn xóa vai trò hệ thống (409 SYSTEM_ROLE_LOCKED) hoặc đang được gán (409 ROLE_IN_USE).
+      responses:
+        "200":
+          description: Xóa vai trò thành công
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThanhCong" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+
+  /rbac/permissions:
+    get:
+      operationId: get_rbac_permissions
+      tags: [Phân quyền (RBAC)]
+      summary: Danh sách toàn bộ quyền trong hệ thống (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: "#/components/schemas/RbacPermission" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+
+  /rbac/users/{user}/roles:
+    parameters:
+      - name: user
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: get_rbac_users_user_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Xem phân quyền hiện tại của người dùng (roles.manage)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacUserRoles" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+    put:
+      operationId: put_rbac_users_user_roles
+      tags: [Phân quyền (RBAC)]
+      summary: Gán lại danh sách vai trò và phạm vi khoa cho người dùng (roles.manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RbacUserAssignmentsInput" }
+      responses:
+        "200":
+          description: Cập nhật phân quyền người dùng thành công
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ThanhCong"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/RbacUserRoles" }
+        "401": { $ref: "#/components/responses/Loi401" }
+        "403": { $ref: "#/components/responses/Loi403" }
+        "404": { $ref: "#/components/responses/Loi404" }
+        "409": { $ref: "#/components/responses/Loi409" }
+        "422": { $ref: "#/components/responses/Loi422" }
+
+  # ---------- Người dùng đang đăng nhập (alias cũ) ----------
+  /user:
+    get:
+      operationId: get_user
+      tags: [Auth]
+      summary: Thông tin người dùng đang đăng nhập (alias của /auth/me, trả trực tiếp object)
+      responses:
+        "200":
+          description: Thành công
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NguoiDung" }
+        "401": { $ref: "#/components/responses/Loi401" }
 
 components:
   securitySchemes:
@@ -3510,39 +4975,50 @@ components:
           type: string
           nullable: true
           enum:
-            - AUTH_INVALID
             - ACCOUNT_LOCKED
-            - MUST_CHANGE_PASSWORD
-            - FORBIDDEN
-            - NOT_FOUND
-            - UNAUTHENTICATED
-            - TOO_MANY_REQUESTS
-            - VALIDATION_ERROR
+            - ATTENDANCE_EDIT_EXPIRED
+            - ATTENDANCE_NOT_ALLOWED
+            - AUTH_INVALID
+            - DELETE_BLOCKED
             - DUPLICATE_CODE
             - DUPLICATE_EMAIL
-            - SEMESTER_CLOSED
-            - SEMESTER_HAS_SECTIONS
-            - DELETE_BLOCKED
-            - SECTION_FULL
-            - SECTION_NOT_OPEN
             - DUPLICATE_ENROLLMENT
             - DUPLICATE_SUBJECT_IN_SEMESTER
-            - SCHEDULE_CONFLICT
-            - OUTSIDE_REGISTRATION
-            - STUDENT_INACTIVE
-            - HAS_GRADE_OR_ATTENDANCE
-            - GRADE_LOCKED
+            - ENROLLMENT_NOT_IN_SECTION
+            - FORBIDDEN
+            - GRADE_ENTRY_NOT_OPEN
             - GRADE_INCOMPLETE
+            - GRADE_LOCKED
+            - HAS_GRADE_OR_ATTENDANCE
+            - INTERNSHIP_NO_SCHEDULE
+            - MUST_CHANGE_PASSWORD
+            - NOT_FOUND
+            - NO_ACTIVE_ENROLLMENTS
+            - OUTSIDE_REGISTRATION
+            - PAST_DATE
             - RESTORE_PARENT_DELETED
-            - ATTENDANCE_EDIT_EXPIRED
-            - WRONG_STUDY_YEAR
-            - SEMESTER_TRANSITION_INVALID
-            - SEMESTER_OVERLAP
-            - SESSION_OUTSIDE_SEMESTER
-            - SUBJECT_CHANGE_BLOCKED
+            - ROLE_MISMATCH
+            - SCHEDULE_CONFLICT
+            - SECTION_FULL
+            - SECTION_NOT_OPEN
             - SEMESTER_CHANGE_BLOCKED
-            - UPLOAD_NOT_CONFIGURED
+            - SEMESTER_CLOSED
+            - SEMESTER_CONFIG_LOCKED
+            - SEMESTER_CONFIG_REQUIRED
+            - SEMESTER_HAS_SECTIONS
+            - SEMESTER_OVERLAP
+            - SEMESTER_TRANSITION_INVALID
+            - SESSION_OUTSIDE_SEMESTER
+            - STUDENT_INACTIVE
+            - SUBJECT_ALREADY_PASSED
+            - SUBJECT_CHANGE_BLOCKED
+            - SUBJECT_IN_PROGRESS
+            - TOO_MANY_REQUESTS
+            - UNAUTHENTICATED
+            - UNRESOLVED_DEBT_FOR_THESIS
             - UPLOAD_FAILED
+            - UPLOAD_NOT_CONFIGURED
+            - VALIDATION_ERROR
         errors:
           nullable: true
           oneOf:
@@ -3635,12 +5111,6 @@ components:
             con_cho:
               type: integer
               minimum: 0
-            nam_thu:
-              type: integer
-              minimum: 1
-              maximum: 6
-              nullable: true
-              description: null = lớp phục vụ mọi năm (BR-23)
 
     OptionLopHanhChinh:
       allOf:
@@ -4479,10 +5949,6 @@ components:
           minimum: 0
           maximum: 100
           description: Độ dài thanh tiến trình, không phải phần trăm nghiệp vụ
-        nam_thu:
-          type: integer
-          nullable: true
-          description: null = lớp phục vụ mọi năm (BR-23)
         trang_thai:
           type: string
           enum: [OPEN, CLOSED, CANCELLED]
@@ -4829,9 +6295,6 @@ components:
           maximum: 100
         trang_thai:
           type: string
-        nam_thu:
-          type: integer
-          nullable: true
 
     DangKyGanDay:
       type: object
@@ -4905,10 +6368,6 @@ components:
           description: Số đăng ký ACTIVE; không lưu thành cột để không lệch dữ liệu
         con_cho:
           type: integer
-        nam_thu:
-          type: integer
-          nullable: true
-          description: null = lớp phục vụ mọi năm thứ (BR-23)
         trang_thai:
           type: string
           enum: [OPEN, CLOSED, CANCELLED]
@@ -4938,11 +6397,6 @@ components:
           type: integer
           minimum: 1
           maximum: 1000
-        nam_thu:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 6
         trang_thai:
           type: string
           enum: [OPEN, CLOSED, CANCELLED]
@@ -5008,6 +6462,24 @@ components:
           type: string
           nullable: true
           enum: [DAT, KHONG_DAT, null]
+        loai_hoc_phan:
+          type: string
+          enum: [LY_THUYET, THUC_HANH, DO_AN, THUC_TAP]
+        chi_nhap_diem_tong_ket:
+          type: boolean
+          description: true với DO_AN/THUC_TAP — chỉ dùng `diem_tong_ket`
+        duoc_du_thi:
+          type: boolean
+          nullable: true
+          description: Cảnh báo cấm thi (BR-36); null với DO_AN/THUC_TAP
+        so_tiet_vang:
+          type: integer
+        so_tiet_vang_toi_da:
+          type: integer
+          nullable: true
+        ly_do_cam_thi:
+          type: string
+          nullable: true
         da_chot_diem:
           type: boolean
 
@@ -5108,6 +6580,743 @@ components:
           description: Mã giảng viên / phòng học bị trùng
         ma_lop_hp:
           type: string
+
+    # ---------- Đăng ký học phần ----------
+    DangKyHocPhan:
+      type: object
+      required: [id, trang_thai]
+      properties:
+        id: { type: integer }
+        sinh_vien:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_sv: { type: string }
+            ho_ten: { type: string }
+        lop_hoc_phan:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_lop_hp: { type: string }
+            mon_hoc: { type: string, nullable: true, description: Tên môn học }
+            hoc_ky:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                ma_hoc_ky: { type: string }
+                ten_hoc_ky: { type: string }
+        trang_thai: { type: string, enum: [ACTIVE, CANCELLED] }
+        dang_ky_boi:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        dang_ky_luc: { type: string, format: date-time, nullable: true }
+        huy_boi:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        huy_luc: { type: string, format: date-time, nullable: true }
+        ly_do_huy: { type: string, nullable: true }
+
+    DangKyHocPhanInput:
+      type: object
+      required: [sinh_vien_id, lop_hoc_phan_id]
+      properties:
+        sinh_vien_id: { type: integer }
+        lop_hoc_phan_id: { type: integer }
+
+    DangKyBulkInput:
+      type: object
+      required: [lop_hoc_phan_id]
+      description: Gửi `sinh_vien_ids` hoặc `lop_hanh_chinh_id` (không gửi cả hai).
+      properties:
+        lop_hoc_phan_id: { type: integer }
+        sinh_vien_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { type: integer }
+        lop_hanh_chinh_id: { type: integer }
+
+    DangKyBulkDong:
+      type: object
+      required: [sinh_vien_id, ket_qua]
+      properties:
+        sinh_vien_id: { type: integer }
+        ma_sv: { type: string }
+        ket_qua: { type: string, enum: [THANH_CONG, THAT_BAI] }
+        dang_ky_hoc_phan_id: { type: integer, nullable: true }
+        ma_loi: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+
+    DangKyBulkKetQua:
+      type: object
+      required: [thanh_cong, that_bai, chi_tiet]
+      properties:
+        thanh_cong: { type: integer }
+        that_bai: { type: integer }
+        chi_tiet:
+          type: array
+          items: { $ref: "#/components/schemas/DangKyBulkDong" }
+
+    NhapDiemInput:
+      type: object
+      required: [diem_chuyen_can, diem_giua_ky, diem_cuoi_ky]
+      description: >
+        Với DO_AN/THUC_TAP, gửi ba điểm thành phần là null và dùng `diem_tong_ket`.
+        Điểm tối đa 2 chữ số thập phân.
+      properties:
+        diem_chuyen_can: { type: number, minimum: 0, maximum: 10, nullable: true }
+        diem_giua_ky: { type: number, minimum: 0, maximum: 10, nullable: true }
+        diem_cuoi_ky: { type: number, minimum: 0, maximum: 10, nullable: true }
+        diem_tong_ket: { type: number, minimum: 0, maximum: 10, nullable: true }
+        ly_do: { type: string, maxLength: 500, nullable: true }
+
+    LichSuDiem:
+      type: object
+      properties:
+        id: { type: integer }
+        truong: { type: string }
+        gia_tri_cu: { type: string, nullable: true }
+        gia_tri_moi: { type: string, nullable: true }
+        ly_do: { type: string, nullable: true }
+        thoi_diem: { type: string, format: date-time, nullable: true }
+        nguoi_sua:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            email: { type: string, format: email }
+
+    # ---------- Điểm của tôi ----------
+    MeGradeRow:
+      type: object
+      required: [ma_mon, ten_mon, so_tin_chi, loai_hoc_phan, chi_nhap_diem_tong_ket]
+      properties:
+        ma_mon: { type: string }
+        ten_mon: { type: string }
+        so_tin_chi: { type: integer }
+        loai_hoc_phan: { type: string, enum: [LY_THUYET, THUC_HANH, DO_AN, THUC_TAP] }
+        chi_nhap_diem_tong_ket: { type: boolean }
+        loai_mon: { type: string, enum: [BAT_BUOC, TU_CHON, DIEU_KIEN] }
+        bat_buoc: { type: boolean }
+        tinh_gpa: { type: boolean }
+        tinh_tin_chi_tich_luy: { type: boolean }
+        diem_chuyen_can: { type: number, nullable: true }
+        diem_giua_ky: { type: number, nullable: true }
+        diem_cuoi_ky: { type: number, nullable: true }
+        diem_tong_ket: { type: number, nullable: true }
+        diem_chu: { type: string, nullable: true }
+        diem_he_4: { type: number, nullable: true }
+        ket_qua: { type: string, nullable: true, enum: [DAT, KHONG_DAT, null] }
+        diem_tb_lop: { type: number, nullable: true }
+        duoc_du_thi: { type: boolean, nullable: true, description: "null với DO_AN/THUC_TAP" }
+        so_tiet_vang: { type: integer }
+        so_tiet_vang_toi_da: { type: integer, nullable: true }
+        ly_do_cam_thi: { type: string, nullable: true }
+
+    MeGrades:
+      type: object
+      required: [mon_hoc, tong_tin_chi]
+      properties:
+        hoc_ky:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_hoc_ky: { type: string }
+            ten_hoc_ky: { type: string }
+        mon_hoc:
+          type: array
+          items: { $ref: "#/components/schemas/MeGradeRow" }
+        gpa_he_10: { type: number, nullable: true }
+        gpa_he_4: { type: number, nullable: true }
+        tong_tin_chi: { type: integer }
+
+    MeAttendanceRow:
+      type: object
+      properties:
+        id: { type: integer, description: id buổi học }
+        ngay_hoc: { type: string, format: date }
+        gio_bat_dau: { type: string, example: "07:00" }
+        gio_ket_thuc: { type: string, example: "09:00" }
+        trang_thai_buoi_hoc: { type: string, enum: [SCHEDULED, DONE, CANCELLED] }
+        lop_hoc_phan:
+          type: object
+          properties:
+            id: { type: integer }
+            ma_lop_hp: { type: string }
+            ten_mon: { type: string, nullable: true }
+            ma_mon: { type: string, nullable: true }
+            hoc_ky: { type: string, nullable: true }
+        giang_vien: { type: string, nullable: true }
+        phong_hoc:
+          type: object
+          nullable: true
+          properties:
+            ma_phong: { type: string }
+            ten_phong: { type: string }
+        diem_danh:
+          type: object
+          nullable: true
+          properties:
+            trang_thai: { type: string, enum: [PRESENT, LATE, ABSENT, EXCUSED] }
+            ghi_chu: { type: string, nullable: true }
+            diem_danh_luc: { type: string, format: date-time, nullable: true }
+
+    MeAttendanceSummary:
+      type: object
+      properties:
+        dang_ky_hoc_phan_id: { type: integer }
+        lop_hoc_phan:
+          type: object
+          properties:
+            id: { type: integer }
+            ma_lop_hp: { type: string }
+            ten_mon: { type: string, nullable: true }
+            ma_mon: { type: string, nullable: true }
+            so_tin_chi: { type: integer, nullable: true }
+            hoc_ky:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                ma_hoc_ky: { type: string }
+                ten_hoc_ky: { type: string }
+            giang_vien: { type: string, nullable: true }
+        tong_so_buoi: { type: integer }
+        so_buoi_da_hoc: { type: integer }
+        co_mat: { type: integer }
+        di_muon: { type: integer }
+        vang: { type: integer }
+        co_phep: { type: integer }
+        ty_le: { type: number, nullable: true }
+
+    # ---------- Chương trình đào tạo ----------
+    ChuongTrinhDaoTao:
+      type: object
+      required: [id, ma_ctdt, nganh_id, khoa_hoc, ten, so_nam, so_ky]
+      properties:
+        id: { type: integer }
+        ma_ctdt: { type: string }
+        nganh_id: { type: integer }
+        nganh:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_nganh: { type: string }
+            ten_nganh: { type: string }
+            khoa_id: { type: integer }
+        khoa:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_khoa: { type: string }
+            ten_khoa: { type: string }
+        khoa_hoc: { type: string }
+        ma_lop_hanh_chinh_goi_y: { type: string, nullable: true }
+        ten: { type: string }
+        so_nam: { type: number, example: 4.0 }
+        so_ky: { type: integer, example: 8 }
+        mo_ta: { type: string, nullable: true }
+        trang_thai: { type: boolean }
+        so_mon: { type: integer }
+        tong_tin_chi: { type: integer, description: Tổng thô mọi dòng trong khung }
+        tong_tin_chi_toi_thieu: { type: integer }
+        so_sinh_vien: { type: integer }
+        so_bat_buoc: { type: integer }
+        so_tu_chon: { type: integer }
+        so_dieu_kien: { type: integer }
+        so_mon_chua_gan_ky: { type: integer }
+        mon:
+          type: array
+          items: { $ref: "#/components/schemas/ChuongTrinhMon" }
+        da_xoa: { type: boolean }
+
+    ChuongTrinhMon:
+      type: object
+      required: [id, chuong_trinh_id, mon_hoc_id, bat_buoc, loai_mon]
+      properties:
+        id: { type: integer }
+        chuong_trinh_id: { type: integer }
+        mon_hoc_id: { type: integer }
+        mon_hoc:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_mon: { type: string }
+            ten_mon: { type: string }
+            so_tin_chi: { type: integer }
+            so_tiet_ly_thuyet: { type: integer }
+            so_tiet_thuc_hanh: { type: integer }
+        ky_thu: { type: integer, nullable: true, description: "null = chưa gán kỳ" }
+        bat_buoc: { type: boolean }
+        loai_mon: { type: string, enum: [BAT_BUOC, TU_CHON, DIEU_KIEN] }
+        nhom_tu_chon: { type: string, nullable: true }
+        to_hop_tu_chon: { type: string, nullable: true }
+
+    ChuongTrinhDaoTaoInput:
+      type: object
+      required: [ma_ctdt, nganh_id, khoa_hoc, ten]
+      properties:
+        ma_ctdt: { type: string, maxLength: 30 }
+        nganh_id: { type: integer }
+        khoa_hoc: { type: string, maxLength: 20 }
+        ten: { type: string, maxLength: 255 }
+        so_nam: { type: number, minimum: 1, maximum: 10 }
+        so_ky: { type: integer, minimum: 1, maximum: 20 }
+        mo_ta: { type: string, nullable: true }
+        trang_thai: { type: boolean }
+
+    ChuongTrinhThemMonInput:
+      type: object
+      required: [mon_hoc_ids]
+      properties:
+        mon_hoc_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: integer }
+        ky_thu: { type: integer, minimum: 1, maximum: 10, nullable: true }
+        bat_buoc: { type: boolean, default: true }
+        loai_mon: { type: string, enum: [BAT_BUOC, TU_CHON, DIEU_KIEN] }
+        nhom_tu_chon: { type: string, maxLength: 40, nullable: true }
+        to_hop_tu_chon: { type: string, maxLength: 40, nullable: true }
+
+    ChuongTrinhSuaMonInput:
+      type: object
+      properties:
+        ky_thu: { type: integer, minimum: 1, maximum: 10, nullable: true }
+        bat_buoc: { type: boolean }
+        loai_mon: { type: string, enum: [BAT_BUOC, TU_CHON, DIEU_KIEN] }
+        nhom_tu_chon: { type: string, maxLength: 40, nullable: true }
+        to_hop_tu_chon: { type: string, maxLength: 40, nullable: true }
+
+    ImportChuongTrinhInput:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [ma_mon]
+            properties:
+              ma_mon: { type: string, maxLength: 20 }
+              ky_thu: { type: integer, minimum: 1, maximum: 10, nullable: true }
+              bat_buoc: { type: boolean }
+              loai_mon: { type: string, enum: [BAT_BUOC, TU_CHON, DIEU_KIEN] }
+              nhom_tu_chon: { type: string, maxLength: 40, nullable: true }
+              to_hop_tu_chon: { type: string, maxLength: 40, nullable: true }
+
+    MeCurriculum:
+      type: object
+      required: [chuong_trinh, ky]
+      properties:
+        chuong_trinh: { $ref: "#/components/schemas/ChuongTrinhDaoTao" }
+        ky:
+          type: array
+          items:
+            type: object
+            properties:
+              ky_thu: { type: integer, nullable: true }
+              so_mon: { type: integer }
+              tong_tin_chi: { type: integer }
+              mon:
+                type: array
+                items: { $ref: "#/components/schemas/ChuongTrinhMon" }
+
+    # ---------- Lịch thi ----------
+    LichThi:
+      type: object
+      required: [id, hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc]
+      properties:
+        id: { type: integer }
+        hoc_ky_id: { type: integer }
+        mon_hoc_id: { type: integer }
+        mon_hoc:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_mon: { type: string }
+            ten_mon: { type: string }
+        ngay_thi: { type: string, format: date }
+        tiet_bat_dau: { type: integer }
+        tiet_ket_thuc: { type: integer }
+        gio_bat_dau: { type: string, example: "07:00" }
+        gio_ket_thuc: { type: string, example: "09:00" }
+        phong_hoc:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_phong: { type: string }
+            ten_phong: { type: string }
+        dot_thi: { type: string, nullable: true }
+        ghi_chu: { type: string, nullable: true }
+
+    LichThiInput:
+      type: object
+      required: [hoc_ky_id, mon_hoc_id, ngay_thi, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id]
+      properties:
+        hoc_ky_id: { type: integer }
+        mon_hoc_id: { type: integer }
+        ngay_thi: { type: string, format: date }
+        tiet_bat_dau: { type: integer, minimum: 1, maximum: 15 }
+        tiet_ket_thuc: { type: integer, minimum: 1, maximum: 15 }
+        phong_hoc_id: { type: integer }
+        dot_thi: { type: string, maxLength: 50, nullable: true }
+        ghi_chu: { type: string, maxLength: 255, nullable: true }
+
+    # ---------- Nhật ký ----------
+    NhatKy:
+      type: object
+      properties:
+        id: { type: integer }
+        doi_tuong_loai: { type: string }
+        doi_tuong_loai_label: { type: string }
+        doi_tuong_id: { type: integer, nullable: true }
+        hanh_dong: { type: string }
+        hanh_dong_label: { type: string }
+        gia_tri_cu: { type: object, nullable: true, additionalProperties: true }
+        gia_tri_moi: { type: object, nullable: true, additionalProperties: true }
+        ghi_chu: { type: string, nullable: true }
+        thoi_diem: { type: string, format: date-time, nullable: true }
+        nguoi_thuc_hien:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            email: { type: string, format: email }
+            vai_tro: { type: string, enum: [ADMIN, GIANG_VIEN, SINH_VIEN] }
+        created_at: { type: string, format: date-time, nullable: true }
+
+    NhatKyOptions:
+      type: object
+      properties:
+        doi_tuong_loai:
+          type: array
+          items:
+            type: object
+            properties:
+              value: { type: string }
+              label: { type: string }
+        hanh_dong:
+          type: array
+          items:
+            type: object
+            properties:
+              value: { type: string }
+              label: { type: string }
+
+    # ---------- Buổi học / điểm danh ----------
+    TietHocOption:
+      type: object
+      properties:
+        id: { type: integer }
+        so_tiet: { type: integer }
+        ca: { type: string, enum: [SANG, CHIEU, TOI] }
+        label: { type: string }
+        gio_bat_dau: { type: string }
+        gio_ket_thuc: { type: string }
+
+    BuoiHoc:
+      type: object
+      required: [id, lop_hoc_phan_id, ngay_hoc, trang_thai]
+      properties:
+        id: { type: integer }
+        lop_hoc_phan_id: { type: integer }
+        ngay_hoc: { type: string, format: date }
+        tiet_bat_dau: { type: integer, nullable: true }
+        tiet_ket_thuc: { type: integer, nullable: true }
+        gio_bat_dau: { type: string }
+        gio_ket_thuc: { type: string }
+        trang_thai: { type: string, enum: [SCHEDULED, DONE, CANCELLED] }
+        hinh_thuc: { type: string, enum: [LY_THUYET, THUC_HANH, TRUC_TUYEN] }
+        ly_do_huy: { type: string, nullable: true }
+        buoi_goc_id: { type: integer, nullable: true }
+        phong_hoc:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            ma_phong: { type: string }
+            ten_phong: { type: string }
+        da_diem_danh: { type: boolean }
+        so_diem_danh: { type: integer }
+
+    BuoiHocInput:
+      type: object
+      required: [ngay_hoc, phong_hoc_id]
+      description: Gửi `tiet_bat_dau`+`tiet_ket_thuc` hoặc `gio_bat_dau`+`gio_ket_thuc`.
+      properties:
+        ngay_hoc: { type: string, format: date }
+        phong_hoc_id: { type: integer }
+        tiet_bat_dau: { type: integer, minimum: 1, maximum: 15, nullable: true }
+        tiet_ket_thuc: { type: integer, minimum: 1, maximum: 15, nullable: true }
+        gio_bat_dau: { type: string, example: "07:00", nullable: true }
+        gio_ket_thuc: { type: string, example: "09:00", nullable: true }
+        buoi_goc_id: { type: integer, nullable: true }
+        hinh_thuc: { type: string, enum: [LY_THUYET, THUC_HANH, TRUC_TUYEN] }
+        xac_nhan: { type: boolean, description: Xác nhận khi thay đổi gây trùng lịch sinh viên }
+
+    SinhLichInput:
+      type: object
+      required: [thu, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id, tu_ngay, den_ngay]
+      properties:
+        thu:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items: { type: integer, minimum: 2, maximum: 8, description: "2..7 là Thứ 2..Thứ 7, 8 là Chủ nhật" }
+        tiet_bat_dau: { type: integer, minimum: 1, maximum: 15 }
+        tiet_ket_thuc: { type: integer, minimum: 1, maximum: 15 }
+        phong_hoc_id: { type: integer }
+        tu_ngay: { type: string, format: date }
+        den_ngay: { type: string, format: date }
+        hinh_thuc: { type: string, enum: [LY_THUYET, THUC_HANH, TRUC_TUYEN] }
+
+    DiemDanhInput:
+      type: object
+      required: [diem_danh]
+      properties:
+        diem_danh:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [dang_ky_hoc_phan_id, trang_thai]
+            properties:
+              dang_ky_hoc_phan_id: { type: integer }
+              trang_thai: { type: string, enum: [PRESENT, LATE, ABSENT, EXCUSED] }
+              ghi_chu: { type: string, maxLength: 255, nullable: true }
+
+    DiemDanhBuoi:
+      type: object
+      required: [buoi_hoc, danh_sach]
+      properties:
+        buoi_hoc:
+          type: object
+          properties:
+            id: { type: integer }
+            ngay_hoc: { type: string, format: date }
+            gio_bat_dau: { type: string }
+            gio_ket_thuc: { type: string }
+            trang_thai: { type: string, enum: [SCHEDULED, DONE, CANCELLED] }
+            ly_do_huy: { type: string, nullable: true }
+            phong_hoc:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                ma_phong: { type: string }
+                ten_phong: { type: string }
+            lop_hoc_phan:
+              type: object
+              properties:
+                id: { type: integer }
+                ma_lop_hp: { type: string }
+                ten_mon_hoc: { type: string, nullable: true }
+                hoc_ky:
+                  type: object
+                  nullable: true
+                  properties:
+                    id: { type: integer }
+                    ma_hoc_ky: { type: string }
+                    trang_thai: { type: string }
+            co_the_sua: { type: boolean }
+        danh_sach:
+          type: array
+          items:
+            type: object
+            properties:
+              dang_ky_hoc_phan_id: { type: integer }
+              sinh_vien:
+                type: object
+                properties:
+                  id: { type: integer }
+                  ma_sv: { type: string }
+                  ho_ten: { type: string }
+                  email: { type: string, format: email }
+                  lop: { type: string, nullable: true }
+              trang_thai: { type: string, nullable: true, enum: [PRESENT, LATE, ABSENT, EXCUSED, null] }
+              ghi_chu: { type: string, nullable: true }
+              diem_danh_luc: { type: string, format: date-time, nullable: true }
+              diem_danh_boi: { type: string, nullable: true }
+
+    # ---------- Mở lớp theo chương trình ----------
+    MoLopTheoChuongTrinhInput:
+      type: object
+      required: [chuong_trinh_id, hoc_ky_id]
+      properties:
+        chuong_trinh_id: { type: integer }
+        hoc_ky_id: { type: integer }
+        ky_thu: { type: integer, minimum: 1, maximum: 10, nullable: true }
+        giang_vien_id: { type: integer, nullable: true }
+        si_so_toi_da: { type: integer, minimum: 1, maximum: 500, nullable: true }
+        cau_hinh_mon:
+          type: array
+          items:
+            type: object
+            required: [mon_hoc_id]
+            properties:
+              mon_hoc_id: { type: integer }
+              giang_vien_id: { type: integer, nullable: true }
+              ma_lop_hp: { type: string, maxLength: 30, nullable: true }
+              si_so_toi_da: { type: integer, minimum: 1, maximum: 500, nullable: true }
+              lich:
+                type: array
+                items:
+                  type: object
+                  required: [thu, tiet_bat_dau, tiet_ket_thuc, phong_hoc_id]
+                  properties:
+                    thu: { type: integer, minimum: 2, maximum: 8 }
+                    tiet_bat_dau: { type: integer, minimum: 1, maximum: 12 }
+                    tiet_ket_thuc: { type: integer, minimum: 1, maximum: 12 }
+                    phong_hoc_id: { type: integer }
+
+    MoLopTheoChuongTrinhKetQua:
+      type: object
+      required: [tao, bo_qua, chi_tiet]
+      properties:
+        tao: { type: integer }
+        bo_qua: { type: integer }
+        chi_tiet:
+          type: array
+          items:
+            type: object
+            properties:
+              ma_mon: { type: string }
+              ten_mon: { type: string }
+              bat_buoc: { type: boolean }
+              ket_qua: { type: string, enum: [THANH_CONG, BO_QUA] }
+              ma_lop_hp: { type: string, nullable: true }
+
+    XepLichThiTuDongInput:
+      type: object
+      required: [hoc_ky_id, tu_ngay, den_ngay, che_do]
+      properties:
+        hoc_ky_id: { type: integer }
+        tu_ngay: { type: string, format: date }
+        den_ngay: { type: string, format: date }
+        che_do: { type: string, enum: [PREVIEW, APPLY] }
+        dot_thi: { type: string, maxLength: 50, nullable: true }
+        ghi_chu: { type: string, maxLength: 255, nullable: true }
+        bo_qua_chu_nhat: { type: boolean }
+        xoa_lich_cu: { type: boolean }
+        khung_ca_thi:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            required: [tiet_bat_dau, tiet_ket_thuc]
+            properties:
+              tiet_bat_dau: { type: integer, minimum: 1, maximum: 15 }
+              tiet_ket_thuc: { type: integer, minimum: 1, maximum: 15 }
+
+    RbacPermission:
+      type: object
+      properties:
+        id: { type: integer }
+        ma_quyen: { type: string }
+        nhom: { type: string }
+        ten_quyen: { type: string }
+        mo_ta: { type: string, nullable: true }
+
+    RbacRole:
+      type: object
+      properties:
+        id: { type: integer }
+        ma_vai_tro: { type: string }
+        ten_vai_tro: { type: string }
+        mo_ta: { type: string, nullable: true }
+        la_he_thong: { type: boolean }
+        so_nguoi_dung: { type: integer }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/RbacPermission" }
+
+    RbacRoleInput:
+      type: object
+      required: [ma_vai_tro, ten_vai_tro]
+      properties:
+        ma_vai_tro: { type: string, maxLength: 50, pattern: "^[A-Za-z0-9_]+$" }
+        ten_vai_tro: { type: string, maxLength: 100 }
+        mo_ta: { type: string, maxLength: 255, nullable: true }
+        permission_ids:
+          type: array
+          items: { type: integer }
+
+    RbacRoleUpdateInput:
+      type: object
+      properties:
+        ten_vai_tro: { type: string, maxLength: 100 }
+        mo_ta: { type: string, maxLength: 255, nullable: true }
+        permission_ids:
+          type: array
+          items: { type: integer }
+
+    RbacUserAssignmentsInput:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [role_id]
+            properties:
+              role_id: { type: integer }
+              khoa_id: { type: integer, nullable: true }
+
+    RbacUserRoles:
+      type: object
+      properties:
+        user_id: { type: integer }
+        vai_tro_chinh: { type: string }
+        vai_tro_rbac:
+          type: array
+          items: { type: string }
+        assignments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              role_id: { type: integer }
+              ma_vai_tro: { type: string, nullable: true }
+              ten_vai_tro: { type: string, nullable: true }
+              khoa_id: { type: integer, nullable: true }
+              khoa:
+                type: object
+                nullable: true
+                properties:
+                  id: { type: integer }
+                  ma_khoa: { type: string }
+                  ten_khoa: { type: string }
+        quyen:
+          type: array
+          items: { type: string }
+        pham_vi_khoa_ids:
+          type: array
+          items: { type: integer }
 
   responses:
     Loi401:

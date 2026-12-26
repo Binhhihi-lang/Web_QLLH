@@ -46,7 +46,7 @@ describe('LopHanhChinhDanhSach', () => {
       providers: [
         provideRouter([]),
         { provide: LopHanhChinhService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
       ],
     });
     fixture = TestBed.createComponent(LopHanhChinhDanhSach);

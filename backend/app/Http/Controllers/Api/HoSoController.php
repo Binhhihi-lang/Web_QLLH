@@ -42,7 +42,7 @@ class HoSoController extends Controller
                 $nguoiDung->update($thuocTaiKhoan);
             }
 
-            $hoSo = $nguoiDung->laGiangVien() ? $nguoiDung->giangVien : $nguoiDung->sinhVien;
+            $hoSo = $nguoiDung->giangVien ?? $nguoiDung->sinhVien;
             $thuocHoSo = Arr::only($duLieu, ['so_dien_thoai', 'dia_chi']);
 
             if ($hoSo !== null && $thuocHoSo !== []) {
@@ -51,7 +51,7 @@ class HoSoController extends Controller
         });
 
         return $this->success(
-            new NguoiDungResource($nguoiDung->fresh()->load(['sinhVien', 'giangVien'])),
+            new NguoiDungResource($nguoiDung->fresh()->load(['sinhVien.lopHanhChinh.nganh', 'giangVien'])),
             'Cập nhật hồ sơ thành công.',
         );
     }
@@ -77,7 +77,10 @@ class HoSoController extends Controller
             $this->cloudinary->xoaAvatar($anhCu);
         }
 
-        return $this->success(new NguoiDungResource($nguoiDung), 'Cập nhật ảnh đại diện thành công.');
+        return $this->success(
+            new NguoiDungResource($nguoiDung->fresh()->load(['sinhVien.lopHanhChinh.nganh', 'giangVien'])),
+            'Cập nhật ảnh đại diện thành công.',
+        );
     }
 
     /**
@@ -94,6 +97,9 @@ class HoSoController extends Controller
             'avatar_public_id' => null,
         ]);
 
-        return $this->success(new NguoiDungResource($nguoiDung), 'Đã gỡ ảnh đại diện.');
+        return $this->success(
+            new NguoiDungResource($nguoiDung->fresh()->load(['sinhVien.lopHanhChinh.nganh', 'giangVien'])),
+            'Đã gỡ ảnh đại diện.',
+        );
     }
 }

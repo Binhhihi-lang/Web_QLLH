@@ -3,24 +3,38 @@
 namespace App\Policies;
 
 use App\Models\DangKyHocPhan;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Models\User;
 
 /**
- * FR-02: ADMIN quản lý toàn bộ; TEACHER xem sinh viên thuộc lớp mình phụ trách;
- * STUDENT chỉ xem hồ sơ của chính mình (BR-04).
+ * FR-02: ADMIN / PHONG_DAO_TAO quản lý toàn bộ; TRUONG_KHOA xem sinh viên thuộc khoa phụ trách;
+ * TEACHER xem sinh viên thuộc lớp mình phụ trách; STUDENT chỉ xem hồ sơ của chính mình (BR-04).
  */
 class SinhVienPolicy
 {
     public function xemDanhSach(User $nguoiDung): bool
     {
-        return $nguoiDung->laAdmin() || $nguoiDung->laGiangVien();
+        return $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('students.view')
+            || $nguoiDung->laGiangVien();
     }
 
     public function xem(User $nguoiDung, SinhVien $sinhVien): bool
     {
-        if ($nguoiDung->laAdmin()) {
+        if ($nguoiDung->laAdmin() || $nguoiDung->coQuyen('students.manage') || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)) {
             return true;
+        }
+
+        if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA)) {
+            $phamVi = $nguoiDung->phamViKhoaIds();
+            if ($phamVi !== []) {
+                $sinhVien->loadMissing('lopHanhChinh.nganh');
+                $khoaId = $sinhVien->lopHanhChinh?->nganh?->khoa_id;
+                if ($khoaId !== null && in_array((int) $khoaId, $phamVi, true)) {
+                    return true;
+                }
+            }
         }
 
         if ($nguoiDung->laSinhVien()) {
@@ -32,12 +46,12 @@ class SinhVienPolicy
 
     public function tao(User $nguoiDung): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('students.manage');
     }
 
     public function sua(User $nguoiDung, SinhVien $sinhVien): bool
     {
-        if ($nguoiDung->laAdmin()) {
+        if ($nguoiDung->coQuyen('students.manage')) {
             return true;
         }
 
@@ -47,7 +61,7 @@ class SinhVienPolicy
 
     public function xoa(User $nguoiDung, SinhVien $sinhVien): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('students.manage');
     }
 
     private function thuocLopCuaGiangVien(User $nguoiDung, SinhVien $sinhVien): bool

@@ -65,6 +65,10 @@ import { MonHocService } from './mon-hoc.service';
               <dd>{{ mon.ten_mon }}</dd>
               <dt>Số tín chỉ</dt>
               <dd>{{ mon.so_tin_chi }} tín chỉ</dd>
+              <dt>Số tiết lý thuyết</dt>
+              <dd>{{ mon.so_tiet_ly_thuyet ?? 0 }} tiết</dd>
+              <dt>Số tiết thực hành</dt>
+              <dd>{{ mon.so_tiet_thuc_hanh ?? 0 }} tiết</dd>
               <dt>Trạng thái</dt>
               <dd>{{ mon.trang_thai ? 'Đang hoạt động' : 'Đã khóa' }}</dd>
             </dl>
@@ -202,7 +206,7 @@ export class MonHocChiTiet implements OnInit {
   readonly monHoc = signal<MonHoc | null>(null);
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
 
   ngOnInit(): void {
     const rawId = this.route.snapshot.paramMap.get('id');

@@ -28,7 +28,14 @@ export const vaiTroCanMatch =
 
     if (!auth.layToken()) return false;
 
-    const khop = (nguoiDung: NguoiDung): boolean => choPhep.includes(nguoiDung.vai_tro);
+    const khop = (nguoiDung: NguoiDung): boolean => {
+      const rolesHieuLuc = auth.vaiTroHieuLuc(nguoiDung);
+      if (choPhep.some((vt) => rolesHieuLuc.includes(vt))) return true;
+      if (choPhep.includes('ADMIN') && auth.coVaiTroQuanTri(nguoiDung)) {
+        return true;
+      }
+      return false;
+    };
 
     const daCo = auth.nguoiDung();
     if (daCo) return khop(daCo);

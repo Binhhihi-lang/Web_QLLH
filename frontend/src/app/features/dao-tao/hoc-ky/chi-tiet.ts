@@ -224,7 +224,7 @@ export class HocKyChiTiet implements OnInit {
   readonly hocKy = signal<HocKy | null>(null);
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
 
   ngOnInit(): void {
     const rawId = this.route.snapshot.paramMap.get('id');
@@ -252,7 +252,7 @@ export class HocKyChiTiet implements OnInit {
   }
 
   nhanKyThu(kyThu: number): string {
-    return kyThu === 3 ? 'Học kỳ hè' : `Học kỳ ${kyThu}`;
+    return `Học kỳ ${kyThu}`;
   }
 
   nhanTrangThai(trangThai: HocKy['trang_thai']): string {

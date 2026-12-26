@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\QuanLy;
 
+use App\Models\ChuongTrinhMon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +28,10 @@ class ChuongTrinhMonRequest extends FormRequest
                 // null = môn chưa gán kỳ, sinh viên chưa thấy khi đăng ký (cột cho phép null).
                 'ky_thu' => ['sometimes', 'nullable', 'integer', 'between:1,10'],
                 'bat_buoc' => ['sometimes', 'boolean'],
+                'loai_mon' => ['sometimes', 'string', Rule::in(ChuongTrinhMon::CAC_LOAI_MON)],
+                // Nhóm/ tổ hợp tự chọn: chuỗi ngắn do ADMIN tự đặt (vd 'HK8', 'TC1').
+                'nhom_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
+                'to_hop_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
             ];
         }
 
@@ -39,6 +44,9 @@ class ChuongTrinhMonRequest extends FormRequest
             ],
             'ky_thu' => ['sometimes', 'nullable', 'integer', 'between:1,10'],
             'bat_buoc' => ['sometimes', 'boolean'],
+            'loai_mon' => ['sometimes', 'string', Rule::in(ChuongTrinhMon::CAC_LOAI_MON)],
+            'nhom_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'to_hop_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
         ];
     }
 

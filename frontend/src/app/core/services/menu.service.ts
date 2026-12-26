@@ -9,7 +9,8 @@ export interface MenuApi {
   url: string;
   vi_tri: 'header' | 'sidebar';
   nhom: string | null;
-  vai_tro: Array<'ADMIN' | 'GIANG_VIEN' | 'SINH_VIEN'> | null;
+  vai_tro: string[] | null;
+  quyen?: string[] | null;
   thu_tu: number;
   trang_thai: boolean;
 }

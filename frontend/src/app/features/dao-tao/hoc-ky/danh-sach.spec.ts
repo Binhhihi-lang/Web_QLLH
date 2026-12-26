@@ -42,7 +42,7 @@ describe('HocKyDanhSach', () => {
       providers: [
         provideRouter([]),
         { provide: HocKyService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
       ],
     });
     const fixture = TestBed.createComponent(HocKyDanhSach);
@@ -54,7 +54,7 @@ describe('HocKyDanhSach', () => {
     expect(fixture.nativeElement.textContent).toContain('Đóng kỳ');
     expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(service.layDanhSach).toHaveBeenCalledWith(
-      expect.objectContaining({ page: 1, per_page: 10, sort_by: 'ma_hoc_ky' }),
+      expect.objectContaining({ page: 1, per_page: 10, sort_by: 'ngay_bat_dau', sort_dir: 'desc' }),
     );
 
     fixture.componentInstance.hoiChuyenTrangThai(upcoming, 'ONGOING');
@@ -73,7 +73,7 @@ describe('HocKyDanhSach', () => {
       providers: [
         provideRouter([]),
         { provide: HocKyService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
       ],
     });
     const fixture = TestBed.createComponent(HocKyDanhSach);
@@ -96,7 +96,7 @@ describe('HocKyDanhSach', () => {
       providers: [
         provideRouter([]),
         { provide: HocKyService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'GIANG_VIEN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'GIANG_VIEN' }), coQuyen: () => false } },
       ],
     });
     const fixture = TestBed.createComponent(HocKyDanhSach);

@@ -7,7 +7,6 @@ use App\Http\Requests\QuanLy\MenuRequest;
 use App\Http\Resources\MenuResource;
 use App\Models\Menu;
 use App\Models\NhatKy;
-use App\Models\User;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,11 +23,13 @@ class MenuController extends Controller
             'vi_tri' => ['sometimes', 'string', Rule::in(array_keys(Menu::VI_TRI))],
         ]);
 
+        $nguoiDung = $request->user();
+
         // `$request->boolean()` nhận true/1/on/yes (và false/0/off/no) — quy ước
         // duy nhất cho tham số này, không dùng rule `boolean` vì query string
         // luôn là chuỗi nên `?quan_ly=true` sẽ bị 422 oan.
         $quanLy = $request->boolean('quan_ly');
-        if ($quanLy && $request->user()->vai_tro !== User::ADMIN) {
+        if ($quanLy && ! $nguoiDung->coQuyen('menus.manage')) {
             return $this->error('Bạn không có quyền quản lý danh sách menu.', 403, 'FORBIDDEN');
         }
 
@@ -36,14 +37,22 @@ class MenuController extends Controller
         if ($quanLy) {
             $query->orderBy('vi_tri')->orderBy('thu_tu')->orderBy('id');
         } else {
-            $query->hienThiCho($request->user()->vai_tro);
+            $query->where('trang_thai', true)->orderBy('thu_tu')->orderBy('id');
         }
 
         if ($request->filled('vi_tri')) {
             $query->where('vi_tri', $request->string('vi_tri')->toString());
         }
 
-        return $this->success(MenuResource::collection($query->get())->resolve($request));
+        $menus = $query->get();
+
+        if (! $quanLy) {
+            $menus = $menus
+                ->filter(fn (Menu $menu): bool => $menu->hienThiChoNguoiDung($nguoiDung))
+                ->values();
+        }
+
+        return $this->success(MenuResource::collection($menus)->resolve($request));
     }
 
     public function store(MenuRequest $request): JsonResponse

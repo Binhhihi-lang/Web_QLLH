@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MucMenu } from '../../routes/dao-tao.menu';
+import { AuthService } from '@core/auth/auth.service';
 import { MenuApi, MenuService } from '@core/services/menu.service';
 import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
 import { BrandLogo } from '@shared/ui/brand-logo';
@@ -262,8 +263,12 @@ export type { MucMenu, NhomMenu } from '../../routes/dao-tao.menu';
 })
 export class Sidebar {
   private readonly menuService = inject(MenuService);
+  private readonly auth = inject(AuthService);
   private readonly taiLaiMenuKhiThayDoi = effect(() => {
     this.menuService.phienBan();
+    this.auth.nguoiDung()?.id;
+    this.auth.nguoiDung()?.vai_tro_rbac?.join(',');
+    this.auth.nguoiDung()?.quyen?.join(',');
     this.taiMenu();
   });
 
@@ -279,10 +284,23 @@ export class Sidebar {
 
   readonly nhomHienThi = computed(() => {
     const vaiTro = this.vaiTro();
+    const user = this.auth.nguoiDung();
+    const rolesRbac = user?.vai_tro_rbac ?? [];
+    const cacVaiTro = rolesRbac.length > 0 ? rolesRbac : vaiTro ? [vaiTro] : [];
     const nhomTheoTen = new Map<string, MucMenu[]>();
 
     for (const menu of this.menus()) {
-      if (!vaiTroDuocThayMenu(vaiTro, menu.vai_tro)) continue;
+      // Đồng bộ quy tắc AND chuẩn RBAC giống Backend Menu::hienThiChoNguoiDung:
+      // 1) Nếu menu khai báo `vai_tro`: user phải có ít nhất 1 vai trò khớp.
+      if (menu.vai_tro && menu.vai_tro.length > 0) {
+        const khopVaiTro = cacVaiTro.some((vt) => vaiTroDuocThayMenu(vt, menu.vai_tro));
+        if (!khopVaiTro) continue;
+      }
+
+      // 2) Nếu menu khai báo `quyen`: user phải có ít nhất 1 quyền RBAC khớp.
+      if (menu.quyen && menu.quyen.length > 0 && !this.auth.coBatKyQuyen(menu.quyen)) {
+        continue;
+      }
 
       const tenNhom = menu.nhom?.trim() || 'Khác';
       const mucNhom = nhomTheoTen.get(tenNhom) ?? [];

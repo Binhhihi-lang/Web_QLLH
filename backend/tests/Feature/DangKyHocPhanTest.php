@@ -65,8 +65,9 @@ class DangKyHocPhanTest extends TestCase
         $lopNgoaiDot = LopHocPhan::factory()->create([
             'hoc_ky_id' => $this->hocKyTrongTuongLai()->id,
         ]);
-        $sinhVien = SinhVien::factory()->create();
-        $sinhVienKhac = SinhVien::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create(['nam_nhap_hoc' => 2025]);
+        $sinhVien = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
+        $sinhVienKhac = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
         $this->ganMonVaoChuongTrinh($sinhVien, $lopDay);
         $this->ganMonVaoChuongTrinh($sinhVien, $lopNgoaiDot);
         $this->ganMonVaoChuongTrinh($sinhVienKhac, $lopDay);
@@ -336,6 +337,36 @@ class DangKyHocPhanTest extends TestCase
             ->assertJsonPath('ma_loi', 'SUBJECT_ALREADY_PASSED');
     }
 
+    public function test_cho_phep_hoc_cai_thien_khi_diem_duoi_c(): void
+    {
+        $hocKyCu = HocKy::factory()->create(['trang_thai' => HocKy::CLOSED]);
+        $hocKyMoi = $this->hocKyTrongDot();
+        $mon = MonHoc::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create(['nam_nhap_hoc' => 2025]);
+        $sinhVien = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
+
+        // Lần học trước đạt điểm D (hệ 4 = 1.0 < 2.0) -> được phép đăng ký học cải thiện.
+        $lopCu = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyCu->id, 'mon_hoc_id' => $mon->id]);
+        $dangKyCu = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopCu->id,
+        ]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dangKyCu->id,
+            'ket_qua' => Diem::DAT,
+            'diem_chu' => 'D',
+            'diem_he_4' => 1.0,
+            'diem_tong_ket' => 4.5,
+        ]);
+
+        $lopMoi = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyMoi->id, 'mon_hoc_id' => $mon->id]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopMoi);
+
+        $this->actingAs($sinhVien->user, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopMoi->id])
+            ->assertCreated();
+    }
+
     public function test_dang_ky_lai_sau_huy_dung_lai_ban_ghi_cu(): void
     {
         $hocKy = $this->hocKyTrongDot();
@@ -457,6 +488,418 @@ class DangKyHocPhanTest extends TestCase
         $this->actingAs($svUser, 'sanctum')
             ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lop->id])
             ->assertCreated();
+    }
+
+    public function test_loc_dang_ky_theo_tu_khoa_q(): void
+    {
+        $hocKy = $this->hocKyTrongDot();
+        $monA = MonHoc::factory()->create(['ma_mon' => 'INT3306', 'ten_mon' => 'Lập trình Web']);
+        $monB = MonHoc::factory()->create(['ma_mon' => 'INT2204', 'ten_mon' => 'Cơ sở dữ liệu']);
+        $lopA = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id, 'mon_hoc_id' => $monA->id, 'ma_lop_hp' => 'LHP-WEB-01']);
+        $lopB = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKy->id, 'mon_hoc_id' => $monB->id, 'ma_lop_hp' => 'LHP-CSDL-02']);
+
+        $svA = SinhVien::factory()->create(['ma_sv' => 'SV2026001', 'ho_ten' => 'Nguyễn Văn An']);
+        $svB = SinhVien::factory()->create(['ma_sv' => 'SV2026002', 'ho_ten' => 'Trần Thị Bình']);
+
+        $dkA = DangKyHocPhan::factory()->create(['sinh_vien_id' => $svA->id, 'lop_hoc_phan_id' => $lopA->id]);
+        DangKyHocPhan::factory()->create(['sinh_vien_id' => $svB->id, 'lop_hoc_phan_id' => $lopB->id]);
+
+        $this->actingAs($this->admin, 'sanctum');
+
+        foreach (['SV2026001', 'Văn An', 'LHP-WEB-01', 'INT3306', 'Lập trình Web'] as $tuKhoa) {
+            $this->getJson('/api/enrollments?q='.urlencode($tuKhoa))
+                ->assertOk()
+                ->assertJsonPath('meta.total', 1)
+                ->assertJsonPath('data.0.id', $dkA->id);
+        }
+
+        $this->getJson('/api/enrollments?q=KHONG_TON_TAI')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+    }
+
+    public function test_k66_con_no_mon_duoc_dang_ky_hoc_cai_thien_mon_duoi_c(): void
+    {
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K66',
+            'nam_nhap_hoc' => 2021,
+        ]);
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K66-NO',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K66',
+            'ten' => 'CTĐT K66',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+        $giaiTich = MonHoc::factory()->create(['ma_mon' => '390121', 'ten_mon' => 'Giải tích 1']);
+        $monNo = MonHoc::factory()->create(['ma_mon' => '461762', 'ten_mon' => 'Cơ sở dữ liệu']);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $giaiTich->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+        ]);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $monNo->id,
+            'ky_thu' => 3,
+            'bat_buoc' => true,
+        ]);
+
+        $svUser = User::factory()->sinhVien()->create();
+        $sinhVien = SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+        ]);
+
+        $hocKyCu = HocKy::factory()->create([
+            'nam_hoc' => '2021-2022',
+            'ky_thu' => 1,
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        $lopGtCu = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyCu->id, 'mon_hoc_id' => $giaiTich->id]);
+        $dkGtCu = DangKyHocPhan::factory()->create(['sinh_vien_id' => $sinhVien->id, 'lop_hoc_phan_id' => $lopGtCu->id]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dkGtCu->id,
+            'ket_qua' => Diem::DAT,
+            'diem_chu' => 'D+',
+            'diem_he_4' => 1.5,
+            'diem_tong_ket' => 5.2,
+        ]);
+
+        $lopNoCu = LopHocPhan::factory()->create(['hoc_ky_id' => $hocKyCu->id, 'mon_hoc_id' => $monNo->id]);
+        $dkNoCu = DangKyHocPhan::factory()->create(['sinh_vien_id' => $sinhVien->id, 'lop_hoc_phan_id' => $lopNoCu->id]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dkNoCu->id,
+            'ket_qua' => Diem::KHONG_DAT,
+            'diem_chu' => 'F',
+            'diem_he_4' => 0.0,
+            'diem_tong_ket' => 2.8,
+        ]);
+
+        $hocKyMoi = HocKy::factory()->create([
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 2,
+            'mo_dang_ky_luc' => now()->subDay(),
+            'dong_dang_ky_luc' => now()->addDay(),
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+        $lopCaiThien = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyMoi->id,
+            'mon_hoc_id' => $giaiTich->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopCaiThien->id])
+            ->assertCreated();
+    }
+
+    public function test_chan_sinh_vien_khoa_qua_han_da_dat_mon_du_chi_dat_diem_d(): void
+    {
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K66',
+            'nam_nhap_hoc' => 2021,
+        ]);
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K66',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K66',
+            'ten' => 'CTĐT K66',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+        $giaiTich = MonHoc::factory()->create(['ma_mon' => '390121', 'ten_mon' => 'Giải tích 1']);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $giaiTich->id,
+            'ky_thu' => 1,
+            'bat_buoc' => true,
+        ]);
+
+        $svUser = User::factory()->sinhVien()->create();
+        $sinhVien = SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+        ]);
+
+        $hocKyCu = HocKy::factory()->create([
+            'nam_hoc' => '2021-2022',
+            'ky_thu' => 1,
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        $lopCu = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyCu->id,
+            'mon_hoc_id' => $giaiTich->id,
+        ]);
+        $dangKyCu = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopCu->id,
+        ]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dangKyCu->id,
+            'ket_qua' => Diem::DAT,
+            'diem_chu' => 'D',
+            'diem_he_4' => 1.0,
+            'diem_tong_ket' => 4.5,
+        ]);
+
+        // Năm học 2026-2027 kỳ 2 với K66 (nhập học 2021) => kỳ thứ 12 > 8 kỳ chính khóa.
+        $hocKyMoi = HocKy::factory()->create([
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 2,
+            'mo_dang_ky_luc' => now()->subDay(),
+            'dong_dang_ky_luc' => now()->addDay(),
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+        $lopMoi = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyMoi->id,
+            'mon_hoc_id' => $giaiTich->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/enrollments', [
+                'sinh_vien_id' => $sinhVien->id,
+                'lop_hoc_phan_id' => $lopMoi->id,
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'SUBJECT_ALREADY_PASSED');
+    }
+
+    public function test_bat_buoc_tra_no_het_mon_moi_duoc_dang_ky_do_an_tot_nghiep(): void
+    {
+        $nganh = Nganh::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create([
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K67',
+            'nam_nhap_hoc' => 2022,
+        ]);
+        $chuongTrinh = ChuongTrinhDaoTao::query()->create([
+            'ma_ctdt' => 'CT-'.$nganh->ma_nganh.'-K67',
+            'nganh_id' => $nganh->id,
+            'khoa_hoc' => 'K67',
+            'ten' => 'CTĐT K67',
+            'so_nam' => 4.0,
+            'so_ky' => 8,
+            'trang_thai' => true,
+        ]);
+        $monNo = MonHoc::factory()->create(['ten_mon' => 'Cơ sở dữ liệu']);
+        $doAn = MonHoc::factory()->create(['ten_mon' => 'Đồ án tốt nghiệp (CNPM)']);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $monNo->id,
+            'ky_thu' => 3,
+            'bat_buoc' => true,
+        ]);
+        ChuongTrinhMon::query()->create([
+            'chuong_trinh_id' => $chuongTrinh->id,
+            'mon_hoc_id' => $doAn->id,
+            'ky_thu' => 8,
+            'bat_buoc' => true,
+        ]);
+
+        $svUser = User::factory()->sinhVien()->create();
+        $sinhVien = SinhVien::factory()->create([
+            'user_id' => $svUser->id,
+            'lop_hanh_chinh_id' => $lopHanhChinh->id,
+        ]);
+
+        $hocKyCu = HocKy::factory()->create([
+            'nam_hoc' => '2023-2024',
+            'ky_thu' => 1,
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        $lopNo = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyCu->id,
+            'mon_hoc_id' => $monNo->id,
+        ]);
+        $dkNo = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopNo->id,
+        ]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dkNo->id,
+            'ket_qua' => Diem::KHONG_DAT,
+            'diem_chu' => 'F',
+            'diem_he_4' => 0.0,
+            'diem_tong_ket' => 2.5,
+        ]);
+
+        // Kỳ 8 của K67 (nhập học 2022) => năm 2025-2026 kỳ 2.
+        $hocKyDoAn = HocKy::factory()->create([
+            'nam_hoc' => '2025-2026',
+            'ky_thu' => 2,
+            'mo_dang_ky_luc' => now()->subDay(),
+            'dong_dang_ky_luc' => now()->addDay(),
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+        $lopDoAn = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyDoAn->id,
+            'mon_hoc_id' => $doAn->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopDoAn->id])
+            ->assertStatus(422)
+            ->assertJsonPath('ma_loi', 'UNRESOLVED_DEBT_FOR_THESIS');
+
+        // Trả nợ đạt môn cũ => được phép đăng ký Đồ án tốt nghiệp.
+        $hocKyTraNo = HocKy::factory()->create([
+            'nam_hoc' => '2024-2025',
+            'ky_thu' => 2,
+            'trang_thai' => HocKy::CLOSED,
+        ]);
+        $lopTraNo = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyTraNo->id,
+            'mon_hoc_id' => $monNo->id,
+        ]);
+        $dkTraNo = DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopTraNo->id,
+        ]);
+        Diem::factory()->create([
+            'dang_ky_hoc_phan_id' => $dkTraNo->id,
+            'ket_qua' => Diem::DAT,
+            'diem_chu' => 'B',
+            'diem_he_4' => 3.0,
+            'diem_tong_ket' => 7.5,
+        ]);
+
+        $this->actingAs($svUser, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopDoAn->id])
+            ->assertCreated();
+    }
+
+    public function test_chan_dang_ky_trung_mon_dang_hoc_o_ky_khac_chua_co_diem(): void
+    {
+        $hocKyDangChay = HocKy::factory()->create([
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 1,
+            'trang_thai' => HocKy::ONGOING,
+        ]);
+        $hocKySapToi = HocKy::factory()->create([
+            'nam_hoc' => '2026-2027',
+            'ky_thu' => 2,
+            'mo_dang_ky_luc' => now()->subDay(),
+            'dong_dang_ky_luc' => now()->addDay(),
+            'trang_thai' => HocKy::UPCOMING,
+        ]);
+
+        $mon = MonHoc::factory()->create();
+        $lopHanhChinh = LopHanhChinh::factory()->create(['nam_nhap_hoc' => 2026]);
+        $sinhVien = SinhVien::factory()->create(['lop_hanh_chinh_id' => $lopHanhChinh->id]);
+        $lopDangHoc = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKyDangChay->id,
+            'mon_hoc_id' => $mon->id,
+        ]);
+        $lopKySau = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKySapToi->id,
+            'mon_hoc_id' => $mon->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopKySau);
+
+        DangKyHocPhan::factory()->create([
+            'sinh_vien_id' => $sinhVien->id,
+            'lop_hoc_phan_id' => $lopDangHoc->id,
+            'trang_thai' => DangKyHocPhan::ACTIVE,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/enrollments', [
+                'sinh_vien_id' => $sinhVien->id,
+                'lop_hoc_phan_id' => $lopKySau->id,
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'SUBJECT_IN_PROGRESS');
+    }
+
+    public function test_thuc_tap_tot_nghiep_khong_co_lich_hoc_va_chan_sinh_lich(): void
+    {
+        $hocKy = $this->hocKyTrongDot();
+        $monThuong = MonHoc::factory()->create(['ten_mon' => 'Chuyên đề tốt nghiệp']);
+        $thucTap = MonHoc::factory()->create(['ten_mon' => 'Thực tập tốt nghiệp (CNPM)']);
+
+        $sinhVien = SinhVien::factory()->create();
+        $lopThuong = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKy->id,
+            'mon_hoc_id' => $monThuong->id,
+            'ma_lop_hp' => '69PM1-CD01',
+        ]);
+        $lopThucTap = LopHocPhan::factory()->create([
+            'hoc_ky_id' => $hocKy->id,
+            'mon_hoc_id' => $thucTap->id,
+            'ma_lop_hp' => '69PM1-TT01',
+        ]);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopThuong);
+        $this->ganMonVaoChuongTrinh($sinhVien, $lopThucTap);
+
+        $phong = PhongHoc::factory()->create();
+        $ngay = now()->addWeek()->toDateString();
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lopThuong->id,
+            'ngay_hoc' => $ngay,
+            'gio_bat_dau' => '09:00',
+            'gio_ket_thuc' => '11:00',
+            'phong_hoc_id' => $phong->id,
+        ]);
+
+        // Nếu có lỡ gắn buổi học trùng giờ thì Thực tập tốt nghiệp vẫn không tính trùng lịch.
+        BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lopThucTap->id,
+            'ngay_hoc' => $ngay,
+            'gio_bat_dau' => '09:00',
+            'gio_ket_thuc' => '11:00',
+            'phong_hoc_id' => $phong->id,
+        ]);
+
+        $this->actingAs($sinhVien->user, 'sanctum')
+            ->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopThuong->id])
+            ->assertCreated();
+
+        $this->postJson('/api/me/enrollments', ['lop_hoc_phan_id' => $lopThucTap->id])
+            ->assertCreated();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/sections/'.$lopThucTap->id)
+            ->assertOk()
+            ->assertJsonPath('data.khong_co_lich_hoc', true)
+            ->assertJsonPath('data.lop_du_kien', '69PM1');
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/sections/'.$lopThucTap->id.'/sessions', [
+                'ngay_hoc' => now()->addWeeks(2)->toDateString(),
+                'tiet_bat_dau' => 1,
+                'tiet_ket_thuc' => 3,
+                'phong_hoc_id' => $phong->id,
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('ma_loi', 'INTERNSHIP_NO_SCHEDULE');
+    }
+
+    public function test_middleware_tai_khoan_hoat_dong_chan_tai_khoan_bi_khoa_va_thu_hoi_token(): void
+    {
+        $user = User::factory()->sinhVien()->create(['trang_thai' => true]);
+        $token = $user->createToken('test-token')->plainTextToken;
+
+        // Giả lập trạng thái bị khóa trực tiếp trong DB mà chưa xóa token.
+        $user->update(['trang_thai' => false]);
+
+        $this->withToken($token)
+            ->getJson('/api/auth/me')
+            ->assertStatus(403)
+            ->assertJsonPath('ma_loi', 'ACCOUNT_LOCKED');
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     private function ganMonVaoChuongTrinh(SinhVien $sinhVien, LopHocPhan $lop): void

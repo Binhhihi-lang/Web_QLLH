@@ -38,7 +38,8 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
         <app-header
           [hoTen]="nguoiDung()?.name ?? ''"
           [email]="nguoiDung()?.email ?? ''"
-          [vaiTro]="nguoiDung()?.vai_tro ?? ''"
+          [vaiTro]="tenVaiTroHienThi()"
+          [avatarUrl]="nguoiDung()?.avatar_url ?? null"
           (moMenu)="moDrawer.set(true)"
           (hanhDong)="khiChonHanhDong($event)"
         />
@@ -134,6 +135,8 @@ import { ConfirmDialog } from '@shared/ui/confirm-dialog';
 
     .noi-dung {
       flex: 1;
+      min-width: 0;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 22px 24px 28px;
     }
@@ -182,7 +185,11 @@ export class MainLayout {
   readonly dangDangXuat = signal(false);
   readonly loi = signal<string | null>(null);
   readonly nguoiDung = this.auth.nguoiDung;
-  readonly vaiTro = computed(() => this.nguoiDung()?.vai_tro ?? '');
+  readonly vaiTro = computed(() => {
+    const roles = this.auth.vaiTroHieuLuc();
+    return roles[0] ?? this.nguoiDung()?.vai_tro ?? '';
+  });
+  readonly tenVaiTroHienThi = computed(() => this.auth.tenVaiTroHienThi());
 
   /** Bấm menu ở mobile thì đóng drawer, nếu không nó che màn vừa mở. */
   khiChonMenu(_muc: MucMenu): void {

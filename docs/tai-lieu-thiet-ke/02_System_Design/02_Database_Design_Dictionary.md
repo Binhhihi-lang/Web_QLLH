@@ -178,12 +178,21 @@
 | `khoa_id` | `bigint unsigned` | `NULL, FK -> khoa.id (NULL ON DELETE)` | Khoa phụ trách môn học |
 | `ten_mon` | `varchar(255)` | `NOT NULL` | Tên môn học (duy nhất ở tầng Validation: VD `Vật lý 1`, `Vật lý 2`) |
 | `so_tin_chi` | `tinyint unsigned` | `NOT NULL` | Số tín chỉ (1–10) |
+| `so_tiet_ly_thuyet` | `smallint unsigned` | `NOT NULL, DEFAULT 0` | Số tiết lý thuyết; dùng tính tổng tiết và ngưỡng cấm thi |
+| `so_tiet_thuc_hanh` | `smallint unsigned` | `NOT NULL, DEFAULT 0` | Số tiết thực hành/thí nghiệm |
+| `loai_hoc_phan` | `varchar(20)` | `NOT NULL, DEFAULT 'LY_THUYET'` | `LY_THUYET`, `THUC_HANH`, `DO_AN`, `THUC_TAP` |
 | `mo_ta` | `text` | `NULL` | Đề cương tóm tắt |
 | `trang_thai` | `boolean` | `NOT NULL, DEFAULT true` | Trạng thái áp dụng |
 | `deleted_at` / `deleted_by` / `restored_by` | `timestamp` / `bigint` | `NULL` | Xóa mềm & dấu vết |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
 **Ghi chú:** `MonHocRequest` kiểm tra duy nhất cả `ma_mon` và `ten_mon` để tránh tạo hai môn trùng tên gây nhầm lẫn trong CTĐT.
+
+**Phân loại học phần (`loai_hoc_phan`):**
+- `LY_THUYET` / `THUC_HANH`: có lịch học, phòng học; nhập 3 đầu điểm `CC`, `GK`, `CK` rồi tự tính `diem_tong_ket`.
+- `DO_AN` (đồ án môn học/đồ án tốt nghiệp thuần) và `THUC_TAP` (thực tập tốt nghiệp): **chỉ nhập trực tiếp `diem_tong_ket`**; `diem_chuyen_can`, `diem_giua_ky`, `diem_cuoi_ky` để `NULL`.
+- `THUC_TAP` **không có buổi học/phòng học**: bị lọc khỏi thời khóa biểu, kiểm tra trùng lịch và chặn sinh buổi học (`INTERNSHIP_NO_SCHEDULE`).
+- `MonHoc::tongSoTiet()` = `so_tiet_ly_thuyet + so_tiet_thuc_hanh`; nếu bằng 0 thì fallback `so_tin_chi × 15`.
 
 ---
 
@@ -215,9 +224,14 @@
 | `mon_hoc_id` | `bigint unsigned` | `NOT NULL, FK -> mon_hoc.id (RESTRICT)` | Môn học thuộc chương trình |
 | `ky_thu` | `tinyint unsigned` | `NULL` | Kỳ thứ dự kiến (1..10); `NULL` = chưa xếp kỳ |
 | `bat_buoc` | `boolean` | `NOT NULL, DEFAULT true` | `true` = Bắt buộc, `false` = Tự chọn |
+| `loai_mon` | `varchar(20)` | `NOT NULL, DEFAULT 'BAT_BUOC'` | `BAT_BUOC`, `TU_CHON`, `DIEU_KIEN` |
+| `nhom_tu_chon` | `varchar(40)` | `NULL` | Cụm tự chọn (VD: `CNTT_TU_CHON_1`) |
+| `to_hop_tu_chon` | `varchar(40)` | `NULL` | Phương án trong cụm tự chọn (VD: `A`, `B`) |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
-**Ghi chú:** Index `unique(chuong_trinh_id, mon_hoc_id)` đảm bảo một môn chỉ xuất hiện tối đa 1 lần trong 1 CTĐT.
+**Index:** `unique(chuong_trinh_id, mon_hoc_id)`, `index(ky_thu)`, `index(mon_hoc_id)`, `index(chuong_trinh_id, nhom_tu_chon, to_hop_tu_chon)` tên `ctm_nhom_tohop_idx`.
+
+**Ghi chú:** `tong_tin_chi` và `tong_tin_chi_toi_thieu` **không lưu cột**; được tính khi đọc bằng `App\Support\TongTinChiToiThieu` (bắt buộc + một phương án mỗi cụm tự chọn, không tính môn `DIEU_KIEN`).
 
 ---
 
@@ -284,13 +298,14 @@
 | `hoc_ky_id` | `bigint unsigned` | `NOT NULL, FK -> hoc_ky.id (RESTRICT)` | Học kỳ |
 | `giang_vien_id` | `bigint unsigned` | `NULL, FK -> giang_vien.id (RESTRICT)` | Giảng viên phụ trách (nullable khi mở theo CTĐT) |
 | `si_so_toi_da` | `smallint unsigned` | `NOT NULL` | Sĩ số tối đa (`> 0`) |
+| `si_so_hien_tai` | `smallint unsigned` | `NOT NULL, DEFAULT 0` | Bộ đếm sĩ số hiện tại phục vụ **Atomic Conditional Update** (`WHERE si_so_hien_tai < si_so_toi_da`) chống vượt sĩ số không cần `COUNT(*)` |
 | `trang_thai` | `varchar(20)` | `NOT NULL` | `OPEN`, `CLOSED`, `CANCELLED` |
 | `chot_diem_luc` | `datetime` | `NULL` | `NULL` = chưa chốt điểm; có giá trị = đã chốt |
 | `chot_diem_boi` | `bigint unsigned` | `NULL, FK -> users.id (NULL ON DELETE)` | Người thực hiện chốt điểm |
 | `deleted_at` / `deleted_by` / `restored_by` | `timestamp` / `bigint` | `NULL` | Xóa mềm |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
-**Ghi chú:** Sĩ số hiện tại không lưu thành cột tĩnh mà tính động qua `COUNT(dang_ky_hoc_phan WHERE trang_thai = 'ACTIVE')` để tránh lệch dữ liệu.
+**Ghi chú:** Từ Phase 3 (2026-12), `si_so_hien_tai` được cập nhật nguyên tử đồng thời khi đăng ký/hủy học phần (`qllh:dong-bo-si-so-lop` dùng đối soát định kỳ), giúp đạt **347–409 req/s** và **0 vượt sĩ số** ở mốc 1.000 VU.
 
 ---
 
@@ -351,6 +366,8 @@
 | `ly_do_huy` | `varchar(255)` | `NULL` | Lý do hủy |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
+**Ghi chú nghiệp vụ đăng ký (2026-12):** ngoài các ràng buộc sĩ số/trùng lịch, Service còn chặn bằng `SUBJECT_IN_PROGRESS` (đang học cùng môn ở học kỳ khác chưa có kết quả điểm), `SUBJECT_ALREADY_PASSED` (đã đạt môn/đã hoàn thành CTĐT) và `UNRESOLVED_DEBT_FOR_THESIS` (còn nợ môn khi đăng ký Đồ án tốt nghiệp).
+
 ---
 
 ### D2. Bảng `diem_danh`
@@ -392,6 +409,8 @@
 | `ket_qua` | `varchar(20)` | `NULL` | `DAT` hoặc `KHONG_DAT` |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
 
+**Ghi chú cho `DO_AN` / `THUC_TAP`:** với hai loại học phần này, giảng viên nhập trực tiếp `diem_tong_ket` (thang 10, làm tròn 2 chữ số); `diem_chuyen_can`, `diem_giua_ky`, `diem_cuoi_ky` giữ `NULL`. Hệ thống quy đổi thẳng `diem_tong_ket` sang `diem_chu`, `diem_he_4`, `xep_loai`, `ket_qua`. Khi chốt điểm chỉ yêu cầu mọi đăng ký `ACTIVE` đã có `diem_tong_ket !== NULL`.
+
 #### Bảng `lich_su_diem`
 **Giải thích:** Audit log chi tiết mọi thay đổi giá trị từng trường điểm.
 | Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
@@ -426,10 +445,12 @@
 | Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
 |---|---|---|---|
 | `id` | `bigint unsigned` | `PK, AUTO_INCREMENT` | Khóa chính Cấu hình |
-| `khoa` | `varchar(100)` | `NOT NULL, UNIQUE` | Khóa cấu hình mặc định (`diem.trong_so`, `diem.bang_quy_doi`, `diem.diem_danh.sua_trong_so_ngay`) |
+| `khoa` | `varchar(100)` | `NOT NULL, UNIQUE` | Khóa cấu hình (`diem.trong_so`, `diem.bang_quy_doi`, `diem.diem_danh.sua_trong_so_ngay`, `diem.ty_le_vang_cam_thi`) |
 | `gia_tri` | `json` | `NOT NULL` | Giá trị cấu hình JSON |
 | `mo_ta` | `varchar(255)` | `NULL` | Mô tả |
 | `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
+
+**Ghi chú cấm thi:** khóa `diem.ty_le_vang_cam_thi` (mặc định `20`, đơn vị `%`) quy định tỷ lệ vắng không phép tối đa. Hệ thống tính `so_tiet_vang_toi_da = floor(tong_so_tiet × ty_le / 100)`, chỉ cộng các buổi `DiemDanh::ABSENT`; vượt ngưỡng thì `duoc_du_thi = false` và hiển thị cảnh báo **Cấm thi** (không khóa ô nhập điểm).
 
 ---
 
@@ -517,6 +538,70 @@
 | 36 | `quy_doi_diem` | `1 — 0..*` | `diem` | `diem.quy_doi_diem_id` | Ghi nhận cấu hình quy đổi điểm của học kỳ đã dùng để tính ra kết quả điểm của sinh viên, bảo toàn điểm lịch sử khi quy chế kỳ sau thay đổi. |
 | 37 | `diem` | `1 — 0..*` | `lich_su_diem` | `lich_su_diem.diem_id` | Một bản ghi Điểm có nhiều dòng lịch sử thay đổi cho từng cột điểm mỗi khi Giảng viên/Admin chỉnh sửa (`CASCADE ON DELETE`). |
 | 38 | `users` | `1 — 0..*` | `lich_su_diem` | `lich_su_diem.nguoi_sua_id` | Ghi nhận tài khoản đã thực hiện chỉnh sửa điểm vào thời điểm tương ứng. |
+| 39 | `users` | `1 — 0..*` | `user_role` | `user_role.user_id` | Một tài khoản có thể đảm nhiệm một hoặc nhiều vai trò RBAC (`user_role` là nguồn chân lý duy nhất; `CASCADE ON DELETE`). |
+| 40 | `roles` | `1 — 0..*` | `user_role` | `user_role.role_id` | Một vai trò RBAC được gán cho nhiều tài khoản (`CASCADE ON DELETE`). |
+| 41 | `khoa` | `1 — 0..*` | `user_role` | `user_role.khoa_id` (nullable) | Phạm vi Khoa bắt buộc cho `TRUONG_KHOA`; `NULL` đối với vai trò toàn trường (`NULL ON DELETE`). |
+| 42 | `roles` | `0..* — 0..*` | `permissions` | Qua bảng trung gian `role_permission` | Ma trận phân quyền động ánh xạ mỗi vai trò với tập quyền chi tiết trong 26 quyền hệ thống. |
+
+---
+
+## NHÓM F: PHÂN QUYỀN ĐỘNG RBAC & CẤU TRÚC REDIS CACHE (Cập nhật 2026-12-25)
+
+### F1. Bảng `roles`
+**Giải thích:** Danh mục vai trò động của hệ thống (6 vai trò chuẩn: `ADMIN`, `GIANG_VIEN`, `SINH_VIEN`, `PHONG_DAO_TAO`, `PHONG_KHAO_THI`, `TRUONG_KHOA` và hỗ trợ tạo thêm vai trò tùy chỉnh).  
+**Mục đích tạo:** Gom nhóm tập quyền theo chức năng; 3 vai trò hệ thống gốc có `la_he_thong = true` nên bị khóa xóa (`409 SYSTEM_ROLE_LOCKED`).
+
+| Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
+|---|---|---|---|
+| `id` | `bigint unsigned` | `PK, AUTO_INCREMENT` | Khóa chính Vai trò |
+| `ma_vai_tro` | `varchar(50)` | `NOT NULL, UNIQUE` | Mã vai trò IN HOA (`[A-Za-z0-9_]+`) |
+| `ten_vai_tro` | `varchar(100)` | `NOT NULL` | Tên hiển thị tiếng Việt |
+| `mo_ta` | `varchar(255)` | `NULL` | Mô tả trách nhiệm |
+| `la_he_thong` | `boolean` | `NOT NULL, DEFAULT false` | Đánh dấu vai trò hệ thống gốc không được xóa |
+| `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
+
+### F2. Bảng `permissions`
+**Giải thích:** Danh mục **26 quyền** chi tiết chia 4 nhóm (`dao_tao`, `hoc_vu`, `khao_thi`, `he_thong`).  
+**Mục đích tạo:** Đơn vị nhỏ nhất để Middleware `CheckQuyen` (`quyen:<ma_quyen>`) và 19 màn hình FE kiểm tra quyền. Quyền `catalog.manage` bao gồm quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, **và Giảng viên**).
+
+| Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
+|---|---|---|---|
+| `id` | `bigint unsigned` | `PK, AUTO_INCREMENT` | Khóa chính Quyền |
+| `ma_quyen` | `varchar(100)` | `NOT NULL, UNIQUE` | Mã quyền, VD: `catalog.manage`, `exams.auto_schedule` |
+| `nhom` | `varchar(50)` | `NOT NULL` | Nhóm chức năng (`dao_tao`, `hoc_vu`, `khao_thi`, `he_thong`) |
+| `ten_quyen` | `varchar(150)` | `NOT NULL` | Tên hiển thị tiếng Việt |
+| `mo_ta` | `varchar(255)` | `NULL` | Mô tả chi tiết |
+| `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
+
+### F3. Bảng `role_permission`
+**Giải thích:** Bảng trung gian N–M giữa `roles` và `permissions`.  
+**Mục đích tạo:** Lưu tập quyền của từng vai trò.
+
+| Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
+|---|---|---|---|
+| `role_id` | `bigint unsigned` | `PK, FK -> roles.id (CASCADE)` | Vai trò |
+| `permission_id` | `bigint unsigned` | `PK, FK -> permissions.id (CASCADE)` | Quyền được cấp |
+
+### F4. Bảng `user_role`
+**Giải thích:** Bảng gán vai trò cho người dùng kèm phạm vi Khoa (`khoa_id`), là **nguồn chân lý duy nhất (Single Source of Truth)** cho vai trò & quyền hiệu lực.  
+**Mục đích tạo:** Hỗ trợ đa vai trò, phạm vi Khoa cho `TRUONG_KHOA` và chuyển đổi vai trò tức thì (thu hồi toàn bộ Sanctum token của tài khoản bị đổi).
+
+| Thuộc tính | Kiểu dữ liệu | Constraint | Ý nghĩa |
+|---|---|---|---|
+| `id` | `bigint unsigned` | `PK, AUTO_INCREMENT` | Khóa chính |
+| `user_id` | `bigint unsigned` | `NOT NULL, FK -> users.id (CASCADE)` | Tài khoản người dùng |
+| `role_id` | `bigint unsigned` | `NOT NULL, FK -> roles.id (CASCADE)` | Vai trò được gán |
+| `khoa_id` | `bigint unsigned` | `NULL, FK -> khoa.id (NULL ON DELETE)` | Phạm vi Khoa (bắt buộc cho `TRUONG_KHOA`, `NULL` cho vai trò toàn trường) |
+| `created_at` / `updated_at` | `timestamp` | `NULL` | Dấu thời gian |
+
+### F5. Cấu trúc Bộ nhớ đệm Redis (Redis 7 Staging / Upstash Redis TLS DB 0 Production)
+
+| Key Pattern | TTL | Mục đích | Cơ chế làm mới / Fallback |
+|---|---|---|---|
+| `sections:open:*` | 8 giây (`SECTIONS_CACHE_TTL`) | Cache danh sách lớp học phần đang mở (`X-Cache: HIT/MISS`) | Xóa khi mở/sửa/đóng lớp hoặc thay đổi sĩ số; tự fallback DB nếu Redis lỗi |
+| `rbac:user:{id}:roles` | 10 phút | Cache danh sách mã vai trò RBAC hiệu lực | Xóa ngay qua `User::xoaCacheQuyen()` khi đổi vai trò + memoize theo request |
+| `rbac:user:{id}:permissions` | 10 phút | Cache tập mã quyền hiệu lực của tài khoản | Xóa ngay khi sửa `role_permission` hoặc `user_role` |
+| `rbac:user:{id}:khoa_ids` | 10 phút | Cache danh sách `khoa_id` phạm vi dữ liệu | Xóa ngay khi đổi phân công `TRUONG_KHOA` |
 
 ### 1.2.2. Các mối quan hệ suy dẫn có chủ đích (Không lưu khóa ngoại dư thừa để chống lệch dữ liệu)
 

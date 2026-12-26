@@ -7,6 +7,7 @@ use App\Http\Requests\DangKy\DangKyHangLoatRequest;
 use App\Http\Resources\DangKyHocPhanResource;
 use App\Models\DangKyHocPhan;
 use App\Models\LopHocPhan;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Services\DangKyHocPhanService;
 use App\Traits\ApiResponseTrait;
@@ -22,9 +23,10 @@ class DangKyHocPhanController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'in:10,25,50,100'],
+            'q' => ['nullable', 'string', 'max:100'],
             'hoc_ky_id' => ['sometimes', 'integer', 'exists:hoc_ky,id'],
             'lop_hoc_phan_id' => ['sometimes', 'integer', 'exists:lop_hoc_phan,id'],
             'sinh_vien_id' => ['sometimes', 'integer', 'exists:sinh_vien,id'],
@@ -35,12 +37,44 @@ class DangKyHocPhanController extends Controller
             'sinhVien', 'lopHocPhan.monHoc', 'lopHocPhan.hocKy', 'nguoiDangKy', 'nguoiHuy',
         ]);
 
-        if ($request->user()->laGiangVien()) {
-            $giangVienId = $request->user()->giangVien?->id ?? 0;
-            $query->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('enrollments.override')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->whereHas('lopHocPhan', function ($lop) use ($phamViKhoa, $giangVienId) {
+                    $lop->whereHas('monHoc', fn ($mon) => $mon->whereIn('khoa_id', $phamViKhoa));
+                    if ($giangVienId !== null) {
+                        $lop->orWhere('giang_vien_id', $giangVienId);
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                $giangVienId = $nguoiDung->giangVien?->id ?? 0;
+                $query->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId));
+            }
         }
 
+        $q = trim((string) ($validated['q'] ?? ''));
+
         $query
+            ->when($q !== '', function ($truyVan) use ($q) {
+                $tuKhoa = '%'.$q.'%';
+                $truyVan->where(function ($tim) use ($tuKhoa) {
+                    $tim->whereHas('sinhVien', fn ($sv) => $sv
+                        ->where('ma_sv', 'like', $tuKhoa)
+                        ->orWhere('ho_ten', 'like', $tuKhoa))
+                        ->orWhereHas('lopHocPhan', fn ($lop) => $lop
+                            ->where('ma_lop_hp', 'like', $tuKhoa)
+                            ->orWhereHas('monHoc', fn ($mon) => $mon
+                                ->where('ma_mon', 'like', $tuKhoa)
+                                ->orWhere('ten_mon', 'like', $tuKhoa)));
+                });
+            })
             ->when($request->filled('hoc_ky_id'), fn ($q) => $q->whereHas('lopHocPhan', fn ($lop) => $lop->where('hoc_ky_id', $request->integer('hoc_ky_id'))))
             ->when($request->filled('lop_hoc_phan_id'), fn ($q) => $q->where('lop_hoc_phan_id', $request->integer('lop_hoc_phan_id')))
             ->when($request->filled('sinh_vien_id'), fn ($q) => $q->where('sinh_vien_id', $request->integer('sinh_vien_id')))

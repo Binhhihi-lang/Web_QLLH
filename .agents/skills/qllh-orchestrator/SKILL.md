@@ -14,8 +14,8 @@ Kỹ năng này tối ưu hóa tốc độ và chi phí token dựa trên số �
 
 | Loại công việc | Chiến lược | Lý do |
 |---|---|---|
-| Sửa 1–2 file, lỗi đã khoanh vùng, sửa config, đọc/đo nhanh | **Agent chính tự làm** | Đa agent đắt hơn ~44% trên mỗi lần sửa file đối với việc nhỏ |
-| Tính năng mới full-stack hoặc chạm `>= 3 file` tách biệt được | **Chia Subagent song song (BE + FE)** | Song song BE + FE giúp tăng thông lượng mạnh và cô lập context |
+| Sửa 1–2 file (hoặc 2–4 file nhỏ cùng 1 phía BE/FE), lỗi đã khoanh vùng, sửa config, đọc/đo nhanh | **Agent chính tự làm** | Gom 1 lần `agy-fast` `apply_edits` nhanh và rẻ hơn ~44% so với tách subagent |
+| Tính năng mới full-stack hoặc chạm `>= 3 file` tách biệt được (BE + FE độc lập) | **Chia Subagent song song (BE + FE)** | Song song BE + FE giúp tăng thông lượng mạnh và cô lập context |
 | Chia nhỏ công việc nhưng chạy tuần tự từng bước | **Tránh** | Tốn chi phí điều phối nhưng tốc độ chỉ ngang đơn agent |
 | Rà soát / Audit toàn repo hoặc kiểm thử đối chiếu | **Giao Subagent read-only / Verifier** | Đẩy context đọc log/file lớn ra khỏi agent chính |
 
@@ -42,6 +42,9 @@ RANH GIỚI CẤM ĐỤNG:
 - Không sửa file ngoài phạm vi trên; không sửa .vscode/settings.json; không tự git commit/push khi chưa được yêu cầu (nếu được yêu cầu, dùng cấu hình Git của máy thành viên, không gắn AI).
 TIÊU CHÍ NGHIỆM THU:
 - [Lệnh test/build cụ thể hoặc tools/qllh-gate.ps1 -Target <be|fe> -Filter <...>]
+QUY ƯỚC CÔNG CỤ & CHỐNG SHORTCUT:
+- Ưu tiên `read_file` song song, `agy-fast` (`batch_search`/`apply_edits`/`run_checks`), và `codebase-memory` (`search_graph`/`detect_changes`). (Nếu chạy dạng `/swarm`, dùng CLI `node "C:\Users\Admin\.gemini\config\plugins\agy-fast\dist\mcp-server.mjs" --cli ...`).
+- Rà component/service dùng chung trước khi tạo mới; không bypass tầng; không sửa/xóa test để lách.
 ĐỊNH DẠNG BÁO CÁO TRẢ VỀ:
-- Trích 1 quy tắc đã đọc từ AGENTS.md/spec + danh sách file đã sửa + kết quả lệnh gate thật.
+- Trích 1 quy tắc đã đọc từ AGENTS.md/spec + danh sách file đã sửa + kết quả lệnh gate thật + ghi chú cần đưa vào `HANDOFF.md`.
 ```

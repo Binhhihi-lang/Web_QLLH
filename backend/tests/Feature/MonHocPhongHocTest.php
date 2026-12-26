@@ -323,4 +323,58 @@ class MonHocPhongHocTest extends TestCase
         $this->assertSoftDeleted('phong_hoc', ['id' => $phongDuocXoa->id]);
         $this->assertSoftDeleted('phong_hoc', ['id' => $phongBuoiCu->id]);
     }
+
+    public function test_tao_va_cap_nhat_so_tiet_ly_thuyet_thuc_hanh(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+
+        // Không gửi -> mặc định 0
+        $this->postJson('/api/subjects', [
+            'ma_mon' => 'INT1010',
+            'ten_mon' => 'Môn mặc định tiết',
+            'so_tin_chi' => 2,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.so_tiet_ly_thuyet', 0)
+            ->assertJsonPath('data.so_tiet_thuc_hanh', 0);
+
+        // Gửi đầy đủ -> lưu và trả đúng
+        $id = $this->postJson('/api/subjects', [
+            'ma_mon' => 'INT1011',
+            'ten_mon' => 'Môn có tiết LT TH',
+            'so_tin_chi' => 3,
+            'so_tiet_ly_thuyet' => 30,
+            'so_tiet_thuc_hanh' => 30,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.so_tiet_ly_thuyet', 30)
+            ->assertJsonPath('data.so_tiet_thuc_hanh', 30)
+            ->json('data.id');
+
+        $this->putJson("/api/subjects/{$id}", [
+            'ma_mon' => 'INT1011',
+            'ten_mon' => 'Môn có tiết LT TH',
+            'so_tin_chi' => 4,
+            'so_tiet_ly_thuyet' => 45,
+            'so_tiet_thuc_hanh' => 30,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.so_tiet_ly_thuyet', 45)
+            ->assertJsonPath('data.so_tiet_thuc_hanh', 30);
+
+        $this->assertDatabaseHas('mon_hoc', [
+            'id' => $id,
+            'so_tiet_ly_thuyet' => 45,
+            'so_tiet_thuc_hanh' => 30,
+        ]);
+
+        // Vượt giới hạn > 300 -> 422
+        $this->postJson('/api/subjects', [
+            'ma_mon' => 'INT1012',
+            'ten_mon' => 'Môn quá tiết',
+            'so_tin_chi' => 3,
+            'so_tiet_ly_thuyet' => 301,
+        ])->assertUnprocessable()
+            ->assertJsonPath('ma_loi', 'VALIDATION_ERROR');
+    }
 }

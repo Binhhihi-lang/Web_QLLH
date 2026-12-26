@@ -152,28 +152,6 @@ interface CauHinhMonForm {
         </div>
       }
 
-      <div class="tuy-chon-ky">
-        <label class="nhan-checkbox">
-          <input
-            type="checkbox"
-            [checked]="choPhepChinhKyThu()"
-            (change)="batTatChinhKyThu()"
-          />
-          <span>Tùy chỉnh kỳ thứ thủ công (khi muốn mở lớp cho kỳ khác ngoài tiến độ tự động)</span>
-        </label>
-
-        @if (choPhepChinhKyThu()) {
-          <label class="chon-ky-thu">
-            <span>Chọn kỳ thứ trong CTĐT</span>
-            <select name="ky-thu" [(ngModel)]="mau.ky_thu" (ngModelChange)="doiKyThuThuCong($event)">
-              @for (k of dsKyThu(); track k) {
-                <option [ngValue]="k">Kỳ {{ k }}</option>
-              }
-            </select>
-          </label>
-        }
-      </div>
-
       @if (monXemTruoc().length > 0) {
         <div class="khung-xem-truoc">
           <div class="tieu-de-xem-truoc">
@@ -272,9 +250,9 @@ interface CauHinhMonForm {
             </table>
           </div>
         </div>
-      } @else if (mau.chuong_trinh_id > 0 && chuongTrinhChiTiet()) {
+      } @else if (chuongTrinhId() > 0 && chuongTrinhChiTiet() && coTheMo() && kyThuHienTai() > 0) {
         <app-alert muc="info">
-          Chương trình đào tạo hiện tại chưa có môn học nào được gán cho Kỳ thứ {{ mau.ky_thu }}.
+          Chương trình đào tạo hiện tại chưa có môn học nào được gán cho Kỳ thứ {{ kyThuHienTai() }}.
         </app-alert>
       }
 
@@ -461,20 +439,6 @@ interface CauHinhMonForm {
       gap: 4px;
     }
     .canh-bao { color: var(--color-warning); font-weight: 600; }
-    .tuy-chon-ky {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      padding: 12px 14px;
-      border-radius: var(--radius);
-      border: 1px dashed var(--color-border);
-      background: var(--color-surface-alt);
-    }
-    .nhan-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; }
-    .nhan-checkbox input { width: 16px; height: 16px; accent-color: var(--color-primary); }
-    .chon-ky-thu { min-width: 210px; }
     .khung-xem-truoc {
       border: 1px solid var(--color-border);
       border-radius: var(--radius);
@@ -699,13 +663,11 @@ export class MoLopTheoChuongTrinh {
   readonly dsHocKy = signal<HocKyOption[]>([]);
   readonly dsGiangVien = signal<TuyChon[]>([]);
   readonly dsPhongHoc = signal<TuyChon[]>([]);
-  readonly dsKyThu = signal<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   readonly dsTietHoc = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
   readonly dangGui = signal(false);
   readonly loi = signal('');
   readonly ketQua = signal<KetQuaMoLop | null>(null);
-  readonly choPhepChinhKyThu = signal(false);
   readonly chuongTrinhChiTiet = signal<ChuongTrinhDaoTao | null>(null);
   readonly siSoMacDinh = signal(40);
   readonly monDuocChon = signal<Set<number>>(new Set());
@@ -734,12 +696,16 @@ export class MoLopTheoChuongTrinh {
       .timGiangVien(tuKhoa, 30)
       .pipe(map((ds) => ds.map((g) => ({ id: g.id, label: g.ho_ten, ma: g.ma_gv, phu: null }))));
 
+  readonly hocKyId = signal(0);
+  readonly chuongTrinhId = signal(0);
+  readonly kyThuHienTai = signal(0);
+
   readonly chuongTrinhDangChon = computed(() =>
-    this.dsChuongTrinh().find((ct) => ct.id === this.mau.chuong_trinh_id) ?? null,
+    this.dsChuongTrinh().find((ct) => ct.id === this.chuongTrinhId()) ?? null,
   );
 
   readonly hocKyDangChon = computed(() =>
-    this.dsHocKy().find((hk) => hk.id === this.mau.hoc_ky_id) ?? null,
+    this.dsHocKy().find((hk) => hk.id === this.hocKyId()) ?? null,
   );
 
   readonly thongTinKyThu = computed(() => {
@@ -764,9 +730,9 @@ export class MoLopTheoChuongTrinh {
     if (kyTrongNam === 3) {
       return {
         loai: 'SUMMER_SEMESTER',
-        tieuDe: 'Học kỳ hè (Học kỳ 3)',
+        tieuDe: 'Học kỳ 3',
         thongBao:
-          'Học kỳ hè không tự động mở theo tiến độ chuẩn. Bạn có thể bật "Tùy chỉnh kỳ thứ thủ công" bên dưới hoặc dùng chức năng Mở lớp lẻ (LOPNV).',
+          'Học kỳ 3 không mở tự động theo tiến độ chuẩn. Vui lòng dùng chức năng Mở lớp lẻ (LOPNV) để mở lớp học lại hoặc học cải thiện.',
         coTheMo: false,
         kyThu: null,
       };
@@ -776,9 +742,9 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'UNKNOWN',
         tieuDe: 'Chưa đủ dữ liệu tính toán',
-        thongBao: 'Vui lòng kiểm tra khóa học và năm học của học kỳ hoặc chọn kỳ thứ thủ công.',
-        coTheMo: true,
-        kyThu: 1,
+        thongBao: 'Vui lòng kiểm tra lại khóa học của chương trình đào tạo và năm học của học kỳ.',
+        coTheMo: false,
+        kyThu: null,
       };
     }
 
@@ -786,7 +752,7 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'NOT_YET_ADMITTED',
         tieuDe: 'Khóa chưa nhập học',
-        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}. Bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở sớm.`,
+        thongBao: `Khóa ${ct.khoa_hoc} nhập học năm ${namNhapHoc}, chưa có mặt ở học kỳ năm ${namHocKy}.`,
         coTheMo: false,
         kyThu: null,
       };
@@ -799,7 +765,7 @@ export class MoLopTheoChuongTrinh {
       return {
         loai: 'GRADUATED',
         tieuDe: 'Khóa đã hoàn thành chương trình chuẩn',
-        thongBao: `Khóa ${ct.khoa_hoc} đã vượt quá ${soKyToiDa} kỳ chuẩn (tương ứng kỳ ${kyThu}). Bật "Tùy chỉnh kỳ thứ thủ công" nếu cần mở lại môn trong CTĐT, hoặc mở lớp lẻ LOPNV.`,
+        thongBao: `Khóa ${ct.khoa_hoc} đã hoàn thành đủ ${soKyToiDa} kỳ chuẩn (tương ứng kỳ ${kyThu}) nên không mở lớp theo tiến độ nữa. Có thể mở lớp lẻ (LOPNV) nếu cần.`,
         coTheMo: false,
         kyThu,
       };
@@ -816,7 +782,7 @@ export class MoLopTheoChuongTrinh {
 
   readonly monXemTruoc = computed(() => {
     const ct = this.chuongTrinhChiTiet();
-    const kyThu = this.mau.ky_thu;
+    const kyThu = this.kyThuHienTai();
     if (!ct?.mon || !kyThu) return [];
     return ct.mon.filter((m) => m.ky_thu === kyThu);
   });
@@ -838,32 +804,28 @@ export class MoLopTheoChuongTrinh {
   readonly coTheMo = computed(() => {
     const hk = this.hocKyDangChon();
     if (hk?.trang_thai === 'CLOSED') return false;
-    if (this.choPhepChinhKyThu()) return true;
     return this.thongTinKyThu()?.coTheMo ?? true;
   });
 
   readonly hopLe = computed(
     () =>
-      this.mau.chuong_trinh_id > 0 &&
-      this.mau.hoc_ky_id > 0 &&
+      this.chuongTrinhId() > 0 &&
+      this.hocKyId() > 0 &&
       this.monDaChon().length > 0 &&
       this.monDaChon().every((mon) => {
         const config = this.mapCauHinh().get(mon.mon_hoc.id);
-        return (
-          !!config?.ma_lop_hp.trim() &&
-          Number.isInteger(config.si_so_toi_da) &&
-          config.si_so_toi_da >= 1 &&
-          config.si_so_toi_da <= 500
-        );
+        const maLop = (config?.ma_lop_hp ?? '').trim();
+        const siSo = Number(config?.si_so_toi_da);
+        return Boolean(maLop) && Number.isInteger(siSo) && siSo >= 1 && siSo <= 500;
       }),
   );
 
   readonly lyDoChuaMoDuoc = computed(() => {
-    if (!this.mau.hoc_ky_id) return 'Vui lòng chọn học kỳ cần mở lớp.';
+    if (!this.hocKyId()) return 'Vui lòng chọn học kỳ cần mở lớp.';
     if (this.hocKyDangChon()?.trang_thai === 'CLOSED') return 'Học kỳ đã đóng, không thể mở thêm lớp.';
-    if (!this.mau.chuong_trinh_id) return 'Vui lòng chọn chương trình đào tạo.';
-    if (!this.coTheMo()) return 'Hãy bật "Tùy chỉnh kỳ thứ thủ công" nếu muốn mở lớp ngoài tiến độ tự động.';
-    if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.mau.ky_thu} chưa có môn học nào.`;
+    if (!this.chuongTrinhId()) return 'Vui lòng chọn chương trình đào tạo.';
+    if (!this.coTheMo()) return this.thongTinKyThu()?.thongBao || 'Không thể mở lớp cho chương trình và học kỳ đã chọn theo tiến độ chuẩn.';
+    if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.kyThuHienTai()} chưa có môn học nào.`;
     if (this.monDaChon().length === 0) return 'Hãy tích chọn ít nhất một môn học để mở lớp.';
     if (!this.hopLe()) return 'Có môn được chọn đang thiếu mã lớp hoặc sĩ số chưa hợp lệ (1–500).';
     return '';
@@ -882,10 +844,18 @@ export class MoLopTheoChuongTrinh {
           const hkMo =
             rows.find(
               (r) =>
+                ((r as HocKyOption).trang_thai === 'UPCOMING' ||
+                  (r as HocKyOption).trang_thai === 'ONGOING') &&
+                (r as HocKyOption).ky_thu !== 3,
+            ) ??
+            rows.find(
+              (r) =>
                 (r as HocKyOption).trang_thai === 'UPCOMING' ||
                 (r as HocKyOption).trang_thai === 'ONGOING',
-            ) ?? rows[0];
+            ) ??
+            rows[0];
           this.mau.hoc_ky_id = hkMo.id;
+          this.hocKyId.set(hkMo.id);
           this.capNhatKyThuTuDong();
         }
       },
@@ -904,20 +874,24 @@ export class MoLopTheoChuongTrinh {
   }
 
   chonHocKy(id: number): void {
-    this.mau.hoc_ky_id = id;
+    const hocKyId = Number(id) || 0;
+    this.mau.hoc_ky_id = hocKyId;
+    this.hocKyId.set(hocKyId);
     this.ketQua.set(null);
     this.loi.set('');
     this.capNhatKyThuTuDong();
   }
 
   chonChuongTrinh(id: number): void {
-    this.mau.chuong_trinh_id = id;
+    const ctId = Number(id) || 0;
+    this.mau.chuong_trinh_id = ctId;
+    this.chuongTrinhId.set(ctId);
     this.ketQua.set(null);
     this.loi.set('');
     this.capNhatKyThuTuDong();
 
-    if (id > 0) {
-      this.chuongTrinh.layMot(id).subscribe({
+    if (ctId > 0) {
+      this.chuongTrinh.layMot(ctId).subscribe({
         next: (ct) => {
           this.chuongTrinhChiTiet.set(ct);
           this.damBaoCauHinhMon(true);
@@ -928,19 +902,6 @@ export class MoLopTheoChuongTrinh {
       this.chuongTrinhChiTiet.set(null);
       this.monDuocChon.set(new Set());
     }
-  }
-
-  batTatChinhKyThu(): void {
-    const moi = !this.choPhepChinhKyThu();
-    this.choPhepChinhKyThu.set(moi);
-    if (!moi) {
-      this.capNhatKyThuTuDong();
-    }
-  }
-
-  doiKyThuThuCong(k: number): void {
-    this.mau.ky_thu = k;
-    this.damBaoCauHinhMon(true);
   }
 
   doiSiSoMacDinh(val: number): void {
@@ -963,6 +924,7 @@ export class MoLopTheoChuongTrinh {
   }
 
   toggleChonMon(monHocId: number): void {
+    this.damBaoCauHinhMon(false);
     this.monDuocChon.update((tap) => {
       const moi = new Set(tap);
       if (moi.has(monHocId)) moi.delete(monHocId);
@@ -974,6 +936,7 @@ export class MoLopTheoChuongTrinh {
   toggleTatCaMon(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     if (checked) {
+      this.damBaoCauHinhMon(false);
       this.monDuocChon.set(new Set(this.monXemTruoc().map((m) => m.mon_hoc.id)));
     } else {
       this.monDuocChon.set(new Set());
@@ -1058,9 +1021,16 @@ export class MoLopTheoChuongTrinh {
   luuThietLapMon(): void {
     const m = this.monDangSua();
     if (!m) return;
+    const siSo = Math.round(Number(this.formMon.si_so_toi_da) || 0);
+    const maLop = String(this.formMon.ma_lop_hp ?? '').trim();
     this.mapCauHinh.update((map) => {
       const moi = new Map(map);
-      moi.set(m.mon_hoc.id, { ...this.formMon, lich: [...this.formMon.lich] });
+      moi.set(m.mon_hoc.id, {
+        ...this.formMon,
+        ma_lop_hp: maLop || this.maLopGoiY(m),
+        si_so_toi_da: siSo,
+        lich: [...this.formMon.lich],
+      });
       return moi;
     });
     this.monDuocChon.update((tap) => new Set([...tap, m.mon_hoc.id]));
@@ -1068,11 +1038,15 @@ export class MoLopTheoChuongTrinh {
   }
 
   private capNhatKyThuTuDong(): void {
-    if (this.choPhepChinhKyThu()) return;
     const tt = this.thongTinKyThu();
     if (tt?.kyThu) {
       this.mau.ky_thu = tt.kyThu;
+      this.kyThuHienTai.set(tt.kyThu);
       this.damBaoCauHinhMon(true);
+    } else {
+      this.mau.ky_thu = 0;
+      this.kyThuHienTai.set(0);
+      this.monDuocChon.set(new Set());
     }
   }
 
@@ -1111,7 +1085,7 @@ export class MoLopTheoChuongTrinh {
     const match = khoaHoc.match(/K?(\d+)/i);
     if (!match) return null;
     const k = parseInt(match[1], 10);
-    return 1956 + k;
+    return 1955 + k;
   }
 
   private layNamHocKy(namHoc: string | undefined): number | null {

@@ -31,6 +31,7 @@ class QuanLyBuoiHocService
     public function __construct(
         private readonly ScheduleService $scheduleService,
         private readonly ThongBaoService $thongBaoService,
+        private readonly CacheLopHocPhanService $cacheLop,
     ) {}
 
     /**
@@ -134,14 +135,16 @@ class QuanLyBuoiHocService
                 ghiChu: 'Sinh '.$daTao->count().' buổi cho lớp '.$lop->ma_lop_hp,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $daTao;
         });
     }
 
     public function tao(LopHocPhan $lop, array $duLieu, int $nguoiThucHienId): BuoiHoc
     {
-        $duLieu = $this->chuanHoaDauVao($duLieu);
         $this->kiemTraLopChoGhi($lop);
+        $duLieu = $this->chuanHoaDauVao($duLieu);
 
         $phong = PhongHoc::query()->find($duLieu['phong_hoc_id']);
         if ($phong === null || ! $phong->trang_thai) {
@@ -176,6 +179,7 @@ class QuanLyBuoiHocService
             ]);
 
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::TAO, nguoiThucHienId: $nguoiThucHienId);
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
 
             return $buoi;
         });
@@ -240,6 +244,8 @@ class QuanLyBuoiHocService
                     $duLieuThongBao,
                 );
             }
+
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
 
             return $buoi->fresh();
         });
@@ -310,6 +316,8 @@ class QuanLyBuoiHocService
                 $duLieuThongBao,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $buoi->fresh();
         });
     }
@@ -355,6 +363,8 @@ class QuanLyBuoiHocService
                 $duLieuThongBao,
             );
 
+            $this->cacheLop?->xoaCacheLop($lop->id, $lop->hoc_ky_id);
+
             return $buoi->fresh();
         });
     }
@@ -371,6 +381,7 @@ class QuanLyBuoiHocService
             $buoi->save();
             $buoi->delete();
             NhatKy::ghi('buoi_hoc', $buoi->id, NhatKy::XOA, nguoiThucHienId: $nguoiThucHienId);
+            $this->cacheLop?->xoaCacheLop($buoi->lop_hoc_phan_id, $buoi->lopHocPhan?->hoc_ky_id);
         });
     }
 
@@ -442,7 +453,11 @@ class QuanLyBuoiHocService
 
     private function kiemTraLopChoGhi(LopHocPhan $lop): void
     {
-        $lop->loadMissing('hocKy');
+        $lop->loadMissing(['hocKy', 'monHoc']);
+
+        if ($lop->monHoc?->laThucTapTotNghiep()) {
+            throw new LoiNghiepVu('INTERNSHIP_NO_SCHEDULE', 'Học phần Thực tập tốt nghiệp học ngoài trường nên không có lịch học cố định.');
+        }
 
         if ($lop->hocKy?->trang_thai === HocKy::CLOSED) {
             throw new LoiNghiepVu('SEMESTER_CLOSED', 'Học kỳ đã đóng, không thể thay đổi lịch học.');

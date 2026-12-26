@@ -29,11 +29,11 @@ import { SearchInput } from '@shared/ui/search-input';
         Quay lại lớp học phần
       </a>
     </app-page-header>
-    @if (hocKyDaDong()) {
+    @if (hocKyDaDong() && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
         Học kỳ đã đóng, không thể hủy đăng ký của sinh viên.
       </app-alert>
-    } @else if (lop()?.da_chot_diem) {
+    } @else if (lop()?.da_chot_diem && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="info" title="Lớp đã chốt điểm">
         Lớp học phần đã chốt điểm, không thể hủy đăng ký của sinh viên.
       </app-alert>
@@ -133,7 +133,7 @@ export class LopHocPhanSinhVien {
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
   readonly dangHuy = signal<Set<number>>(new Set());
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('enrollments.override'));
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
   readonly khoaHuyDangKy = computed(

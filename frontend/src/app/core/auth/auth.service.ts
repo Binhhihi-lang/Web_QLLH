@@ -43,6 +43,84 @@ export class AuthService {
 
   readonly nguoiDung = signal<NguoiDung | null>(null);
   readonly daDangNhap = computed(() => this.token() !== null);
+  readonly quyen = computed(() => new Set(this.nguoiDung()?.quyen ?? []));
+
+  private static readonly TEN_VAI_TRO: Record<string, string> = {
+    ADMIN: 'Quản trị viên',
+    GIANG_VIEN: 'Giảng viên',
+    SINH_VIEN: 'Sinh viên',
+    PHONG_DAO_TAO: 'Phòng Đào tạo',
+    PHONG_KHAO_THI: 'Phòng Khảo thí',
+    TRUONG_KHOA: 'Trưởng khoa',
+  };
+
+  private static readonly QUYEN_QUAN_TRI = [
+    'catalog.manage',
+    'students.manage',
+    'sections.manage',
+    'sessions.manage',
+    'enrollments.override',
+    'exams.manage',
+    'exams.auto_schedule',
+    'grades.unlock',
+    'users.manage',
+    'roles.manage',
+    'menus.manage',
+    'settings.manage',
+    'audit_logs.view',
+    'trash.restore',
+  ] as const;
+
+  vaiTroHieuLuc(user: NguoiDung | null = this.nguoiDung()): string[] {
+    if (!user) return [];
+    const rolesRbac = user.vai_tro_rbac ?? [];
+    if (rolesRbac.length > 0) return rolesRbac;
+    return user.vai_tro ? [user.vai_tro] : [];
+  }
+
+  tenVaiTroHienThi(user: NguoiDung | null = this.nguoiDung()): string {
+    if (!user) return '';
+    if (user.ten_vai_tro_rbac && user.ten_vai_tro_rbac.length > 0) {
+      return user.ten_vai_tro_rbac.join(', ');
+    }
+    return this.vaiTroHieuLuc(user)
+      .map((ma) => AuthService.TEN_VAI_TRO[ma] ?? ma)
+      .join(', ');
+  }
+
+  coVaiTro(maVaiTro: string): boolean {
+    return this.vaiTroHieuLuc().includes(maVaiTro);
+  }
+
+  coVaiTroQuanTri(user: NguoiDung | null = this.nguoiDung()): boolean {
+    if (!user) return false;
+    const roles = this.vaiTroHieuLuc(user);
+    if (
+      roles.some((r) =>
+        ['ADMIN', 'PHONG_DAO_TAO', 'PHONG_KHAO_THI', 'TRUONG_KHOA'].includes(r),
+      )
+    ) {
+      return true;
+    }
+    const tapQuyen = new Set(user.quyen ?? []);
+    return AuthService.QUYEN_QUAN_TRI.some((q) => tapQuyen.has(q));
+  }
+
+  coQuyen(maQuyen: string): boolean {
+    const user = this.nguoiDung();
+    if (!user) return false;
+    if (this.coVaiTro('ADMIN')) return true;
+    return this.quyen().has(maQuyen);
+  }
+
+  coBatKyQuyen(cacQuyen: readonly string[]): boolean {
+    const user = this.nguoiDung();
+    if (!user) return false;
+    if (this.coVaiTro('ADMIN')) return true;
+    if (cacQuyen.length === 0) return true;
+    const tap = this.quyen();
+    return cacQuyen.some((q) => tap.has(q));
+  }
 
   layToken(): string | null {
     const token = this.docToken();
@@ -65,8 +143,17 @@ export class AuthService {
 
     return this.http.post<PhanHoiDangNhap>(`${this.goc}/auth/login`, thongTinDangNhap).pipe(
       map(({ data }) => {
-        const vaiTroHopLe = data.nguoi_dung?.vai_tro;
-        if (!vaiTroHopLe || (vaiTroCong && vaiTroHopLe !== vaiTroCong)) {
+        const user = data.nguoi_dung;
+        const vaiTroHopLe = user?.vai_tro;
+        const rolesHieuLuc = this.vaiTroHieuLuc(user);
+        const laQuanTri = this.coVaiTroQuanTri(user);
+        const khopCong =
+          !vaiTroCong ||
+          (vaiTroCong === 'ADMIN'
+            ? laQuanTri
+            : rolesHieuLuc.includes(vaiTroCong));
+
+        if (!vaiTroHopLe || !khopCong) {
           this.xoaPhien();
           throw new HttpErrorResponse({
             status: 403,
@@ -78,8 +165,8 @@ export class AuthService {
           });
         }
         this.luuToken(data.token, ghiNho);
-        this.nguoiDung.set(data.nguoi_dung);
-        return data.nguoi_dung;
+        this.nguoiDung.set(user);
+        return user;
       }),
     );
   }
@@ -102,6 +189,10 @@ export class AuthService {
       map(({ data }) => data),
       tap((nguoiDung) => this.nguoiDung.set(nguoiDung)),
     );
+  }
+
+  dongBoNguoiDungHienTai(capNhat: Partial<NguoiDung>): void {
+    this.nguoiDung.update((hienTai) => (hienTai ? { ...hienTai, ...capNhat } : hienTai));
   }
 
   doiMatKhau(matKhauCu: string, password: string, passwordConfirmation: string): Observable<void> {

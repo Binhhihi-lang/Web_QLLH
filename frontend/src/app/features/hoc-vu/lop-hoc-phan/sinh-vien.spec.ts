@@ -45,7 +45,14 @@ describe('LopHocPhanSinhVien — tìm kiếm trong danh sách lớp', () => {
       imports: [LopHocPhanSinhVien],
       providers: [
         { provide: LopHocPhanService, useValue: mockService },
-        { provide: AuthService, useValue: { nguoiDung: signal({ vai_tro: vaiTro }) } },
+        {
+          provide: AuthService,
+          useValue: {
+            nguoiDung: signal({ vai_tro: vaiTro }),
+            coQuyen: () => vaiTro === 'ADMIN',
+            coVaiTro: (r: string) => vaiTro === r,
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => '7' } } },

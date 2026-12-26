@@ -1,8 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
-import { GiangVienHoSo, ThamSoDanhSach, TuyChonNganh } from '@core/models/dao-tao.model';
+import { GiangVienHoSo, ThamSoDanhSach, TuyChonKhoa, TuyChonNganh } from '@core/models/dao-tao.model';
 import { GiangVienService } from '@core/services/giang-vien.service';
+import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { KetQuaHangLoat, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
@@ -54,11 +56,21 @@ import { StatusBadge } from '@shared/ui/status-badge';
       />
 
       <label class="loc">
+        <span>Khoa</span>
+        <select id="loc-khoa-gv" [value]="locKhoaId()" (change)="doiLocKhoa($event)">
+          <option value="">Tất cả khoa</option>
+          @for (k of dsKhoa(); track k.id) {
+            <option [value]="k.id" [selected]="locKhoaId() === k.id.toString()">{{ k.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="loc">
         <span>Ngành</span>
         <select [value]="locNganhId()" (change)="doiLocNganh($event)">
           <option value="">Tất cả ngành</option>
-          @for (n of dsNganh(); track n.id) {
-            <option [value]="n.id">{{ n.label }}</option>
+          @for (n of dsNganhHienThi(); track n.id) {
+            <option [value]="n.id" [selected]="locNganhId() === n.id.toString()">{{ n.label }}</option>
           }
         </select>
       </label>
@@ -345,11 +357,13 @@ import { StatusBadge } from '@shared/ui/status-badge';
 })
 export class GiangVienDanhSach {
   private readonly service = inject(GiangVienService);
+  private readonly khoaNganh = inject(KhoaNganhService, { optional: true });
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly toast = inject(AppToastService);
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
 
   /**
    * Sửa được khi là ADMIN, hoặc là giảng viên đang xem đúng hồ sơ của mình.
@@ -365,10 +379,17 @@ export class GiangVienDanhSach {
   readonly loi = signal<string | null>(null);
   readonly rows = signal<GiangVienHoSo[]>([]);
   readonly meta = signal<PageMeta | null>(null);
-  readonly tuKhoa = signal('');
-  readonly locNganhId = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
+  readonly locKhoaId = signal(docQueryString(this.route, 'khoa_id'));
+  readonly dsKhoa = signal<TuyChonKhoa[]>([]);
+  readonly locNganhId = signal(docQueryString(this.route, 'nganh_id'));
   readonly dsNganh = signal<TuyChonNganh[]>([]);
-  readonly locTrangThai = signal('');
+  readonly dsNganhHienThi = computed(() => {
+    const khoaId = this.locKhoaId() ? Number(this.locKhoaId()) : null;
+    if (khoaId === null) return this.dsNganh();
+    return this.dsNganh().filter((n) => n.khoa_id === khoaId);
+  });
+  readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly daChon = signal<Array<string | number>>([]);
   readonly dangHangLoat = signal(false);
   readonly canXoaHangLoat = signal(false);
@@ -376,11 +397,19 @@ export class GiangVienDanhSach {
   readonly canXoa = signal<GiangVienHoSo | null>(null);
   readonly dangXoa = signal(false);
   readonly lyDoChanXoa = signal('');
-  readonly sapXepHienTai = signal<SapXep>({ sort_by: 'ma_gv', sort_dir: 'asc' });
+  readonly sapXepHienTai = signal<SapXep>({
+    sort_by: docQueryString(this.route, 'sort_by', 'ma_gv'),
+    sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
+  });
 
-  private readonly boLoc = signal({ tuKhoa: '', nganhId: '', trangThai: '' });
-  private trang = 1;
-  private coTrang = 10;
+  private readonly boLoc = signal({
+    tuKhoa: docQueryString(this.route, 'q'),
+    khoaId: docQueryString(this.route, 'khoa_id'),
+    nganhId: docQueryString(this.route, 'nganh_id'),
+    trangThai: docQueryString(this.route, 'trang_thai'),
+  });
+  private trang = docQuerySo(this.route, 'page', 1);
+  private coTrang = docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]);
 
   readonly cot = computed<CotBang<GiangVienHoSo>[]>(() => [
     { khoa: 'ma_gv', nhan: 'Mã giảng viên', sap_xep: true, rong: '150px' },
@@ -410,7 +439,7 @@ export class GiangVienDanhSach {
 
   readonly coLoc = computed(() => {
     const f = this.boLoc();
-    return !!(f.tuKhoa || f.nganhId || f.trangThai);
+    return !!(f.tuKhoa || f.khoaId || f.nganhId || f.trangThai);
   });
   readonly soDongDaChon = computed(() => this.daChon().length);
   readonly dongLoi = computed(() =>
@@ -418,6 +447,12 @@ export class GiangVienDanhSach {
   );
 
   constructor() {
+    if (this.khoaNganh && typeof this.khoaNganh.layTuyChonKhoa === 'function') {
+      this.khoaNganh.layTuyChonKhoa().subscribe({
+        next: (ds) => this.dsKhoa.set(ds),
+        error: () => this.dsKhoa.set([]),
+      });
+    }
     this.service.layTuyChonNganh().subscribe({
       next: (ds) => this.dsNganh.set(ds),
       error: () => this.dsNganh.set([]),
@@ -430,15 +465,26 @@ export class GiangVienDanhSach {
     this.loi.set(null);
     const sx = this.sapXepHienTai();
     const f = this.boLoc();
-    const thamSo: ThamSoDanhSach & { nganh_id?: number; trang_thai?: boolean } = {
+    const thamSo: ThamSoDanhSach & { khoa_id?: number; nganh_id?: number; trang_thai?: boolean } = {
       page: this.trang,
       per_page: this.coTrang as 10 | 25 | 50 | 100,
       q: f.tuKhoa || undefined,
       sort_by: sx.sort_by,
       sort_dir: sx.sort_dir,
+      khoa_id: f.khoaId === '' ? undefined : Number(f.khoaId),
       nganh_id: f.nganhId === '' ? undefined : Number(f.nganhId),
       trang_thai: f.trangThai === '' ? undefined : f.trangThai === 'true',
     };
+    dongBoQueryUrl(this.router, this.route, {
+      page: this.trang,
+      per_page: this.coTrang,
+      q: f.tuKhoa,
+      khoa_id: f.khoaId,
+      nganh_id: f.nganhId,
+      trang_thai: f.trangThai,
+      sort_by: sx.sort_by === 'ma_gv' ? null : sx.sort_by,
+      sort_dir: sx.sort_dir === 'asc' ? null : sx.sort_dir,
+    });
 
     this.service.layDanhSach(thamSo).subscribe({
       next: (r) => {
@@ -460,6 +506,19 @@ export class GiangVienDanhSach {
     this.tai();
   }
 
+  doiLocKhoa(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.locKhoaId.set(value);
+    if (value) {
+      const khoaId = Number(value);
+      const nganhHienTai = this.dsNganh().find((n) => n.id.toString() === this.locNganhId());
+      if (nganhHienTai && nganhHienTai.khoa_id !== khoaId) {
+        this.locNganhId.set('');
+      }
+    }
+    this.apDungLoc();
+  }
+
   doiLocNganh(event: Event): void {
     this.locNganhId.set((event.target as HTMLSelectElement).value);
     this.apDungLoc();
@@ -473,6 +532,7 @@ export class GiangVienDanhSach {
   apDungLoc(): void {
     this.boLoc.update((f) => ({
       ...f,
+      khoaId: this.locKhoaId(),
       nganhId: this.locNganhId(),
       trangThai: this.locTrangThai(),
     }));
@@ -482,9 +542,10 @@ export class GiangVienDanhSach {
 
   xoaLoc(): void {
     this.tuKhoa.set('');
+    this.locKhoaId.set('');
     this.locNganhId.set('');
     this.locTrangThai.set('');
-    this.boLoc.set({ tuKhoa: '', nganhId: '', trangThai: '' });
+    this.boLoc.set({ tuKhoa: '', khoaId: '', nganhId: '', trangThai: '' });
     this.trang = 1;
     this.tai();
   }
@@ -556,7 +617,6 @@ export class GiangVienDanhSach {
       error: (e) => {
         const msg =
           e?.error?.message ?? 'Không thể cập nhật trạng thái giảng viên. Vui lòng thử lại.';
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },
@@ -580,7 +640,6 @@ export class GiangVienDanhSach {
       },
       error: (e) => {
         const msg = e?.error?.message ?? 'Không thể xóa giảng viên đã chọn. Vui lòng thử lại.';
-        this.loi.set(msg);
         this.toast.hien(msg, 'danger');
         this.dangHangLoat.set(false);
       },

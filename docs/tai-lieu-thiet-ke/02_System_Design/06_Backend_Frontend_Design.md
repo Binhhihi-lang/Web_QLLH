@@ -42,9 +42,11 @@ Hai khối Frontend và Backend giao tiếp duy nhất thông qua giao thức **
 
 | Tầng hệ thống | Công nghệ lựa chọn | Lý do lựa chọn theo định hướng kiến trúc |
 |---|---|---|
-| **Frontend (Client Tier)** | **Angular (Standalone + Signals)**, TypeScript, Angular Material, TailwindCSS | Hỗ trợ kiến trúc phân hệ chặt chẽ (Type-safe), nạp trễ theo tuyến đường (Lazy Loading), quản lý trạng thái phản ứng hiệu năng cao bằng Signals và bộ thành phần UI chuẩn hóa. |
-| **Backend (Application Tier)** | **Laravel (PHP 8.3)**, Eloquent ORM, Laravel Sanctum | Cung cấp sẵn đường ống Middleware, hệ thống FormRequest Validation, Policy Authorization, quản lý giao dịch CSDL an toàn và xác thực API Token gọn nhẹ. |
-| **Cơ sở dữ liệu (Data Tier)** | **MySQL (InnoDB · UTF8mb4)** | Đảm bảo tính toàn vẹn quan hệ (Foreign Keys), hỗ trợ giao dịch ACID, khóa dòng chống xung đột (`SELECT ... FOR UPDATE`) và kiểu dữ liệu `JSON` cho cấu hình động / nhật ký kiểm toán. |
+| **Frontend (Client Tier)** | **Angular 22 (Standalone + Signals)**, TypeScript, Angular Material 22, TailwindCSS 3 | Nạp trễ theo tuyến đường (Lazy Loading), quản lý trạng thái bằng Signals, directive `*appCoQuyen`; triển khai Cloudflare Workers (Prod) / Nginx (Staging). |
+| **Reverse Proxy & Runtime** | **Nginx + PHP-FPM 32 workers + PHP 8.4 OPcache** | Phân tải song song 32 worker PHP, nén gzip, giữ bytecode trong RAM — thay thế hoàn toàn `php artisan serve` đơn luồng. |
+| **Backend (Application Tier)** | **Laravel 13**, Eloquent ORM, Laravel Sanctum, **RBAC (`CheckQuyen`) + Policy Data Scope** | Đường ống Middleware (Rate Limit 2 lớp → Auth → RBAC), FormRequest Validation, Policy theo sở hữu & `khoa_id`, Service Transaction. |
+| **Bộ nhớ đệm (Cache Tier)** | **Redis 7 (Staging) / Upstash Redis TLS (Prod)** qua `phpredis` | Cache danh sách lớp mở (`X-Cache: HIT/MISS`, 8s), metadata buổi học/CTĐT (60s), tập quyền RBAC (10 phút), có cơ chế fallback an toàn về DB. |
+| **Cơ sở dữ liệu (Data Tier)** | **MySQL 8.4 (InnoDB · UTF8mb4)** | Toàn vẹn quan hệ (Foreign Keys), giao dịch ACID, **Atomic Conditional Update** trên `lop_hoc_phan.si_so_hien_tai` chống overbooking, khóa học kỳ khi xếp lịch thi. |
 | **Lưu trữ đa phương tiện** | **Cloudinary Cloud Storage** | Tách biệt lưu trữ tệp ảnh tĩnh khỏi máy chủ ứng dụng, hỗ trợ nén và phân phối qua CDN. |
 
 ---
@@ -69,11 +71,11 @@ Mọi yêu cầu API khi đi vào hệ thống Backend đều tuân theo luồng
 
 ```mermaid
 flowchart LR
-    REQ["HTTP Request\n(JSON + Bearer Token)"] --> MW["1. Middleware\n(Xác thực & Vai trò)"]
+    REQ["HTTP Request\n(JSON + Bearer Token)"] --> MW["1. Middleware\n(Sanctum & CheckQuyen RBAC)"]
     MW -->|Hợp lệ| FR["2. FormRequest\n(Kiểm tra dữ liệu)"]
-    FR -->|Dữ liệu sạch| CTRL["3. Controller\n(Điều phối & Policy)"]
-    CTRL -->|Ủy quyền| SVC["4. Service\n(Nghiệp vụ & Transaction)"]
-    SVC -->|Truy vấn / Lưu| MDL["5. Eloquent Model\n(MySQL Database)"]
+    FR -->|Dữ liệu sạch| CTRL["3. Controller\n(Điều phối & Policy Data Scope)"]
+    CTRL -->|Ủy quyền| SVC["4. Service\n(Nghiệp vụ, Cache & Transaction)"]
+    SVC -->|Truy vấn / Lưu| MDL["5. Eloquent Model\n(MySQL / Redis Cache)"]
     MDL --> SVC
     SVC --> CTRL
     CTRL --> RES["6. API Resource\n(JSON Envelope)"]
@@ -113,25 +115,36 @@ Hệ thống bảo mật Backend được thiết kế theo cơ chế **Xác th�
 1. **Authentication (Xác thực bằng Laravel Sanctum):**
    - Khi người dùng đăng nhập thành công theo đúng cổng vai trò, hệ thống sinh một **Personal Access Token** có thời hạn và trả về cho Frontend.
    - Các yêu cầu tiếp theo được Middleware `auth:sanctum` xác thực thông qua bảng `personal_access_tokens`.
-2. **Authorization Lớp 1 — Phân quyền theo Vai trò trên Route (RBAC):**
-   - Mỗi nhóm API trên `routes/api.php` được gắn Middleware kiểm tra vai trò (`ADMIN`, `GIANG_VIEN`, `SINH_VIEN`).
-   - Ngăn chặn sớm các truy cập trái vai trò ngay tại tầng định tuyến (trả về `403 FORBIDDEN`).
-3. **Authorization Lớp 2 — Phân quyền theo Quyền sở hữu Đối tượng (Policy / ABAC):**
-   - Giải quyết bài toán kiểm soát dữ liệu ngang hàng trong cùng một vai trò (ví dụ: Giảng viên chỉ được thao tác trên lớp học phần mình phụ trách; Sinh viên chỉ xem được kết quả học tập của chính mình).
-   - Các lớp `Policy` kiểm tra điều kiện sở hữu trên từng bản ghi Model, trong khi vai trò `ADMIN` được cấp quyền ưu tiên thông qua `Gate::before`.
+2. **Authorization Lớp 1 — RBAC động & Single Source of Truth (`user_role`):**
+   - Sử dụng 4 bảng RBAC (`roles`, `permissions`, `role_permission`, `user_role` kèm cột `khoa_id` nullable). `user_role` là nguồn chân lý duy nhất (chỉ fallback sang `users.vai_tro` khi chưa có bản ghi `user_role`).
+   - Route API dùng Middleware `CheckQuyen` (`quyen:<ma_quyen>`) đọc từ Redis Cache + memoize theo request; khi Admin đổi vai trò user hoặc sửa quyền của Role, hệ thống xóa cache và **thu hồi toàn bộ Sanctum token** của tài khoản bị ảnh hưởng (trừ Admin đang thao tác).
+3. **Authorization Lớp 2 — Phân quyền sở hữu & Data Scope theo Khoa (Policy):**
+   - Giải quyết kiểm soát dữ liệu ngang hàng: `TRUONG_KHOA` chỉ xem được dữ liệu trong `pham_vi_khoa_ids`; Giảng viên chỉ thao tác lớp mình phụ trách khi có đúng quyền (`attendance.manage`, `grades.edit`, `grades.lock`); Sinh viên chỉ xem dữ liệu của chính mình.
+   - `LopHocPhanPolicy`, `DiemDanhPolicy`, `DiemPolicy` kiểm tra rõ vai trò & quyền (không để fallthrough sang nhánh sinh viên); `ADMIN` được cấp quyền ưu tiên qua `Gate::before`.
+   - Phía Angular, 19 màn hình Đào tạo & Học vụ kiểm tra trực tiếp `auth.coQuyen(...)`, Header & trang `/tai-khoan` hiển thị `ten_vai_tro_rbac` theo vai trò RBAC hiện tại.
 
 ### 2.5. Xử lý nghiệp vụ và Database Transaction
 
 Tầng `Service` tuân thủ 3 nguyên tắc đảm bảo an toàn dữ liệu trong môi trường đa người dùng:
 
 1. **Giao dịch nguyên tử (`DB::transaction`):** Mọi thao tác nghiệp vụ có ghi dữ liệu vào từ 2 bảng trở lên (như tạo tài khoản kèm hồ sơ, mở lớp hàng loạt, đăng ký học phần, chốt điểm kèm lưu lịch sử) bắt buộc bọc trong khối Transaction để đảm bảo tính toàn vẹn (thành công toàn bộ hoặc hủy bỏ toàn bộ).
-2. **Khóa dòng bi quan (`Pessimistic Locking - lockForUpdate`):** Đối với các nghiệp vụ có cạnh tranh tài nguyên giới hạn (điển hình là kiểm tra sĩ số tối đa khi nhiều sinh viên đăng ký cùng một lớp học phần), Service thực hiện khóa bản ghi lớp học phần trong suốt giao dịch để chống vượt quá giới hạn cho phép.
+2. **Chống tranh chấp tài nguyên (Atomic Conditional Update & Khóa học kỳ):**
+   - **Đăng ký học phần (Phase 3):** dùng cột `lop_hoc_phan.si_so_hien_tai` kết hợp **Atomic Conditional Update** (`UPDATE ... SET si_so_hien_tai = si_so_hien_tai + 1 WHERE id = ? AND si_so_hien_tai < si_so_toi_da`) giúp giữ khóa `< 2 ms`, kết hợp **Redis Cache** (`CacheLopHocPhanService`) giảm tải đọc danh sách lớp.
+   - **Xếp lịch thi tự động 5.000 SV:** khóa mức Học kỳ (`HocKy::lockForUpdate()`) kết hợp thuật toán **Bitset + DSATUR + Best-Fit Decreasing** (`XepLichThiTuDongService`) chạy trong 1 transaction.
 3. **Kiểm toán và Xóa mềm (`Audit Log & Soft Deletes`):** Dữ liệu quan trọng khi bị xóa chỉ đánh dấu thời điểm xóa (`deleted_at`) để có thể khôi phục từ Thùng rác; các thao tác nhạy cảm đều được Service ghi vết trạng thái cũ/mới vào bảng nhật ký hệ thống.
 
 ### 2.6. Chuẩn hóa API Response và Exception
 
 - **Chuẩn hóa phản hồi:** Controller không trả dữ liệu thô từ bảng CSDL mà biến đổi qua lớp `API Resource` và bọc trong phong bì JSON thống nhất (`success`, `message`, `data`, `meta`).
 - **Tập trung hóa xử lý ngoại lệ:** Khi phát hiện vi phạm quy tắc nghiệp vụ (ví dụ: học kỳ đã đóng, lớp đã đầy, trùng lịch học, quá thời hạn điểm danh, điểm đã khóa), tầng Service chủ động ném ngoại lệ nghiệp vụ **`LoiNghiepVu`** kèm mã lỗi định danh (`ma_loi`) và mã trạng thái HTTP (`409 Conflict` / `400 Bad Request` / `403 Forbidden`). Bộ xử lý ngoại lệ trung tâm tại `bootstrap/app.php` sẽ tự động bắt và định dạng thành JSON lỗi chuẩn trả về cho Frontend.
+
+### 2.7. Hiệu năng, chịu tải & hạ tầng (cập nhật v2.0 — 2026-12-18)
+
+- **Nâng cấp hạ tầng runtime:** Đã thay `php artisan serve` bằng **Nginx + PHP-FPM 32 workers + OPcache + `phpredis`** trong `backend/Dockerfile` và `docker-compose.staging.yml`; Production triển khai trên **Cloudflare Workers (FE) + Render Docker (BE) + Aiven MySQL 8.4 + Upstash Redis (TLS, `REDIS_CACHE_DB=0`)**.
+- **Số đo chịu tải ĐKHP (Phase 3):** k6 `tools/load-test/enroll-stress.js` trên Docker Staging (200 VU ĐKHP đồng thời vào lớp 50 chỗ + 20 VU duyệt lớp): đạt **314,79 req/s**, đúng **50** HTTP `201` + **150** HTTP `409`, **0** lỗi `5xx`/deadlock, `X-Cache: HIT` **98,9%**, `browse p(95) = 92,66 ms`.
+- **Số đo Xếp lịch thi tự động:** Benchmark **5.000 SV × 120 môn** đạt **120/120 môn**, **0** SV trùng giờ, **0** phòng trùng trong **67,64 ms**.
+- **Rate limit:** Đã bật limiter toàn cục `api` (`120 req/phút` theo `user('sanctum')?->id` hoặc IP) và limiter `dang-nhap` 2 lớp (tài khoản `5/phút` prod + trần IP `100/phút` prod).
+- **Seed local:** `php artisan migrate:fresh --seed` cần `php -d memory_limit=512M`. Xem chi tiết kiến trúc v2.0 và số đo đầy đủ tại [09-kien-truc-he-thong.md](../../09-kien-truc-he-thong.md).
 
 ---
 
@@ -226,6 +239,18 @@ frontend/
 │       │   └── he-thong/        # Các màn hình Quản trị tài khoản, Menu, Cấu hình, Thùng rác, Nhật ký
 │       └── routes/              # Các tệp khai báo định tuyến con theo từng phân hệ
 ```
+
+### 3.7. Thông báo trong ứng dụng & polling
+
+- **Backend:** dùng Laravel Notification, `via()` chỉ trả `['database']` để sau này thêm broadcast không phải viết lại. Endpoint nhẹ `GET /api/notifications/unread-count` phục vụ polling.
+- **Frontend:** `NotificationService` tách riêng; chu kỳ polling cấu hình được (mặc định **30 giây**); **dừng khi tab ẩn** (`document.visibilityState === 'hidden'`) và chạy lại khi tab hiện; hiện toast khi số chưa đọc **tăng** so với lần trước.
+- Không dùng WebSocket; badge trên header và trang `/thong-bao` (phân trang tới 100 dòng) dùng chung nguồn dữ liệu.
+
+### 3.8. Tiện ích dùng chung mới
+
+- `shared/utils/bo-loc-url.ts`: giữ bộ lọc danh sách trên URL, dùng thống nhất cho các màn danh sách.
+- `shared/utils/tong-tin-chi.ts`: tính tổng tín chỉ/tín chỉ tối thiểu ở FE khớp `App\Support\TongTinChiToiThieu`.
+- `shared/ui/chon-tim-kiem.ts`, `search-input.ts`, `pagination`: bộ lọc tìm kiếm không dấu và phân trang dùng chung.
 
 ---
 

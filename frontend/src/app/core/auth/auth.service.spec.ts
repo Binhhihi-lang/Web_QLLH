@@ -162,4 +162,21 @@ describe('AuthService', () => {
     expect(sessionStorage.getItem('qllh_access_token')).toBeNull();
     expect(service.nguoiDung()).toBeNull();
   });
+
+  it('uses vai_tro_rbac as the single source of truth when a lecturer switches to PHONG_DAO_TAO', () => {
+    service.nguoiDung.set({
+      ...nguoiDung,
+      vai_tro: 'GIANG_VIEN',
+      vai_tro_rbac: ['PHONG_DAO_TAO'],
+      ten_vai_tro_rbac: ['Phòng Đào tạo'],
+      quyen: ['catalog.manage', 'students.manage', 'sections.manage'],
+    });
+
+    expect(service.coVaiTro('GIANG_VIEN')).toBe(false);
+    expect(service.coVaiTro('PHONG_DAO_TAO')).toBe(true);
+    expect(service.coVaiTroQuanTri()).toBe(true);
+    expect(service.coQuyen('catalog.manage')).toBe(true);
+    expect(service.coQuyen('attendance.manage')).toBe(false);
+    expect(service.tenVaiTroHienThi()).toBe('Phòng Đào tạo');
+  });
 });

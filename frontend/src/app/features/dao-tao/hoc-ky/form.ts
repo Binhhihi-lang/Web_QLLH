@@ -89,12 +89,12 @@ import { HocKyInput, HocKyService } from './hoc-ky.service';
               >
                 <option value="1">Học kỳ 1</option>
                 <option value="2">Học kỳ 2</option>
-                <option value="3">Học kỳ hè</option>
+                <option value="3">Học kỳ 3</option>
               </select>
               @if (loiTruong('ky_thu')) {
                 <small class="loi">{{ loiTruong('ky_thu') }}</small>
               } @else {
-                <small>Kỳ thứ 3 dành cho học kỳ hè.</small>
+                <small>Kỳ thứ 3 dành cho học kỳ 3 (mở lớp học lại, học cải thiện).</small>
               }
             </label>
           </div>

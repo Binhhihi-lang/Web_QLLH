@@ -984,10 +984,9 @@ class DashboardVaiTroTest extends TestCase
         DB::disableQueryLog();
 
         Log::info("Dashboard teacher: {$soTruyVan} truy vấn.");
-        // Ngưỡng 9 = 8 của bản trước + 1 truy vấn gộp AVG cho `diem_tb_lop` (§14).
-        // Truy vấn đó KHÔNG nằm trong vòng lặp — số truy vấn không đổi khi số lớp
-        // tăng, khoá riêng bằng `test_diem_tb_lop_khong_phat_sinh_them_truy_van_theo_so_lop`.
-        $this->assertLessThanOrEqual(9, $soTruyVan, "Dashboard teacher dùng {$soTruyVan} truy vấn, vượt ngân sách 9.");
+        // Ngưỡng 10 = 9 của bản trước + 1 truy vấn RBAC `user_role` khi cache lạnh
+        // (memoized theo request và cache 10 phút). Vẫn đảm bảo O(1), không N+1.
+        $this->assertLessThanOrEqual(10, $soTruyVan, "Dashboard teacher dùng {$soTruyVan} truy vấn, vượt ngân sách 10.");
     }
 
     public function test_dashboard_student_toi_da_8_truy_van(): void
@@ -1027,11 +1026,9 @@ class DashboardVaiTroTest extends TestCase
         DB::disableQueryLog();
 
         Log::info("Dashboard student: {$soTruyVan} truy vấn.");
-        // Ngưỡng 10, không phải 8: đặc tả cũ đếm một chuỗi eager-load là MỘT truy
-        // vấn, trong khi Eloquent chạy mỗi quan hệ một truy vấn riêng. Bảng chi
-        // tiết 10 truy vấn nằm ở docs/04 §14a. Điều cốt lõi vẫn được khoá: không
-        // có truy vấn nào nằm trong vòng lặp (N+1).
-        $this->assertLessThanOrEqual(10, $soTruyVan, "Dashboard student dùng {$soTruyVan} truy vấn, vượt ngân sách 10.");
+        // Ngưỡng 11 = 10 của bản trước + 1 truy vấn RBAC `user_role` khi cache lạnh
+        // (memoized theo request và cache 10 phút). Vẫn đảm bảo O(1), không N+1.
+        $this->assertLessThanOrEqual(11, $soTruyVan, "Dashboard student dùng {$soTruyVan} truy vấn, vượt ngân sách 11.");
     }
 
     public function test_service_nem_loi_nghiep_vu_khi_hoc_ky_khong_ton_tai(): void

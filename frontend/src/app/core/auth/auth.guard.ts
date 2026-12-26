@@ -75,9 +75,11 @@ export function coQuyenVaoRoute(
   idHoSo?: string | null,
 ): boolean {
   if (!nguoiDung) return false;
-  if (vaiTroChoPhep && !vaiTroChoPhep.includes(nguoiDung.vai_tro)) return false;
+  const rolesRbac = nguoiDung.vai_tro_rbac ?? [];
+  const tapVaiTro = new Set<string>(rolesRbac.length > 0 ? rolesRbac : [nguoiDung.vai_tro]);
+  if (vaiTroChoPhep && !vaiTroChoPhep.some((r) => tapVaiTro.has(r))) return false;
 
-  if (chiHoSoGiangVienCuaMinh && nguoiDung.vai_tro === 'GIANG_VIEN') {
+  if (chiHoSoGiangVienCuaMinh && tapVaiTro.has('GIANG_VIEN') && !tapVaiTro.has('ADMIN')) {
     return nguoiDung.ho_so?.loai === 'giang_vien' && `${nguoiDung.ho_so.id}` === idHoSo;
   }
   return true;
@@ -87,13 +89,28 @@ export const roleGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const roles = route.data['roles'] as VaiTro[] | undefined;
+  const permissions = route.data['permissions'] as string[] | undefined;
   const ownTeacherProfile = route.data['ownTeacherProfile'] === true;
-  const allowed = coQuyenVaoRoute(
+
+  if (permissions && permissions.length > 0 && auth.coBatKyQuyen(permissions)) {
+    return true;
+  }
+
+  const roleAllowed = coQuyenVaoRoute(
     auth.nguoiDung(),
     roles,
     ownTeacherProfile,
     route.paramMap.get('id'),
   );
+  const permAllowed = permissions && permissions.length > 0 ? auth.coBatKyQuyen(permissions) : true;
 
-  return allowed || router.parseUrl('/dashboard');
+  return (roleAllowed && permAllowed) || router.parseUrl('/dashboard');
 };
+
+export function permissionGuard(cacQuyen: string[]): CanActivateFn {
+  return () => {
+    const auth = inject(AuthService);
+    const router = inject(Router);
+    return auth.coBatKyQuyen(cacQuyen) || router.parseUrl('/dashboard');
+  };
+}

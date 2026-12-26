@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { MonHoc, ThamSoDanhSach, TuyChonKhoa } from '@core/models/dao-tao.model';
+import { MonHoc, ThamSoDanhSach, TuyChonKhoa, TuyChonNganh } from '@core/models/dao-tao.model';
 import { KetQuaHangLoat, PaginatedResponse } from '@core/mock/mock-response';
 import { environment } from '@env/environment';
 
@@ -10,12 +10,15 @@ export interface MonHocInput {
   khoa_id: number | null;
   ten_mon: string;
   so_tin_chi: number;
+  so_tiet_ly_thuyet?: number;
+  so_tiet_thuc_hanh?: number;
   mo_ta: string | null;
   trang_thai: boolean;
 }
 
 export interface ThamSoDanhSachMonHoc extends ThamSoDanhSach {
   khoa_id?: number;
+  nganh_id?: number;
   trang_thai?: boolean;
   so_tin_chi?: number;
 }
@@ -37,6 +40,13 @@ export class MonHocService {
   layTuyChonKhoa(): Observable<TuyChonKhoa[]> {
     return this.http
       .get<{ data: TuyChonKhoa[] }>(`${environment.apiBaseUrl}/options/khoa`)
+      .pipe(map(({ data }) => data));
+  }
+
+  layTuyChonNganh(khoaId?: number): Observable<TuyChonNganh[]> {
+    const params = khoaId ? new HttpParams().set('khoa_id', String(khoaId)) : undefined;
+    return this.http
+      .get<{ data: TuyChonNganh[] }>(`${environment.apiBaseUrl}/options/nganh`, { params })
       .pipe(map(({ data }) => data));
   }
 

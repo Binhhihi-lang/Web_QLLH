@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { LopHocPhan } from '@core/models/dao-tao.model';
 import { LopHocPhanService, TuyChon } from '@core/services/lop-hoc-phan.service';
 import { chuanHoaTimKiem } from '@core/utils/chuan-hoa-tim-kiem';
@@ -53,7 +54,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
           <app-search-input
             placeholder="Tìm mã lớp, môn học hoặc giảng viên…"
             [value]="tuKhoa()"
-            (valueChange)="tuKhoa.set($event)"
+            (valueChange)="doiTuKhoa($event)"
           />
         </div>
       </section>
@@ -346,13 +347,15 @@ import { StatusBadge } from '@shared/ui/status-badge';
 })
 export class DanhSachLopNhapDiem {
   private readonly service = inject(LopHocPhanService);
+  private readonly router = inject(Router, { optional: true });
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   readonly lop = signal<LopHocPhan[]>([]);
   readonly hocKy = signal<TuyChon[]>([]);
-  readonly hocKyId = signal<number>(0);
+  readonly hocKyId = signal<number>(docQuerySo(this.route, 'hoc_ky_id', 0));
   readonly dangTai = signal(true);
   readonly loi = signal('');
-  readonly tuKhoa = signal('');
+  readonly tuKhoa = signal(docQueryString(this.route, 'q'));
 
   readonly danhSachHocKy = computed<TuyChon[]>(() => {
     const tuApi = this.hocKy();
@@ -398,10 +401,23 @@ export class DanhSachLopNhapDiem {
     this.tai();
   }
 
+  doiTuKhoa(value: string): void {
+    this.tuKhoa.set(value);
+    this.dongBoUrl();
+  }
+
+  private dongBoUrl(): void {
+    dongBoQueryUrl(this.router, this.route, {
+      hoc_ky_id: this.hocKyId() > 0 ? this.hocKyId() : null,
+      q: this.tuKhoa().trim(),
+    });
+  }
+
   tai(): void {
     this.dangTai.set(true);
     this.loi.set('');
     const kyId = this.hocKyId();
+    this.dongBoUrl();
     const boLoc =
       kyId > 0
         ? { page: 1, per_page: 100 as const, hoc_ky_id: kyId }

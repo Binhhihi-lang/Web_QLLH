@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\LichHoc\LichHocRequest;
 use App\Http\Resources\LichHocResource;
 use App\Models\BuoiHoc;
+use App\Models\MonHoc;
+use App\Models\Role;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 
@@ -15,7 +17,8 @@ class LichHocController extends Controller
 
     public function index(LichHocRequest $request): JsonResponse
     {
-        $query = BuoiHoc::query()->whereHas('lopHocPhan')
+        $query = BuoiHoc::query()
+            ->whereHas('lopHocPhan.monHoc', fn ($q) => $q->where('loai_hoc_phan', '!=', MonHoc::THUC_TAP))
             ->with([
                 'lopHocPhan.monHoc' => fn ($query) => $query->withTrashed(),
                 'lopHocPhan.hocKy' => fn ($query) => $query->withTrashed(),
@@ -23,12 +26,28 @@ class LichHocController extends Controller
                 'phongHoc' => fn ($query) => $query->withTrashed(),
             ]);
 
-        if ($request->user()->laGiangVien()) {
-            $id = $request->user()->giangVien?->id ?? 0;
-            $query->whereHas('lopHocPhan', fn ($query) => $query->where('giang_vien_id', $id));
-        } elseif ($request->user()->laSinhVien()) {
-            $id = $request->user()->sinhVien?->id ?? 0;
-            $query->whereHas('lopHocPhan.dangKyHocPhan', fn ($query) => $query->dangHieuLuc()->where('sinh_vien_id', $id));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO)
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $id = $nguoiDung->giangVien?->id;
+                $query->whereHas('lopHocPhan', function ($lop) use ($phamViKhoa, $id) {
+                    $lop->whereHas('monHoc', fn ($mon) => $mon->whereIn('khoa_id', $phamViKhoa));
+                    if ($id !== null) {
+                        $lop->orWhere('giang_vien_id', $id);
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                $id = $nguoiDung->giangVien?->id ?? 0;
+                $query->whereHas('lopHocPhan', fn ($query) => $query->where('giang_vien_id', $id));
+            } elseif ($nguoiDung->laSinhVien()) {
+                $id = $nguoiDung->sinhVien?->id ?? 0;
+                $query->whereHas('lopHocPhan.dangKyHocPhan', fn ($query) => $query->dangHieuLuc()->where('sinh_vien_id', $id));
+            }
         }
 
         foreach (['hoc_ky_id', 'giang_vien_id'] as $truong) {

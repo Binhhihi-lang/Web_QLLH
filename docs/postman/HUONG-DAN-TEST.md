@@ -78,6 +78,20 @@ Mỗi request đều có script assert. Sau khi gửi, xem tab **Test Results** 
 
 Xanh = đúng hợp đồng API. Đỏ = backend trả sai.
 
+### 2.4. Kết quả chạy gần nhất (2026-12-13)
+
+```bash
+npx --no-install newman run docs/postman/QLLH.postman_collection.json
+```
+
+| Chỉ số | Kết quả |
+|---|---|
+| Request | **268 · 0 failed** |
+| Assertion | **475 · 0 failed** |
+| Test-script | **512 · 0 failed** |
+
+Collection tự lưu token, tự đổi mật khẩu demo rồi khôi phục, dùng mã/ngày duy nhất nên chạy lại nhiều lần không cần sửa tay hay reseed. Một số ca phụ thuộc dữ liệu đặc biệt (chốt điểm khi lớp đủ điều kiện, đăng ký hộ sinh viên khác, sửa điểm danh buổi đã `DONE`) sẽ **skip có log** nếu thiếu tiền đề; các mã lỗi tương ứng đã được PHPUnit phủ.
+
 ---
 
 ## 3. Thứ tự chạy
@@ -161,12 +175,15 @@ App\Models\User::where('email', 'admin@example.com')->update(['must_change_passw
 
 ---
 
-## 6. Test rate limit đăng nhập
+## 6. Test rate limit
 
-FR-01.01 giới hạn 5 lần/phút/IP.
+- **API chung:** 120 request/phút theo user hoặc IP (`throttle:api`).
+- **Đăng nhập:** 5 lần/phút/IP khi `APP_ENV=production`, 60 lần/phút ở môi trường khác (`throttle:dang-nhap`) để Newman chạy được.
 
-1. Chạy `Sai mật khẩu` 5 lần liên tiếp
-2. Lần thứ 6 → **429 `TOO_MANY_REQUESTS`**
+1. Gọi API liên tục vượt ngưỡng (ví dụ 65 lần sai mật khẩu ở local)
+2. Khi vượt ngưỡng → **429 `TOO_MANY_REQUESTS`**
+
+Đã đo local: 65 lần sai mật khẩu → 60×401 rồi 5×429; 10 request hợp lệ giảm `X-RateLimit-Remaining` 119→110.
 
 Reset: chờ 1 phút, hoặc `php artisan cache:clear`.
 
@@ -242,7 +259,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/api/auth/me
 | 404 | `NOT_FOUND` | Route hoặc bản ghi không tồn tại |
 | 409 | `SECTION_FULL`, `SCHEDULE_CONFLICT`, ... | Xung đột nghiệp vụ (Tuần 5–9) |
 | 422 | `VALIDATION_ERROR` | Dữ liệu sai định dạng |
-| 429 | `TOO_MANY_REQUESTS` | Quá 5 lần đăng nhập/phút |
+| 429 | `TOO_MANY_REQUESTS` | Vượt 120 request/phút, hoặc 5 lần đăng nhập/phút ở production (60/phút ở local) |
 
 Bảng đầy đủ: [04-api-contract.md](../04-api-contract.md) mục 1.5.
 
@@ -255,7 +272,7 @@ Bảng đầy đủ: [04-api-contract.md](../04-api-contract.md) mục 1.5.
 | `Could not send request` | Backend chưa chạy | `php artisan serve` |
 | `401 UNAUTHENTICATED` mọi request | Chưa login hoặc token hết hạn | Chạy lại request đăng nhập |
 | `403 MUST_CHANGE_PASSWORD` | Cờ `must_change_password = true` | Đổi mật khẩu, hoặc tắt cờ trong DB |
-| `429` | Đã thử 5 lần/phút | `php artisan cache:clear` |
+| `429` | Vượt rate limit | Chờ 1 phút hoặc `php artisan cache:clear` |
 | Đăng nhập báo sai mật khẩu | DB chưa seed hoặc đã đổi mật khẩu | `php artisan migrate:fresh --seed` |
 | Response là HTML thay vì JSON | Thiếu header `Accept: application/json` | Thêm header (collection đã có sẵn) |
 

@@ -3,7 +3,10 @@
 namespace App\Http\Requests\QuanLy;
 
 use App\Models\Menu;
+use App\Models\Permission;
+use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class MenuRequest extends FormRequest
@@ -15,6 +18,22 @@ class MenuRequest extends FormRequest
 
     public function rules(): array
     {
+        $vaiTroHopLe = array_keys(Menu::VAI_TRO);
+        if (Schema::hasTable('roles')) {
+            $vaiTroHopLe = array_values(array_unique(array_merge(
+                $vaiTroHopLe,
+                Role::query()->pluck('ma_vai_tro')->all(),
+            )));
+        }
+
+        $quyenRules = ['string', 'max:100'];
+        if (Schema::hasTable('permissions')) {
+            $quyenHopLe = Permission::query()->pluck('ma_quyen')->all();
+            if ($quyenHopLe !== []) {
+                $quyenRules[] = Rule::in($quyenHopLe);
+            }
+        }
+
         return [
             'ten' => ['required', 'string', 'max:100'],
             'url' => [
@@ -29,9 +48,12 @@ class MenuRequest extends FormRequest
             ],
             'vi_tri' => ['required', 'string', Rule::in(array_keys(Menu::VI_TRI))],
             'nhom' => ['sometimes', 'nullable', 'string', 'max:100'],
-            // Mảng vai trò được thấy mục; null/rỗng = mọi vai trò.
+            // Mảng mã vai trò RBAC được thấy mục; null/rỗng = không giới hạn theo vai trò.
             'vai_tro' => ['sometimes', 'nullable', 'array'],
-            'vai_tro.*' => [Rule::in(array_keys(Menu::VAI_TRO))],
+            'vai_tro.*' => ['string', Rule::in($vaiTroHopLe)],
+            // Mảng mã quyền RBAC yêu cầu; null/rỗng = không giới hạn theo quyền.
+            'quyen' => ['sometimes', 'nullable', 'array'],
+            'quyen.*' => $quyenRules,
             'thu_tu' => ['sometimes', 'integer'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];
@@ -39,16 +61,14 @@ class MenuRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Mảng rỗng và null cùng nghĩa "mọi vai trò" — chuẩn hóa về null để cột
-        // không lưu hai kiểu biểu diễn khác nhau.
-        if (is_array($this->input('vai_tro')) && $this->input('vai_tro') === []) {
-            $this->merge(['vai_tro' => null]);
-        }
-
-        // Bỏ vai trò trùng lặp, giữ thứ tự xuất hiện.
-        $vaiTro = $this->input('vai_tro');
-        if (is_array($vaiTro)) {
-            $this->merge(['vai_tro' => array_values(array_unique($vaiTro))]);
+        // Mảng rỗng và null cùng nghĩa "không giới hạn" — chuẩn hóa về null.
+        foreach (['vai_tro', 'quyen'] as $truong) {
+            $giaTri = $this->input($truong);
+            if (! is_array($giaTri)) {
+                continue;
+            }
+            $loc = array_values(array_unique(array_filter($giaTri, fn ($v) => is_string($v) && trim($v) !== '')));
+            $this->merge([$truong => $loc === [] ? null : $loc]);
         }
     }
 

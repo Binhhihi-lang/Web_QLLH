@@ -47,10 +47,15 @@ class ChuongTrinhDaoTaoResource extends JsonResource
             'mo_ta' => $this->mo_ta,
             'trang_thai' => $this->trang_thai,
             'so_mon' => (int) ($this->mon_count ?? 0),
+            // Tổng thô: cộng mọi dòng trong khung (gồm tự chọn + điều kiện).
             'tong_tin_chi' => (int) ($this->tong_tin_chi ?? 0),
+            // Tổng tối thiểu để tốt nghiệp: bắt buộc + 1 phương án mỗi cụm tự chọn,
+            // không tính môn điều kiện. Con số này mới là 180/130 của HUCE.
+            'tong_tin_chi_toi_thieu' => (int) ($this->tong_tin_chi_toi_thieu ?? 0),
             'so_sinh_vien' => (int) ($this->so_sinh_vien ?? 0),
             'so_bat_buoc' => $this->when($this->so_bat_buoc !== null, (int) $this->so_bat_buoc),
             'so_tu_chon' => $this->when($this->so_tu_chon !== null, (int) $this->so_tu_chon),
+            'so_dieu_kien' => $this->when($this->so_dieu_kien !== null, (int) $this->so_dieu_kien),
             'so_mon_chua_gan_ky' => $this->when(
                 $this->so_mon_chua_gan_ky !== null,
                 (int) $this->so_mon_chua_gan_ky,

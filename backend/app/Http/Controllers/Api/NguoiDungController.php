@@ -7,11 +7,13 @@ use App\Http\Requests\QuanLy\BulkRequest;
 use App\Http\Requests\QuanLy\NguoiDungRequest;
 use App\Http\Requests\QuanLy\TrangThaiRequest;
 use App\Http\Resources\NguoiDungResource;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\QuanLyNguoiDungService;
 use App\Traits\ApiResponseTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
@@ -26,23 +28,40 @@ class NguoiDungController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $vaiTroHopLe = array_keys(User::VAI_TRO);
+        if (Schema::hasTable('roles')) {
+            $vaiTroHopLe = array_values(array_unique(array_merge(
+                $vaiTroHopLe,
+                Role::query()->pluck('ma_vai_tro')->all(),
+            )));
+        }
+
         $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'in:10,25,50,100'],
             'q' => ['sometimes', 'string', 'max:255'],
             'sort_by' => ['sometimes', 'in:id,name,email,vai_tro,trang_thai'],
             'sort_dir' => ['sometimes', 'in:asc,desc'],
-            'vai_tro' => ['sometimes', Rule::in(array_keys(User::VAI_TRO))],
+            'vai_tro' => ['sometimes', Rule::in($vaiTroHopLe)],
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
         ]);
 
         $truyVan = User::query()
-            ->with(['sinhVien', 'giangVien'])
+            ->with(['sinhVien', 'giangVien', 'phanQuyenNguoiDung.role', 'phanQuyenNguoiDung.khoa'])
             ->when($request->filled('q'), fn ($truyVan) => $truyVan->where(function ($tim) use ($request) {
                 $tuKhoa = '%'.$request->string('q')->toString().'%';
                 $tim->where('name', 'like', $tuKhoa)->orWhere('email', 'like', $tuKhoa);
             }))
-            ->when($request->filled('vai_tro'), fn ($truyVan) => $truyVan->where('vai_tro', $request->string('vai_tro')->toString()))
+            ->when($request->filled('vai_tro'), function ($truyVan) use ($request) {
+                $maVaiTro = $request->string('vai_tro')->toString();
+                $truyVan->where(function ($sub) use ($maVaiTro) {
+                    $sub->whereHas('vaiTroRbac', fn ($q) => $q->where('ma_vai_tro', $maVaiTro))
+                        ->orWhere(function ($fallback) use ($maVaiTro) {
+                            $fallback->whereDoesntHave('phanQuyenNguoiDung')
+                                ->where('vai_tro', $maVaiTro);
+                        });
+                });
+            })
             ->when($request->has('trang_thai'), fn ($truyVan) => $truyVan->where('trang_thai', $request->boolean('trang_thai')))
             ->orderBy($request->input('sort_by', 'id'), $request->input('sort_dir', 'asc'));
 
@@ -63,7 +82,12 @@ class NguoiDungController extends Controller
 
     public function show(User $nguoiDung): JsonResponse
     {
-        return $this->success(new NguoiDungResource($nguoiDung->load(['sinhVien', 'giangVien'])));
+        return $this->success(new NguoiDungResource($nguoiDung->load([
+            'sinhVien',
+            'giangVien',
+            'phanQuyenNguoiDung.role',
+            'phanQuyenNguoiDung.khoa',
+        ])));
     }
 
     public function update(NguoiDungRequest $request, User $nguoiDung): JsonResponse

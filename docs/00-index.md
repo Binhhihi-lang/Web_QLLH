@@ -1,7 +1,7 @@
 # 00 — Mục lục tài liệu dự án QLLH
 
 **Hệ thống quản lý lớp học** — Laravel REST API + Angular + MySQL
-Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
+Phiên bản tài liệu: **v0.7** — cập nhật ngày 2026-12-25
 
 ---
 
@@ -13,21 +13,37 @@ Phiên bản tài liệu: **v0.5** — cập nhật ngày 2026-11-26
 | [02-use-cases.md](02-use-cases.md) | Use case + tiêu chí chấp nhận | ✅ Đã chốt | Luồng nghiệp vụ, điều kiện biên |
 | [03-data-model.md](03-data-model.md) | ERD, bảng, cột, kiểu, index, ràng buộc | ✅ Đã chốt | Schema database, quy tắc xóa mềm |
 | [04-api-contract.md](04-api-contract.md) | Quy ước API + danh sách endpoint | ✅ Đã chốt | Hợp đồng FE ↔ BE |
-| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **68 path / 105 operation** (đo 2026-11-08; thêm `/dashboard/teacher`, `/dashboard/student`), máy đọc của 132 operation đặc tả | 🚧 Đang bổ sung | Máy đọc hợp đồng API |
-| [postman/](postman/) | Collection **74 request** + hướng dẫn test API độc lập | ✅ Dùng được | Test backend không cần FE |
+| [openapi.yaml](openapi.yaml) | OpenAPI 3.1 — **108 path / 109 schema / 22 tag** (đo 2026-12-24), đã bổ sung `/api/rbac/*` và `POST /api/exams/auto-schedule` | ✅ Dùng được | Máy đọc hợp đồng API |
+| [postman/](postman/) | Collection **25 folder / 280 request** + hướng dẫn test API độc lập (đã bổ sung `auto-schedule PREVIEW` & folder `24 — Phân quyền RBAC`) | ✅ Dùng được | Test backend không cần FE |
 | [05-screens.md](05-screens.md) | Danh sách màn hình + điều hướng Angular | ✅ Đã chốt | Cấu trúc frontend |
 | [06-test-plan.md](06-test-plan.md) | Ma trận FR/BR → test case | ✅ Đã chốt | Kiểm thử |
 | [07-decisions.md](07-decisions.md) | Nhật ký quyết định kiến trúc (ADR) | ✅ Đã chốt | Lý do các lựa chọn |
 | [08-roadmap.md](08-roadmap.md) | Kế hoạch triển khai 10 tuần | ✅ Đã chốt | Thứ tự công việc |
-| [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống: sơ đồ tổng thể, backend, frontend, ERD, chỉ số sức khoẻ, phát hiện (3 chặn deploy / 15 nên sửa / 5 ghi nhận) — đo 2026-11-09 | ✅ Dùng được | Bức tranh kỹ thuật để review, bàn giao, thuyết trình |
-| [09-kien-truc-he-thong.html](09-kien-truc-he-thong.html) | Bản trực quan của `09` (mở bằng trình duyệt, tự chứa, có dark mode) | ✅ Dùng được | Trình bày, đọc nhanh |
+| [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md) | Kiến trúc hệ thống **v2.0**: sơ đồ tổng thể (Nginx + PHP-FPM 32 workers + OPcache + Redis/Upstash TLS + MySQL 8.4 + Cloudflare/Render), RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV, Chịu tải ĐKHP Phase 3 — cập nhật 2026-12-18 | ✅ Nguồn chân lý | Bức tranh kỹ thuật để review, bàn giao, viết báo cáo |
 | [10-quy-trinh-lam-viec.md](10-quy-trinh-lam-viec.md) | Quy trình vận hành, 6 luật và số đo kinh tế đa agent | ✅ Dùng được | Điều phối công việc, QA |
 | [11-dac-ta-phan-quyen-khoa-ky-dashboard.md](11-dac-ta-phan-quyen-khoa-ky-dashboard.md) | Đặc tả phân quyền, khóa kỳ và dashboard | ✅ Dùng được | Phân quyền & dashboard |
 | [12-chuc-nang-thong-bao.md](12-chuc-nang-thong-bao.md) | Đặc tả chức năng thông báo trong ứng dụng | ✅ Đã triển khai | Hệ thống thông báo |
 | [13-ai-harness-playbook.md](13-ai-harness-playbook.md) | Sổ tay bộ AI Agent Harness, hooks, scripts và prompt mẫu | ✅ Dùng được | Điều phối AI chuyên nghiệp |
+| [14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md](14-dac-ta-loai-hoc-phan-va-dieu-kien-du-thi.md) | Phân loại học phần, điểm Đồ án/Thực tập, cảnh báo Cấm thi, điều kiện đăng ký Đồ án tốt nghiệp | ✅ Đã triển khai | Nghiệp vụ điểm & đăng ký |
+| [15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md](15-ke-hoach-nang-cap-rbac-xep-lich-thi-va-chiu-tai.md) | Kế hoạch & số đo nâng cấp RBAC + Data Scope, Xếp lịch thi tự động 5.000 SV (Bitset + DSATUR), Chịu tải ĐKHP (Phase 3 xong, Phase 4 định hướng) | ✅ Phase 1–3 xong | Kiến trúc nâng cấp & báo cáo kỹ thuật |
+| [16-huong-dan-kiem-thu-e2e.md](16-huong-dan-kiem-thu-e2e.md) | Hướng dẫn chạy kiểm thử E2E Playwright trên Docker Staging | ✅ Dùng được | Kiểm thử đầu-cuối UI |
+| [17-bo-testcase-phan-quyen-va-nghiep-vu.md](17-bo-testcase-phan-quyen-va-nghiep-vu.md) | Bộ testcase RBAC (`TC-RBAC-01..20`), Xếp lịch thi tự động (`TC-EXAM-01..10`) và UI/UX (`TC-UI-01..05`) | ✅ Cập nhật 2026-12-25 | Nghiệm thu RBAC & báo cáo |
 | [phan-cong-cong-viec.md](phan-cong-cong-viec.md) | Phân công nhóm 4 người + quy trình Git | ✅ Dùng được | Ai làm gì, ai sở hữu file nào |
 
-> **Lưu ý dọn tài liệu (2026-11-26):** Đã gỡ bỏ các bản nháp/trùng lặp cũ (`tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`, `design/duyet-mau*.html`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
+## Bộ tài liệu thiết kế 2.0 (phục vụ viết báo cáo)
+
+| File | Nội dung |
+|---|---|
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md](tai-lieu-thiet-ke/01_Requirements_Analysis/01_Tong_Quan_He_Thong.md) | Tổng quan hệ thống & bài toán |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/02_Phan_Tich_Actor_Role.md](tai-lieu-thiet-ke/01_Requirements_Analysis/02_Phan_Tich_Actor_Role.md) | Phân tích Actor & Vai trò |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/03_Dac_Ta_Yeu_Cau_FR_NFR.md](tai-lieu-thiet-ke/01_Requirements_Analysis/03_Dac_Ta_Yeu_Cau_FR_NFR.md) | Đặc tả FR & NFR |
+| [tai-lieu-thiet-ke/01_Requirements_Analysis/06_Dac_Ta_Use_Case.md](tai-lieu-thiet-ke/01_Requirements_Analysis/06_Dac_Ta_Use_Case.md) | Đặc tả Use Case chi tiết |
+| [tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md](tai-lieu-thiet-ke/02_System_Design/02_Database_Design_Dictionary.md) | Từ điển dữ liệu CSDL |
+| [tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md](tai-lieu-thiet-ke/02_System_Design/04_API_Specification.md) | Đặc tả REST API (bảng báo cáo) |
+| [tai-lieu-thiet-ke/02_System_Design/05_Role_Permission_Matrix.md](tai-lieu-thiet-ke/02_System_Design/05_Role_Permission_Matrix.md) | Ma trận phân quyền RBAC v2.2 & sơ đồ thu hồi phiên |
+| [tai-lieu-thiet-ke/02_System_Design/06_Backend_Frontend_Design.md](tai-lieu-thiet-ke/02_System_Design/06_Backend_Frontend_Design.md) | Thiết kế kiến trúc BE/FE & luồng request |
+
+> **Lưu ý dọn tài liệu (2026-12-18):** Đã gỡ bỏ các bản nháp/mockup HTML cũ (`docs/design/*.html`, `tong-quan-kien-truc.html`, `lich-hoc-backend.md`, `archive/Functional_Requirements_Class_Management_v0.2.docx`). Nguồn chân lý về kiến trúc hợp nhất nằm tại [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
 
 ---
 
@@ -102,8 +118,8 @@ Rà soát nghiệp vụ toàn bộ tài liệu, sửa mâu thuẫn nội bộ v�
 ## Cập nhật triển khai và phân công (2026-10-26)
 
 - Phân công màn hình đã thống nhất: Đức Anh phụ trách đào tạo SCR-10–24; Đạt phụ trách học vụ SCR-25–43 và dashboard/quản trị SCR-03–05, SCR-47–51; PM phụ trách xác thực, màn toàn cục và thùng rác. Chi tiết tại [phan-cong-cong-viec.md](phan-cong-cong-viec.md).
-- Backend hiện có **136 route** (`php artisan route:list`, 2026-11-09) — đã có đủ `dashboard/teacher` + `dashboard/student`. Lệch còn lại: 5 route chưa đặc tả (`logs` 3, `audit-logs` 1, `user` 1) và 1 operation đặc tả chưa code (`me/schedule`, không tồn tại — dùng `/api/schedules`). Chi tiết từng nhóm: [04-api-contract.md](04-api-contract.md) §18; phân tích đầy đủ: [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
-- Postman có 74 request (đo 2026-10-26, chưa cập nhật lại sau đợt lịch học/lịch thi). OpenAPI có **68 path / 105 operation** — vẫn thiếu so với 132 operation đặc tả; không so sánh số path trực tiếp với tổng endpoint trong hợp đồng.
+- Backend hiện có **156 route** (`php artisan route:list`, 2026-12-13) — trong đó **151 route `/api`**. OpenAPI đã phủ **103 path / 151 operation**, đối chiếu `route:list`: **0 route `/api` thiếu**. Chi tiết từng nhóm: [04-api-contract.md](04-api-contract.md) §18; phân tích đầy đủ: [09-kien-truc-he-thong.md](09-kien-truc-he-thong.md).
+- Postman collection: chạy Newman **268 request / 475 assertion / 512 test-script — 0 fail** (2026-12-13). Collection tự lưu token, khôi phục mật khẩu demo và dùng fixture duy nhất nên chạy lại được nhiều lần. Rate limit: API chung 120 request/phút; đăng nhập 5/phút production, 60/phút môi trường khác. Hướng dẫn: [postman/HUONG-DAN-TEST.md](postman/HUONG-DAN-TEST.md).
 - Nhánh `pm-menu-cau-hinh`: FE đã xong SCR-47 (quản lý menu) và SCR-48 (sửa menu; thêm menu bằng form tại chỗ ở `/menu`). Đường dẫn không khớp route nay tách hai kết cục — URL có trong menu ra trang "chưa làm" trong layout, URL không ai khai ra 404 đứng riêng ngoài layout (xem [05-screens.md](05-screens.md) §2).
 
 ## Cập nhật v0.5 (2026-11-26)

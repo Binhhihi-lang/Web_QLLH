@@ -31,14 +31,14 @@ export const hocVuRoutes: Routes = [
   {
     path: 'lop-hoc-phan',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'] },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view'] },
     loadComponent: () =>
       import('@features/hoc-vu/lop-hoc-phan/danh-sach').then((m) => m.LopHocPhanDanhSach),
   },
   {
     path: 'lop-hoc-phan/:id/lich-hoc',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-27', title: 'Lịch học của lớp' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view'], ma: 'SCR-27', title: 'Lịch học của lớp' },
     loadComponent: () =>
       import('@features/hoc-vu/lop-hoc-phan/lich-hoc').then((m) => m.LopHocPhanLichHocPage),
   },
@@ -47,30 +47,30 @@ export const hocVuRoutes: Routes = [
     // cho vai trò này nên màn hình ẩn các cột còn lại (xem `sinh-vien.ts`).
     path: 'lop-hoc-phan/:id/sinh-vien',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'] },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view'] },
     loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/sinh-vien').then((m) => m.LopHocPhanSinhVien),
   },
   {
     path: 'lop-hoc-phan/:id/chuyen-can',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-40', title: 'Thống kê chuyên cần' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['grades.view', 'attendance.manage'], ma: 'SCR-40', title: 'Thống kê chuyên cần' },
     loadComponent: () =>
       import('@features/hoc-vu/diem-danh/chuyen-can').then((m) => m.DiemDanhChuyenCan),
   },
-  { path: 'lop-hoc-phan/:id/diem/lich-su', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-43', title: 'Lịch sử sửa điểm' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/diem').then((m) => m.LopHocPhanDiem) },
-  { path: 'lop-hoc-phan/:id/diem', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-41', title: 'Bảng điểm lớp' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/diem').then((m) => m.LopHocPhanDiem) },
+  { path: 'lop-hoc-phan/:id/diem/lich-su', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['grades.view', 'grades.edit'], ma: 'SCR-43', title: 'Lịch sử sửa điểm' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/diem').then((m) => m.LopHocPhanDiem) },
+  { path: 'lop-hoc-phan/:id/diem', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['grades.view', 'grades.edit'], ma: 'SCR-41', title: 'Bảng điểm lớp' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/diem').then((m) => m.LopHocPhanDiem) },
   // Mở lớp hàng loạt theo chương trình (2026-11-13). Phải khai TRƯỚC
   // `lop-hoc-phan/:id` để router không hiểu "mo-theo-chuong-trinh" là id.
-  { path: 'lop-hoc-phan/mo-theo-chuong-trinh', canActivate: [roleGuard], data: { roles: ['ADMIN'], title: 'Mở lớp theo chương trình' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/mo-theo-chuong-trinh').then((m) => m.MoLopTheoChuongTrinh) },
-  { path: 'lop-hoc-phan/them', canActivate: [roleGuard], data: { roles: ['ADMIN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
-  { path: 'lop-hoc-phan/:id/sua', canActivate: [roleGuard], data: { roles: ['ADMIN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
-  { path: 'lop-hoc-phan/:id', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/chi-tiet').then((m) => m.LopHocPhanChiTiet) },
+  { path: 'lop-hoc-phan/mo-theo-chuong-trinh', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'], title: 'Mở lớp theo chương trình' }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/mo-theo-chuong-trinh').then((m) => m.MoLopTheoChuongTrinh) },
+  { path: 'lop-hoc-phan/them', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
+  { path: 'lop-hoc-phan/:id/sua', canActivate: [roleGuard], data: { roles: ['ADMIN'], permissions: ['sections.manage'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/form').then((m) => m.LopHocPhanForm) },
+  { path: 'lop-hoc-phan/:id', canActivate: [roleGuard], data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view'] }, loadComponent: () => import('@features/hoc-vu/lop-hoc-phan/chi-tiet').then((m) => m.LopHocPhanChiTiet) },
 
   // SCR-30/31/32/33 — Đăng ký theo vai trò
   {
     path: 'dang-ky',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'], ma: 'SCR-30', title: 'Đăng ký' },
+    data: { roles: ['ADMIN'], permissions: ['enrollments.override'], ma: 'SCR-30', title: 'Đăng ký' },
     loadComponent: () => import('@features/hoc-vu/dang-ky/dang-ky-ho').then((m) => m.DangKyHo),
   },
   {
@@ -97,7 +97,7 @@ export const hocVuRoutes: Routes = [
   {
     path: 'dang-ky/danh-sach',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-31', title: 'Danh sách đăng ký' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['enrollments.view'], ma: 'SCR-31', title: 'Danh sách đăng ký' },
     loadComponent: () => import('@features/hoc-vu/dang-ky/danh-sach').then((m) => m.DangKyDanhSach),
   },
   {
@@ -111,7 +111,7 @@ export const hocVuRoutes: Routes = [
   {
     path: 'lich-hoc',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-35', title: 'Lịch học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view', 'catalog.manage', 'exams.view'], ma: 'SCR-35', title: 'Lịch học' },
     loadComponent: () => import('@features/hoc-vu/lich-hoc/tuan').then((m) => m.LichHocTuan),
   },
 
@@ -119,7 +119,7 @@ export const hocVuRoutes: Routes = [
   {
     path: 'lich-thi',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-36', title: 'Lịch thi' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['exams.view'], ma: 'SCR-36', title: 'Lịch thi' },
     loadComponent: () =>
       import('@features/hoc-vu/lich-thi/danh-sach').then((m) => m.LichThiTrang),
   },
@@ -133,14 +133,14 @@ export const hocVuRoutes: Routes = [
   {
     path: 'diem-danh',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-38', title: 'Điểm danh' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['attendance.manage'], ma: 'SCR-38', title: 'Điểm danh' },
     loadComponent: () =>
       import('@features/hoc-vu/diem-danh/danh-sach').then((m) => m.DiemDanhDanhSach),
   },
   {
     path: 'diem-danh/:sessionId',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-39', title: 'Điểm danh buổi học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['attendance.manage'], ma: 'SCR-39', title: 'Điểm danh buổi học' },
     loadComponent: () =>
       import('@features/hoc-vu/diem-danh/chi-tiet').then((m) => m.DiemDanhChiTiet),
   },
@@ -149,7 +149,7 @@ export const hocVuRoutes: Routes = [
   {
     path: 'diem',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-41', title: 'Nhập điểm' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['grades.view', 'grades.edit'], ma: 'SCR-41', title: 'Nhập điểm' },
     loadComponent: () =>
       import('@features/hoc-vu/diem/danh-sach-lop').then((m) => m.DanhSachLopNhapDiem),
   },

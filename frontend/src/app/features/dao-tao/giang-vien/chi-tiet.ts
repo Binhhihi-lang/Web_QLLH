@@ -212,7 +212,7 @@ export class GiangVienChiTiet implements OnInit {
   readonly loi = signal<string | null>(null);
   readonly giangVien = signal<GiangVienHoSo | null>(null);
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
 
   /**
    * `withComponentInputBinding()` gắn tham số route vào input mà **không ép kiểu**,

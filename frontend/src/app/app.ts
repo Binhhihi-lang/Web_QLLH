@@ -9,4 +9,16 @@ import { RouterOutlet } from '@angular/router';
 })
 export class App {
   protected readonly title = signal('frontend');
+
+  constructor() {
+    try {
+      if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
+        if (localStorage.getItem('giao_dien') === 'dark') {
+          document.documentElement.dataset['theme'] = 'dark';
+        }
+      }
+    } catch {
+      // Trình duyệt chặn localStorage (chế độ riêng tư) — giữ giao diện sáng mặc định.
+    }
+  }
 }

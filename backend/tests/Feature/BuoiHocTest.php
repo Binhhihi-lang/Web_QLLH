@@ -193,11 +193,16 @@ class BuoiHocTest extends TestCase
         $this->sinhLich()->assertForbidden();
     }
 
-    public function test_sinh_vien_chua_dang_ky_khong_xem_duoc_lich_lop(): void
+    public function test_sinh_vien_chua_dang_ky_chi_xem_duoc_lich_lop_dang_mo(): void
     {
         $sinhVien = User::factory()->sinhVien()->create();
         $this->actingAs($sinhVien, 'sanctum');
 
+        // Lớp OPEN: sinh viên được xem trước lịch để cân nhắc đăng ký.
+        $this->getJson("/api/sections/{$this->lop->id}/sessions")->assertOk();
+
+        // Lớp CLOSED mà chưa đăng ký: vẫn bị chặn.
+        $this->lop->update(['trang_thai' => LopHocPhan::CLOSED]);
         $this->getJson("/api/sections/{$this->lop->id}/sessions")->assertForbidden();
     }
 

@@ -41,11 +41,11 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
     @if (loi()) {
       <app-alert muc="danger">{{ loi() }}</app-alert>
     }
-    @if (hocKyDaDong()) {
+    @if (hocKyDaDong() && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
         Học kỳ của lớp học phần này đã đóng. Mọi thao tác thêm, sửa, hủy hoặc mở lại buổi học đều đã bị khóa.
       </app-alert>
-    } @else if (daChotDiem()) {
+    } @else if (daChotDiem() && !laSinhVien()) {
       <app-alert class="canh-bao-khoa" muc="info" title="Lớp học phần đã chốt điểm">
         Lớp học phần đã chốt điểm nên không thể thay đổi lịch học.
       </app-alert>
@@ -113,13 +113,17 @@ import { XungDotLich, XungDotLichKhoi, docXungDotLich } from '@features/hoc-vu/x
           </label>
         </div>
 
+        @if (loiThem()) {
+          <app-alert muc="danger">{{ loiThem() }}</app-alert>
+        }
+
         @if (xungDotThem(); as xd) {
           <app-xung-dot-lich [duLieu]="xd" />
         }
 
         <div class="nut-phu">
           <app-button variant="secondary" (click)="dongFormThem()">Hủy</app-button>
-          <app-button variant="primary" [disabled]="!themHopLe()" [loading]="dangLuu()" (click)="them()">
+          <app-button variant="primary" [disabled]="dangLuu()" [loading]="dangLuu()" (click)="them()">
             Thêm buổi
           </app-button>
         </div>
@@ -420,7 +424,9 @@ export class LopHocPhanLichHoc {
   readonly dangHoiHuy = signal<BuoiHoc | null>(null);
   /** Xung đột lịch backend trả khi thêm buổi — hiện thành danh sách, không chỉ một câu. */
   readonly xungDotThem = signal<XungDotLich | null>(null);
+  readonly loiThem = signal('');
 
+  readonly laSinhVien = computed(() => this.auth.coVaiTro('SINH_VIEN'));
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
   readonly daChotDiem = computed(() => !!this.lop()?.da_chot_diem);
   readonly lopDaHuy = computed(() => this.lop()?.trang_thai === 'CANCELLED');
@@ -447,11 +453,10 @@ export class LopHocPhanLichHoc {
 
   readonly coQuyenGhi = computed(() => {
     if (this.lopDaKhoa()) return false;
-    const vaiTro = this.auth.nguoiDung()?.vai_tro;
-    return vaiTro === 'ADMIN' || vaiTro === 'GIANG_VIEN';
+    return this.auth.coQuyen('sessions.manage');
   });
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sessions.manage'));
 
   constructor() {
     this.lopHocPhan.layTuyChon('rooms').subscribe({ next: (rows) => this.phong.set(rows) });
@@ -499,6 +504,7 @@ export class LopHocPhanLichHoc {
   moFormThem(): void {
     this.dangThem.set(true);
     this.xungDotThem.set(null);
+    this.loiThem.set('');
     this.moi.ngay_hoc = '';
     this.moi.tiet_bat_dau = 1;
     this.moi.tiet_ket_thuc = 3;
@@ -509,12 +515,28 @@ export class LopHocPhanLichHoc {
   dongFormThem(): void {
     this.dangThem.set(false);
     this.xungDotThem.set(null);
+    this.loiThem.set('');
   }
 
   them(): void {
-    if (!this.themHopLe() || this.dangLuu()) return;
-    this.dangLuu.set(true);
+    if (this.dangLuu()) return;
+    this.loiThem.set('');
     this.xungDotThem.set(null);
+
+    if (!this.moi.ngay_hoc) {
+      this.loiThem.set('Vui lòng chọn ngày học.');
+      return;
+    }
+    if (this.moi.phong_hoc_id <= 0) {
+      this.loiThem.set('Vui lòng chọn phòng học.');
+      return;
+    }
+    if (this.moi.tiet_ket_thuc < this.moi.tiet_bat_dau) {
+      this.loiThem.set('Tiết kết thúc phải lớn hơn hoặc bằng tiết bắt đầu.');
+      return;
+    }
+
+    this.dangLuu.set(true);
     this.buoiHoc.themBuoi(this.lopId(), this.moi).subscribe({
       next: () => {
         this.dangLuu.set(false);
@@ -600,7 +622,7 @@ export class LopHocPhanLichHoc {
 @Component({
   selector: 'app-lop-hoc-phan-lich-hoc-page',
   standalone: true,
-  imports: [RouterLink, PageHeader, LopHocPhanLichHoc],
+  imports: [RouterLink, AppButton, PageHeader, LopHocPhanLichHoc],
   template: `
     <app-page-header
       title="Lịch học"

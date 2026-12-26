@@ -21,7 +21,7 @@ describe('PhongHocChiTiet', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '1' } } } },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
         { provide: PhongHocService, useValue: service },
       ],
     });
@@ -47,7 +47,7 @@ describe('PhongHocChiTiet', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '999' } } },
         },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'TEACHER' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'TEACHER' }), coQuyen: () => false } },
         { provide: PhongHocService, useValue: service },
       ],
     });

@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\LopHocPhan;
+use App\Models\Role;
 use App\Models\User;
 
 /**
@@ -18,7 +19,11 @@ class LopHocPhanPolicy
 
     public function xem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        if ($nguoiDung->laAdmin()) {
+        if ($nguoiDung->laAdmin() || $this->coQuyenToanTruong($nguoiDung, 'sections.view')) {
+            return true;
+        }
+
+        if ($this->trongPhamViTruongKhoa($nguoiDung, $lop, 'sections.view')) {
             return true;
         }
 
@@ -26,27 +31,27 @@ class LopHocPhanPolicy
             return $this->laGiangVienCuaLop($nguoiDung, $lop);
         }
 
-        // STUDENT thấy lớp đang mở, hoặc lớp mình đã đăng ký.
-        if ($lop->trang_thai === LopHocPhan::OPEN) {
-            return true;
+        if ($nguoiDung->laSinhVien()) {
+            // STUDENT thấy lớp đang mở, hoặc lớp mình đã đăng ký.
+            return $lop->trang_thai === LopHocPhan::OPEN || $this->daDangKy($nguoiDung, $lop);
         }
 
-        return $this->daDangKy($nguoiDung, $lop);
+        return false;
     }
 
     public function tao(User $nguoiDung): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('sections.manage');
     }
 
     public function sua(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('sections.manage');
     }
 
     public function xoa(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('sections.manage');
     }
 
     /**
@@ -71,55 +76,85 @@ class LopHocPhanPolicy
     public function xemSinhVien(User $nguoiDung, LopHocPhan $lop): bool
     {
         return $nguoiDung->laAdmin()
+            || $this->coQuyenToanTruong($nguoiDung, 'sections.view')
+            || $this->trongPhamViTruongKhoa($nguoiDung, $lop, 'sections.view')
             || $this->laGiangVienCuaLop($nguoiDung, $lop)
             || $this->daDangKy($nguoiDung, $lop);
     }
 
     public function xemDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $nguoiDung->laAdmin() || $this->laGiangVienCuaLop($nguoiDung, $lop);
+        return $nguoiDung->laAdmin()
+            || $this->coQuyenToanTruong($nguoiDung, 'grades.view')
+            || $this->trongPhamViTruongKhoa($nguoiDung, $lop, 'grades.view')
+            || $this->laGiangVienCuaLop($nguoiDung, $lop);
     }
 
     /**
-     * Lịch của lớp: ADMIN, giảng viên phụ trách, và sinh viên đã đăng ký ACTIVE.
-     * Sinh viên chưa đăng ký không xem được lịch của lớp (FR-10.03).
+     * Lịch của lớp: ADMIN, giảng viên phụ trách, sinh viên đã đăng ký ACTIVE,
+     * hoặc sinh viên xem trước lịch lớp đang mở đăng ký (OPEN).
      */
     public function xemBuoiHoc(User $nguoiDung, LopHocPhan $lop): bool
     {
         return $nguoiDung->laAdmin()
+            || $this->coQuyenToanTruong($nguoiDung, 'sections.view')
+            || $this->trongPhamViTruongKhoa($nguoiDung, $lop, 'sections.view')
             || $this->laGiangVienCuaLop($nguoiDung, $lop)
-            || $this->daDangKy($nguoiDung, $lop);
+            || $this->daDangKy($nguoiDung, $lop)
+            || ($nguoiDung->laSinhVien() && $lop->trang_thai === LopHocPhan::OPEN);
     }
 
     /**
-     * Sinh lịch, thêm, sửa, hủy, mở lại, xóa buổi — CHỈ ADMIN.
+     * Sinh lịch, thêm, sửa, hủy, mở lại, xóa buổi — người có quyền `sessions.manage`.
      *
-     * Giảng viên không tự xếp lịch và không tự hủy buổi; vai trò này như
-     * phòng đào tạo. Giảng viên vẫn xem lịch lớp mình (`xemBuoiHoc`) và
-     * điểm danh (`diemDanh`) — chỉ mất quyền thay đổi lịch.
+     * Giảng viên thường không tự xếp lịch và không tự hủy buổi; giảng viên
+     * vẫn xem lịch lớp mình (`xemBuoiHoc`) và điểm danh (`diemDanh`).
      */
     public function quanLyBuoiHoc(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('sessions.manage');
     }
 
     public function nhapDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $this->laGiangVienCuaLop($nguoiDung, $lop);
+        return $nguoiDung->laAdmin() || $this->laGiangVienCuaLop($nguoiDung, $lop);
     }
 
     /**
-     * BR-03: chỉ TEACHER phụ trách lớp được chốt điểm — ADMIN không chốt hộ
-     * (docs/06-test-plan.md §5: `POST /api/sections/{id}/finalize` → ADMIN 403).
+     * Ma trận phân quyền: ADMIN và TEACHER phụ trách lớp đều được nhập/chốt điểm.
      */
     public function chotDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $this->laGiangVienCuaLop($nguoiDung, $lop);
+        return $nguoiDung->laAdmin()
+            || $this->coQuyenToanTruong($nguoiDung, 'grades.lock')
+            || $this->laGiangVienCuaLop($nguoiDung, $lop);
     }
 
     public function moKhoaDiem(User $nguoiDung, LopHocPhan $lop): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('grades.unlock');
+    }
+
+    private function coQuyenToanTruong(User $nguoiDung, string $maQuyen): bool
+    {
+        return ($nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO) || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI))
+            && $nguoiDung->coQuyen($maQuyen);
+    }
+
+    private function trongPhamViTruongKhoa(User $nguoiDung, LopHocPhan $lop, string $maQuyen): bool
+    {
+        if (! $nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) || ! $nguoiDung->coQuyen($maQuyen)) {
+            return false;
+        }
+
+        $phamVi = $nguoiDung->phamViKhoaIds();
+        if ($phamVi === []) {
+            return false;
+        }
+
+        $lop->loadMissing('monHoc');
+
+        return $lop->monHoc !== null && in_array((int) $lop->monHoc->khoa_id, $phamVi, true);
     }
 
     private function laGiangVienCuaLop(User $nguoiDung, LopHocPhan $lop): bool

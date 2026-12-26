@@ -128,6 +128,12 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
           provide: AuthService,
           useValue: {
             nguoiDung: () => ({ id: 1, name: 'Test', email: 't@e.vn', vai_tro: options?.vaiTro ?? 'GIANG_VIEN' }),
+            coQuyen: (q: string) => {
+              const vt = options?.vaiTro ?? 'GIANG_VIEN';
+              if (vt === 'ADMIN') return true;
+              if (vt === 'GIANG_VIEN') return q === 'grades.edit' || q === 'grades.lock' || q === 'grades.view';
+              return false;
+            },
           },
         },
         {
@@ -347,5 +353,34 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
 
     expect(mockService.moKhoaDiem).toHaveBeenCalledWith(7, 'Phúc khảo điểm cuối kỳ');
     expect(component.daChot()).toBe(false);
+  });
+
+  it('cho phép giảng viên nhập và chốt điểm thập phân như 8.2, 4.1, 2.3 sau khi được mở khóa', async () => {
+    await taoTrang(
+      [
+        dongDiem(1, 'SV000001', 'Nguyễn Văn An', {
+          diem_chuyen_can: 8.2,
+          diem_giua_ky: 4.1,
+          diem_cuoi_ky: 2.3,
+        }),
+      ],
+      undefined,
+      {
+        vaiTro: 'GIANG_VIEN',
+        daChot: false,
+        trangThaiHocKy: 'ONGOING',
+      },
+    );
+
+    expect(component.hopLe()).toBe(true);
+    expect(component.duDiem()).toBe(true);
+
+    const dong = component.diem()[0];
+    dong.diem_cuoi_ky = 9.2;
+    component.danhDauSua(dong);
+
+    expect(component.hopLe()).toBe(true);
+    expect(component.duDiem()).toBe(true);
+    expect(component.tong(dong)).toBe('7.67');
   });
 });

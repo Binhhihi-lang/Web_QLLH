@@ -7,12 +7,24 @@ use App\Models\LopHocPhan;
 use App\Models\SinhVien;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @extends Factory<DangKyHocPhan>
  */
 class DangKyHocPhanFactory extends Factory
 {
+    public function configure(): static
+    {
+        return $this->afterCreating(function (DangKyHocPhan $dangKy): void {
+            if ($dangKy->trang_thai === DangKyHocPhan::ACTIVE) {
+                DB::table('lop_hoc_phan')
+                    ->where('id', $dangKy->lop_hoc_phan_id)
+                    ->increment('si_so_hien_tai', 1);
+            }
+        });
+    }
+
     public function definition(): array
     {
         return [

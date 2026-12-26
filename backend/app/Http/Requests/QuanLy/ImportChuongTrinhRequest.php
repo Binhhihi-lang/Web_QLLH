@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\QuanLy;
 
+use App\Models\ChuongTrinhMon;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Import môn vào chương trình đào tạo (BR-31).
@@ -27,6 +29,9 @@ class ImportChuongTrinhRequest extends FormRequest
             'rows.*.ma_mon' => ['required', 'string', 'max:20'],
             'rows.*.ky_thu' => ['sometimes', 'nullable', 'integer', 'between:1,10'],
             'rows.*.bat_buoc' => ['sometimes', 'boolean'],
+            'rows.*.loai_mon' => ['sometimes', 'string', Rule::in(ChuongTrinhMon::CAC_LOAI_MON)],
+            'rows.*.nhom_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'rows.*.to_hop_tu_chon' => ['sometimes', 'nullable', 'string', 'max:40'],
         ];
     }
 

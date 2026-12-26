@@ -9,6 +9,7 @@ import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
 import { PageHeader } from '@shared/ui/page-header';
 import { StatusBadge } from '@shared/ui/status-badge';
+import { nhanLoaiHocPhan, sacLoaiHocPhan } from '@shared/utils/loai-hoc-phan';
 
 @Component({
   selector: 'app-lop-hoc-phan-chi-tiet',
@@ -46,7 +47,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
               Hủy lớp
             </app-button>
           }
-          @if (x.da_chot_diem) {
+          @if (x.da_chot_diem && coTheMoKhoaDiem()) {
             <app-button variant="secondary" (click)="moHopMoKhoa()">
               <span class="material-icons" aria-hidden="true">lock_open</span>
               Mở khóa điểm
@@ -59,7 +60,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
         }
       </app-page-header>
 
-      @if (hocKyDaDong()) {
+      @if (hocKyDaDong() && !laSinhVien()) {
         <app-alert class="canh-bao-khoa" muc="warning" title="Học kỳ đã đóng">
           Học kỳ đã kết thúc và đóng sổ. Lớp học phần chỉ ở chế độ xem, không thể chỉnh sửa, đổi trạng thái hay thay đổi lịch học.
         </app-alert>
@@ -78,6 +79,15 @@ import { StatusBadge } from '@shared/ui/status-badge';
       <section class="card" aria-label="Thông tin lớp học phần">
         <div>
           <small>Môn học</small><strong>{{ x.mon_hoc.ma_mon }} · {{ x.mon_hoc.ten_mon }}</strong>
+        </div>
+        <div>
+          <small>Loại học phần</small>
+          <div class="loai-hp-cell">
+            <app-status-badge [mau]="sacLoai(x.mon_hoc.loai_hoc_phan)" [label]="nhanLoai(x.mon_hoc.loai_hoc_phan)" />
+            @if (x.mon_hoc.chi_nhap_diem_tong_ket) {
+              <small>Chỉ nhập điểm tổng kết</small>
+            }
+          </div>
         </div>
         <div>
           <small>Học kỳ</small><strong>{{ x.hoc_ky.ten_hoc_ky }} · {{ x.hoc_ky.nam_hoc }}</strong>
@@ -193,6 +203,14 @@ import { StatusBadge } from '@shared/ui/status-badge';
       padding: 18px;
       background: var(--color-surface);
     }
+    .card .loai-hp-cell {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0;
+      background: transparent;
+    }
     small {
       color: var(--color-ink-muted);
       font-size: var(--text-caption);
@@ -294,8 +312,11 @@ export class LopHocPhanChiTiet {
   readonly dangMoKhoa = signal(false);
   readonly dangXuLyMoKhoa = signal(false);
   lyDoMoKhoa = '';
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
-  readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sections.manage'));
+  readonly coTheMoKhoaDiem = computed(() => this.auth.coQuyen('grades.unlock'));
+  readonly nhanLoai = nhanLoaiHocPhan;
+  readonly sacLoai = sacLoaiHocPhan;
+  readonly laSinhVien = computed(() => this.auth.coVaiTro('SINH_VIEN'));
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
 
   constructor() {
@@ -341,7 +362,7 @@ export class LopHocPhanChiTiet {
   }
 
   moHopMoKhoa(): void {
-    if (!this.laAdmin() || this.hocKyDaDong() || !this.lop()?.da_chot_diem) return;
+    if (!this.coTheMoKhoaDiem() || this.hocKyDaDong() || !this.lop()?.da_chot_diem) return;
     this.lyDoMoKhoa = '';
     this.dangMoKhoa.set(true);
   }

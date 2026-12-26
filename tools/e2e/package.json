@@ -1,0 +1,20 @@
+{
+  "name": "qllh-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bo kiem thu E2E Playwright tren UI that cho 4 luong chinh cua QLLH",
+  "scripts": {
+    "e2e:cham": "cross-env SLOW_MO=700 STEP_PAUSE=1300 playwright test --headed --workers=1",
+    "e2e:sieu-cham": "cross-env SLOW_MO=1100 STEP_PAUSE=2200 playwright test --headed --workers=1",
+    "e2e:nhanh": "cross-env SLOW_MO=0 STEP_PAUSE=0 playwright test --workers=1",
+    "e2e:luong1": "cross-env SLOW_MO=700 STEP_PAUSE=1300 playwright test tests/01-dang-ky-hoc-phan.spec.ts --headed --workers=1",
+    "e2e:luong2": "cross-env SLOW_MO=700 STEP_PAUSE=1300 playwright test tests/02-phan-quyen-rbac.spec.ts --headed --workers=1",
+    "e2e:luong3": "cross-env SLOW_MO=700 STEP_PAUSE=1300 playwright test tests/03-xep-lich-thi-tu-dong.spec.ts --headed --workers=1",
+    "e2e:luong4": "cross-env SLOW_MO=700 STEP_PAUSE=1300 playwright test tests/04-diem-danh-diem-chot-mo-khoa.spec.ts --headed --workers=1",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "cross-env": "^7.0.3"
+  }
+}

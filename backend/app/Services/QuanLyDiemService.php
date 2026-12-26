@@ -3,11 +3,15 @@
 namespace App\Services;
 
 use App\Exceptions\LoiNghiepVu;
+use App\Models\CauHinh;
+use App\Models\ChuongTrinhMon;
 use App\Models\DangKyHocPhan;
 use App\Models\Diem;
+use App\Models\DiemDanh;
 use App\Models\HocKy;
 use App\Models\LichSuDiem;
 use App\Models\LopHocPhan;
+use App\Models\MonHoc;
 use App\Models\SinhVien;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -29,7 +33,7 @@ class QuanLyDiemService
     ): array {
         return DB::transaction(function () use ($dangKy, $duLieu, $nguoiThucHien, $lyDo) {
             /** @var LopHocPhan $lop */
-            $lop = LopHocPhan::query()->lockForUpdate()->findOrFail($dangKy->lop_hoc_phan_id);
+            $lop = LopHocPhan::query()->with(['hocKy', 'monHoc'])->lockForUpdate()->findOrFail($dangKy->lop_hoc_phan_id);
 
             if ($nguoiThucHien->laGiangVien()) {
                 $giangVienId = $nguoiThucHien->giangVien?->id;
@@ -72,37 +76,71 @@ class QuanLyDiemService
                 $cacGiaTriCu[$truong] = $diem->getAttribute($truong);
             }
 
-            $thanhPhanThayDoi = ! $diemDaTonTai;
-            foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky'] as $truong) {
-                if ($this->giaTriDiemAudit($cacGiaTriCu[$truong]) !== $this->giaTriDiemAudit($duLieu[$truong])) {
-                    $thanhPhanThayDoi = true;
-                    break;
+            $chiNhapTongKet = $lop->monHoc?->chiNhapDiemTongKet() ?? false;
+
+            if ($chiNhapTongKet) {
+                $tongKetMoi = array_key_exists('diem_tong_ket', $duLieu)
+                    ? $this->soHoacNull($duLieu['diem_tong_ket'])
+                    : null;
+                if ($tongKetMoi !== null) {
+                    $tongKetMoi = round($tongKetMoi, 2);
                 }
+
+                $tongKetThayDoi = ! $diemDaTonTai
+                    || $this->giaTriDiemAudit($cacGiaTriCu['diem_tong_ket']) !== $this->giaTriDiemAudit($tongKetMoi);
+
+                $ketQuaDiem = $tongKetThayDoi
+                    ? $this->quyDoiTuDiemTongKet($tongKetMoi, $bangQuyDoi)
+                    : array_intersect_key($cacGiaTriCu, array_flip([
+                        'diem_tong_ket',
+                        'diem_chu',
+                        'xep_loai',
+                        'diem_he_4',
+                        'ket_qua',
+                    ]));
+
+                $cacGiaTriMoi = [
+                    'diem_chuyen_can' => null,
+                    'diem_giua_ky' => null,
+                    'diem_cuoi_ky' => null,
+                    ...$ketQuaDiem,
+                    'quy_doi_diem_id' => $tongKetThayDoi
+                        ? ($tongKetMoi === null ? null : $phienBanQuyDoi->id)
+                        : $cacGiaTriCu['quy_doi_diem_id'],
+                ];
+            } else {
+                $thanhPhanThayDoi = ! $diemDaTonTai;
+                foreach (['diem_chuyen_can', 'diem_giua_ky', 'diem_cuoi_ky'] as $truong) {
+                    if ($this->giaTriDiemAudit($cacGiaTriCu[$truong]) !== $this->giaTriDiemAudit($duLieu[$truong])) {
+                        $thanhPhanThayDoi = true;
+                        break;
+                    }
+                }
+
+                $ketQuaDiem = $thanhPhanThayDoi
+                    ? $this->tinhKetQuaDiem($duLieu, $trongSo, $bangQuyDoi)
+                    : array_intersect_key($cacGiaTriCu, array_flip([
+                        'diem_tong_ket',
+                        'diem_chu',
+                        'xep_loai',
+                        'diem_he_4',
+                        'ket_qua',
+                    ]));
+
+                $cacGiaTriMoi = [
+                    'diem_chuyen_can' => $duLieu['diem_chuyen_can'],
+                    'diem_giua_ky' => $duLieu['diem_giua_ky'],
+                    'diem_cuoi_ky' => $duLieu['diem_cuoi_ky'],
+                    ...$ketQuaDiem,
+                    'quy_doi_diem_id' => $thanhPhanThayDoi
+                        ? ($duLieu['diem_chuyen_can'] === null
+                            || $duLieu['diem_giua_ky'] === null
+                            || $duLieu['diem_cuoi_ky'] === null
+                            ? null
+                            : $phienBanQuyDoi->id)
+                        : $cacGiaTriCu['quy_doi_diem_id'],
+                ];
             }
-
-            $ketQuaDiem = $thanhPhanThayDoi
-                ? $this->tinhKetQuaDiem($duLieu, $trongSo, $bangQuyDoi)
-                : array_intersect_key($cacGiaTriCu, array_flip([
-                    'diem_tong_ket',
-                    'diem_chu',
-                    'xep_loai',
-                    'diem_he_4',
-                    'ket_qua',
-                ]));
-
-            $cacGiaTriMoi = [
-                'diem_chuyen_can' => $duLieu['diem_chuyen_can'],
-                'diem_giua_ky' => $duLieu['diem_giua_ky'],
-                'diem_cuoi_ky' => $duLieu['diem_cuoi_ky'],
-                ...$ketQuaDiem,
-                'quy_doi_diem_id' => $thanhPhanThayDoi
-                    ? ($duLieu['diem_chuyen_can'] === null
-                        || $duLieu['diem_giua_ky'] === null
-                        || $duLieu['diem_cuoi_ky'] === null
-                        ? null
-                        : $phienBanQuyDoi->id)
-                    : $cacGiaTriCu['quy_doi_diem_id'],
-            ];
 
             $diem->fill($cacGiaTriMoi);
             $diem->save();
@@ -125,7 +163,13 @@ class QuanLyDiemService
                 ]);
             }
 
-            return $this->dinhDangDongDiem($dangKy->fresh(['sinhVien.lopHanhChinh', 'diem']), $lop);
+            $duThi = $this->tinhDieuKienDuThiTheoDangKy([$dangKy->id], [$dangKy->id => $lop->monHoc]);
+
+            return $this->dinhDangDongDiem(
+                $dangKy->fresh(['sinhVien.lopHanhChinh', 'diem']),
+                $lop,
+                $duThi[$dangKy->id] ?? null,
+            );
         });
     }
 
@@ -179,12 +223,14 @@ class QuanLyDiemService
      * nạp lại cùng dữ liệu hai lần); bỏ trống thì tự truy vấn.
      *
      * @param  Collection<int, DangKyHocPhan>|null  $dangKyDaTai
+     * @param  array<int, string>|null  $loaiMonMap
      */
     public function diemCuaToi(
         User $nguoiThucHien,
         ?int $hocKyId = null,
         ?Collection $dangKyDaTai = null,
         ?HocKy $hocKyDaBiet = null,
+        ?array $loaiMonMap = null,
     ): array {
         $sinhVien = $this->laySinhVien($nguoiThucHien);
 
@@ -241,6 +287,19 @@ class QuanLyDiemService
                 $dangKys->pluck('lopHocPhan')->filter()->pluck('id')->unique()->values()->all()
             );
 
+        $loaiMonMap ??= $this->loaiMonTheoMonHocCuaSinhVien($sinhVien);
+
+        $duThiTheoDangKy = [];
+        if ($dangKyDaTai === null && $monHocGrouped->isNotEmpty()) {
+            $monTheoDangKy = [];
+            foreach ($monHocGrouped as $group) {
+                /** @var DangKyHocPhan $bestRow */
+                $bestRow = $group->sortByDesc(fn ($dk) => $dk->diem?->diem_tong_ket ?? -1)->first();
+                $monTheoDangKy[$bestRow->id] = $bestRow->lopHocPhan?->monHoc;
+            }
+            $duThiTheoDangKy = $this->tinhDieuKienDuThiTheoDangKy(array_keys($monTheoDangKy), $monTheoDangKy);
+        }
+
         $monHocList = [];
         $tongTinChi = 0;
         $tongTinChiCoDiem = 0;
@@ -252,11 +311,27 @@ class QuanLyDiemService
             $best = $group->sortByDesc(fn ($dk) => $dk->diem?->diem_tong_ket ?? -1)->first();
             $monHoc = $best->lopHocPhan->monHoc;
             $diem = $best->diem;
+            $chiNhapTongKet = $monHoc?->chiNhapDiemTongKet() ?? false;
+            $duThi = $duThiTheoDangKy[$best->id] ?? [
+                'duoc_du_thi' => $chiNhapTongKet ? null : true,
+                'so_tiet_vang' => 0,
+                'so_tiet_vang_toi_da' => null,
+                'ly_do_cam_thi' => null,
+            ];
+            $loaiMon = $monHoc !== null
+                ? ($loaiMonMap[$monHoc->id] ?? ChuongTrinhMon::BAT_BUOC)
+                : ChuongTrinhMon::BAT_BUOC;
+            $laDieuKien = $loaiMon === ChuongTrinhMon::DIEU_KIEN;
+            $laTuChon = $loaiMon === ChuongTrinhMon::TU_CHON;
+            $tinhGpa = ! $laTuChon && ! $laDieuKien;
+            $tinhTinChiTichLuy = ! $laDieuKien;
 
             $soTinChi = $monHoc?->so_tin_chi ?? 0;
-            $tongTinChi += $soTinChi;
+            if ($tinhTinChiTichLuy) {
+                $tongTinChi += $soTinChi;
+            }
 
-            if ($diem && $diem->diem_tong_ket !== null && $diem->diem_he_4 !== null) {
+            if ($tinhGpa && $diem && $diem->diem_tong_ket !== null && $diem->diem_he_4 !== null) {
                 $tongTinChiCoDiem += $soTinChi;
                 $tongDiem10 += (float) $diem->diem_tong_ket * $soTinChi;
                 $tongDiem4 += (float) $diem->diem_he_4 * $soTinChi;
@@ -266,14 +341,24 @@ class QuanLyDiemService
                 'ma_mon' => $monHoc?->ma_mon,
                 'ten_mon' => $monHoc?->ten_mon,
                 'so_tin_chi' => $soTinChi,
-                'diem_chuyen_can' => $this->soHoacNull($diem?->diem_chuyen_can),
-                'diem_giua_ky' => $this->soHoacNull($diem?->diem_giua_ky),
-                'diem_cuoi_ky' => $this->soHoacNull($diem?->diem_cuoi_ky),
+                'loai_hoc_phan' => $monHoc?->loai_hoc_phan ?? MonHoc::LY_THUYET,
+                'chi_nhap_diem_tong_ket' => $chiNhapTongKet,
+                'loai_mon' => $loaiMon,
+                'bat_buoc' => ! $laTuChon,
+                'tinh_gpa' => $tinhGpa,
+                'tinh_tin_chi_tich_luy' => $tinhTinChiTichLuy,
+                'diem_chuyen_can' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_chuyen_can),
+                'diem_giua_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_giua_ky),
+                'diem_cuoi_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_cuoi_ky),
                 'diem_tong_ket' => $this->soHoacNull($diem?->diem_tong_ket),
                 'diem_chu' => $diem?->diem_chu,
                 'diem_he_4' => $this->soHoacNull($diem?->diem_he_4),
                 'ket_qua' => $diem?->ket_qua,
                 'diem_tb_lop' => $diemTbLop[$best->lop_hoc_phan_id] ?? null,
+                'duoc_du_thi' => $duThi['duoc_du_thi'],
+                'so_tiet_vang' => $duThi['so_tiet_vang'],
+                'so_tiet_vang_toi_da' => $duThi['so_tiet_vang_toi_da'],
+                'ly_do_cam_thi' => $duThi['ly_do_cam_thi'],
             ];
         }
 
@@ -313,6 +398,7 @@ class QuanLyDiemService
         ?HocKy $hocKyDaBiet = null,
     ): array {
         $sinhVien = $this->laySinhVien($nguoiThucHien);
+        $loaiMonMap = $this->loaiMonTheoMonHocCuaSinhVien($sinhVien);
 
         // 1. Học kỳ hiện tại. Người gọi đã biết kỳ thì dùng luôn — dashboard
         //    vừa xác định kỳ ở bước trước, dò lại là 2 truy vấn thừa.
@@ -321,7 +407,7 @@ class QuanLyDiemService
         $hocKyHienTaiData = null;
         if ($hocKyHienTai) {
             $kyData = $kyDaLoc
-                ?? $this->diemCuaToi($nguoiThucHien, $hocKyHienTai->id, $dangKyCuaKy, $hocKyHienTai);
+                ?? $this->diemCuaToi($nguoiThucHien, $hocKyHienTai->id, $dangKyCuaKy, $hocKyHienTai, $loaiMonMap);
             $hocKyHienTaiData = [
                 'id' => $hocKyHienTai->id,
                 'ma_hoc_ky' => $hocKyHienTai->ma_hoc_ky,
@@ -354,18 +440,29 @@ class QuanLyDiemService
             $best = $group->sortByDesc(fn ($dk) => $dk->diem?->diem_tong_ket ?? -1)->first();
             $monHoc = $best->lopHocPhan->monHoc;
             $diem = $best->diem;
+            $loaiMon = $monHoc !== null
+                ? ($loaiMonMap[$monHoc->id] ?? ChuongTrinhMon::BAT_BUOC)
+                : ChuongTrinhMon::BAT_BUOC;
+            $laDieuKien = $loaiMon === ChuongTrinhMon::DIEU_KIEN;
+            $laTuChon = $loaiMon === ChuongTrinhMon::TU_CHON;
+            $tinhGpa = ! $laTuChon && ! $laDieuKien;
+            $tinhTinChiTichLuy = ! $laDieuKien;
 
             $soTinChi = $monHoc?->so_tin_chi ?? 0;
-            $tongTinChiTichLuy += $soTinChi;
+            if ($tinhTinChiTichLuy) {
+                $tongTinChiTichLuy += $soTinChi;
+            }
 
             if ($diem && $diem->diem_tong_ket !== null && $diem->diem_he_4 !== null) {
-                $soTinChiCoDiem += $soTinChi;
-                $tongDiem10TichLuy += (float) $diem->diem_tong_ket * $soTinChi;
-                $tongDiem4TichLuy += (float) $diem->diem_he_4 * $soTinChi;
+                if ($tinhGpa) {
+                    $soTinChiCoDiem += $soTinChi;
+                    $tongDiem10TichLuy += (float) $diem->diem_tong_ket * $soTinChi;
+                    $tongDiem4TichLuy += (float) $diem->diem_he_4 * $soTinChi;
+                }
                 $cacHocKyDaTinh[$best->lopHocPhan->hoc_ky_id] = true;
             }
 
-            if ($diem && $diem->ket_qua === Diem::DAT) {
+            if ($tinhTinChiTichLuy && $diem && $diem->ket_qua === Diem::DAT) {
                 $tongTinChiDat += $soTinChi;
             }
         }
@@ -434,6 +531,28 @@ class QuanLyDiemService
             2,
         );
 
+        return $this->quyDoiTuDiemTongKet($tongKet, $bangQuyDoi);
+    }
+
+    /**
+     * Quy đổi trực tiếp từ điểm tổng kết sang điểm chữ, hệ 4, xếp loại và kết quả.
+     *
+     * @return array{diem_tong_ket: float|null, diem_chu: string|null, xep_loai: string|null, diem_he_4: float|null, ket_qua: string|null}
+     */
+    public function quyDoiTuDiemTongKet(?float $tongKet, array $bangQuyDoi): array
+    {
+        if ($tongKet === null) {
+            return [
+                'diem_tong_ket' => null,
+                'diem_chu' => null,
+                'xep_loai' => null,
+                'diem_he_4' => null,
+                'ket_qua' => null,
+            ];
+        }
+
+        $tongKet = round($tongKet, 2);
+
         foreach ($bangQuyDoi as $khoang) {
             if (! isset($khoang['tu'], $khoang['den'], $khoang['chu'], $khoang['he_4'])) {
                 continue;
@@ -469,6 +588,63 @@ class QuanLyDiemService
     }
 
     /**
+     * Tính cảnh báo điều kiện dự thi theo ngưỡng vắng không phép (HUCE: mặc định 20% tổng số tiết).
+     *
+     * @param  array<int, int>  $dangKyIds
+     * @param  array<int, MonHoc|null>  $monHocTheoDangKy
+     * @return array<int, array{duoc_du_thi: bool|null, so_tiet_vang: int, so_tiet_vang_toi_da: int|null, ly_do_cam_thi: string|null}>
+     */
+    public function tinhDieuKienDuThiTheoDangKy(array $dangKyIds, array $monHocTheoDangKy): array
+    {
+        if ($dangKyIds === []) {
+            return [];
+        }
+
+        $tietVangTheoDangKy = DiemDanh::query()
+            ->join('buoi_hoc', 'buoi_hoc.id', '=', 'diem_danh.buoi_hoc_id')
+            ->whereIn('diem_danh.dang_ky_hoc_phan_id', $dangKyIds)
+            ->where('diem_danh.trang_thai', DiemDanh::ABSENT)
+            ->selectRaw('diem_danh.dang_ky_hoc_phan_id, COALESCE(SUM(CASE WHEN buoi_hoc.tiet_bat_dau IS NOT NULL AND buoi_hoc.tiet_ket_thuc IS NOT NULL AND buoi_hoc.tiet_ket_thuc >= buoi_hoc.tiet_bat_dau THEN (buoi_hoc.tiet_ket_thuc - buoi_hoc.tiet_bat_dau + 1) ELSE 3 END), 0) as so_tiet_vang')
+            ->groupBy('diem_danh.dang_ky_hoc_phan_id')
+            ->pluck('so_tiet_vang', 'diem_danh.dang_ky_hoc_phan_id')
+            ->all();
+
+        $tyLe = (float) CauHinh::lay('diem.ty_le_vang_cam_thi', 20);
+        $ketQua = [];
+
+        foreach ($dangKyIds as $dangKyId) {
+            $monHoc = $monHocTheoDangKy[$dangKyId] ?? null;
+
+            if ($monHoc === null || $monHoc->chiNhapDiemTongKet()) {
+                $ketQua[$dangKyId] = [
+                    'duoc_du_thi' => null,
+                    'so_tiet_vang' => 0,
+                    'so_tiet_vang_toi_da' => null,
+                    'ly_do_cam_thi' => null,
+                ];
+
+                continue;
+            }
+
+            $tongSoTiet = $monHoc->tongSoTiet();
+            $soTietVang = (int) ($tietVangTheoDangKy[$dangKyId] ?? 0);
+            $soTietVangToiDa = (int) floor($tongSoTiet * $tyLe / 100);
+            $duocDuThi = $soTietVang <= $soTietVangToiDa;
+
+            $ketQua[$dangKyId] = [
+                'duoc_du_thi' => $duocDuThi,
+                'so_tiet_vang' => $soTietVang,
+                'so_tiet_vang_toi_da' => $soTietVangToiDa,
+                'ly_do_cam_thi' => $duocDuThi
+                    ? null
+                    : "Vắng không phép {$soTietVang}/{$tongSoTiet} tiết (tối đa {$soTietVangToiDa} tiết)",
+            ];
+        }
+
+        return $ketQua;
+    }
+
+    /**
      * Trung bình `diem_tong_ket` của mọi đăng ký ACTIVE trong từng lớp học phần
      * (§14c). Chỉ trả MỘT con số mỗi lớp — không lộ điểm của từng sinh viên khác.
      *
@@ -497,6 +673,39 @@ class QuanLyDiemService
             ->all();
     }
 
+    /**
+     * Ánh xạ `[mon_hoc_id => loai_mon]` (BAT_BUOC / TU_CHON / DIEU_KIEN) trong CTĐT
+     * gắn với lớp hành chính của sinh viên.
+     *
+     * @return array<int, string>
+     */
+    private function loaiMonTheoMonHocCuaSinhVien(SinhVien $sinhVien): array
+    {
+        if ($sinhVien->lop_hanh_chinh_id === null) {
+            return [];
+        }
+
+        return DB::table('chuong_trinh_mon')
+            ->join('chuong_trinh_dao_tao', 'chuong_trinh_dao_tao.id', '=', 'chuong_trinh_mon.chuong_trinh_id')
+            ->join('lop_hanh_chinh', function ($join) {
+                $join->on('lop_hanh_chinh.nganh_id', '=', 'chuong_trinh_dao_tao.nganh_id')
+                    ->on('lop_hanh_chinh.khoa_hoc', '=', 'chuong_trinh_dao_tao.khoa_hoc');
+            })
+            ->where('lop_hanh_chinh.id', $sinhVien->lop_hanh_chinh_id)
+            ->whereNull('lop_hanh_chinh.deleted_at')
+            ->whereNull('chuong_trinh_dao_tao.deleted_at')
+            ->get(['chuong_trinh_mon.mon_hoc_id', 'chuong_trinh_mon.loai_mon', 'chuong_trinh_mon.bat_buoc'])
+            ->mapWithKeys(function ($dong) {
+                $loai = $dong->loai_mon;
+                if ($loai === null || ($loai === ChuongTrinhMon::BAT_BUOC && ! (bool) $dong->bat_buoc)) {
+                    $loai = (bool) $dong->bat_buoc ? ChuongTrinhMon::BAT_BUOC : ChuongTrinhMon::TU_CHON;
+                }
+
+                return [(int) $dong->mon_hoc_id => $loai];
+            })
+            ->all();
+    }
+
     private function laySinhVien(User $nguoiDung): SinhVien
     {
         if (! $nguoiDung->laSinhVien() || ! $nguoiDung->sinhVien) {
@@ -520,10 +729,18 @@ class QuanLyDiemService
         }
     }
 
-    private function dinhDangDongDiem(DangKyHocPhan $dangKy, LopHocPhan $lop): array
+    private function dinhDangDongDiem(DangKyHocPhan $dangKy, LopHocPhan $lop, ?array $duThi = null): array
     {
         /** @var Diem|null $diem */
         $diem = $dangKy->diem;
+        $monHoc = $lop->monHoc;
+        $chiNhapTongKet = $monHoc?->chiNhapDiemTongKet() ?? false;
+        $duThi ??= [
+            'duoc_du_thi' => $chiNhapTongKet ? null : true,
+            'so_tiet_vang' => 0,
+            'so_tiet_vang_toi_da' => null,
+            'ly_do_cam_thi' => null,
+        ];
 
         return [
             'id' => $diem?->id,
@@ -536,14 +753,20 @@ class QuanLyDiemService
                 'lop' => $dangKy->sinhVien->lopHanhChinh?->ten_lop,
                 'dang_ky_hoc_phan_id' => $dangKy->id,
             ],
-            'diem_chuyen_can' => $this->soHoacNull($diem?->diem_chuyen_can),
-            'diem_giua_ky' => $this->soHoacNull($diem?->diem_giua_ky),
-            'diem_cuoi_ky' => $this->soHoacNull($diem?->diem_cuoi_ky),
+            'loai_hoc_phan' => $monHoc?->loai_hoc_phan ?? MonHoc::LY_THUYET,
+            'chi_nhap_diem_tong_ket' => $chiNhapTongKet,
+            'diem_chuyen_can' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_chuyen_can),
+            'diem_giua_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_giua_ky),
+            'diem_cuoi_ky' => $chiNhapTongKet ? null : $this->soHoacNull($diem?->diem_cuoi_ky),
             'diem_tong_ket' => $this->soHoacNull($diem?->diem_tong_ket),
             'diem_chu' => $diem?->diem_chu,
             'diem_he_4' => $this->soHoacNull($diem?->diem_he_4),
             'ket_qua' => $diem?->ket_qua,
             'da_chot_diem' => $lop->daChotDiem(),
+            'duoc_du_thi' => $duThi['duoc_du_thi'],
+            'so_tiet_vang' => $duThi['so_tiet_vang'],
+            'so_tiet_vang_toi_da' => $duThi['so_tiet_vang_toi_da'],
+            'ly_do_cam_thi' => $duThi['ly_do_cam_thi'],
         ];
     }
 

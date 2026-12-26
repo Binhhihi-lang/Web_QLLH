@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Diem;
+use App\Models\Role;
 use App\Models\User;
 
 /**
@@ -14,11 +15,19 @@ class DiemPolicy
 {
     public function xem(User $nguoiDung, Diem $diem): bool
     {
-        if ($nguoiDung->laAdmin()) {
+        if ($nguoiDung->laAdmin() || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO) || $nguoiDung->coVaiTroRbac(Role::PHONG_KHAO_THI)) {
             return true;
         }
 
         $dangKy = $diem->dangKyHocPhan;
+
+        if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+            $dangKy->loadMissing('lopHocPhan.monHoc');
+            $khoaId = $dangKy->lopHocPhan?->monHoc?->khoa_id;
+            if ($khoaId !== null && in_array((int) $khoaId, $nguoiDung->phamViKhoaIds(), true)) {
+                return true;
+            }
+        }
 
         if ($nguoiDung->laSinhVien()) {
             return $nguoiDung->sinhVien?->id === $dangKy->sinh_vien_id;
@@ -37,12 +46,16 @@ class DiemPolicy
             return true;
         }
 
+        if (! $nguoiDung->coQuyen('grades.edit')) {
+            return false;
+        }
+
         return $this->laGiangVienCuaLop($nguoiDung, $diem->dangKyHocPhan->lopHocPhan);
     }
 
     public function moKhoa(User $nguoiDung, Diem $diem): bool
     {
-        return $nguoiDung->laAdmin();
+        return $nguoiDung->coQuyen('grades.unlock');
     }
 
     private function laGiangVienCuaLop(User $nguoiDung, $lop): bool

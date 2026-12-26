@@ -22,7 +22,7 @@ describe('GiangVienDanhSach', () => {
     xoa: ReturnType<typeof vi.fn>;
     layTuyChonNganh: ReturnType<typeof vi.fn>;
   };
-  let authStub: { nguoiDung: ReturnType<typeof vi.fn> };
+  let authStub: { nguoiDung: ReturnType<typeof vi.fn>; coQuyen: ReturnType<typeof vi.fn> };
 
   const giangVien = {
     id: 1,
@@ -56,7 +56,10 @@ describe('GiangVienDanhSach', () => {
       xoa: vi.fn(() => of(undefined)),
       layTuyChonNganh: vi.fn(() => of([])),
     };
-    authStub = { nguoiDung: vi.fn(() => taiKhoan('ADMIN')) };
+    authStub = {
+      nguoiDung: vi.fn(() => taiKhoan('ADMIN')),
+      coQuyen: vi.fn(() => (authStub.nguoiDung as () => { vai_tro?: string } | null)()?.vai_tro === 'ADMIN'),
+    };
 
     TestBed.configureTestingModule({
       imports: [GiangVienDanhSach],

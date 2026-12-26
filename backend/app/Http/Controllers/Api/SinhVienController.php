@@ -8,6 +8,7 @@ use App\Http\Requests\QuanLy\SinhVienRequest;
 use App\Http\Requests\QuanLy\TrangThaiRequest;
 use App\Http\Resources\SinhVienResource;
 use App\Models\DangKyHocPhan;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Services\QuanLyHoSoService;
 use App\Traits\ApiResponseTrait;
@@ -32,6 +33,7 @@ class SinhVienController extends Controller
             'sort_dir' => ['sometimes', 'in:asc,desc'],
             'lop_hanh_chinh_id' => ['sometimes', 'integer'],
             'khoa_hoc' => ['sometimes', 'string', 'max:20'],
+            'khoa_id' => ['sometimes', 'integer'],
             'nganh_id' => ['sometimes', 'integer'],
             'gioi_tinh' => ['sometimes', 'in:true,false,1,0'],
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
@@ -44,11 +46,29 @@ class SinhVienController extends Controller
         // dòng sinh ra thêm truy vấn ngành.
         $query = SinhVien::query()->with(['lopHanhChinh.nganh.khoa', 'user']);
 
-        if ($request->user()->laGiangVien()) {
-            $giangVienId = $request->user()->giangVien?->id;
-            $query->whereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
-                ->where('trang_thai', DangKyHocPhan::ACTIVE)
-                ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+        $nguoiDung = $request->user();
+        $coQuyenToanTruong = $nguoiDung->laAdmin()
+            || $nguoiDung->coQuyen('students.manage')
+            || $nguoiDung->coVaiTroRbac(Role::PHONG_DAO_TAO);
+
+        if (! $coQuyenToanTruong) {
+            if ($nguoiDung->coVaiTroRbac(Role::TRUONG_KHOA) && $nguoiDung->phamViKhoaIds() !== []) {
+                $phamViKhoa = $nguoiDung->phamViKhoaIds();
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->where(function ($q) use ($phamViKhoa, $giangVienId) {
+                    $q->whereHas('lopHanhChinh.nganh', fn ($nganh) => $nganh->whereIn('khoa_id', $phamViKhoa));
+                    if ($giangVienId !== null) {
+                        $q->orWhereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
+                            ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                            ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+                    }
+                });
+            } elseif ($nguoiDung->laGiangVien()) {
+                $giangVienId = $nguoiDung->giangVien?->id;
+                $query->whereHas('dangKyHocPhan', fn ($dangKy) => $dangKy
+                    ->where('trang_thai', DangKyHocPhan::ACTIVE)
+                    ->whereHas('lopHocPhan', fn ($lop) => $lop->where('giang_vien_id', $giangVienId)));
+            }
         }
 
         $query
@@ -61,6 +81,7 @@ class SinhVienController extends Controller
             }))
             ->when($request->filled('lop_hanh_chinh_id'), fn ($q) => $q->where('lop_hanh_chinh_id', $request->integer('lop_hanh_chinh_id')))
             ->when($request->filled('khoa_hoc'), fn ($q) => $q->whereHas('lopHanhChinh', fn ($lop) => $lop->where('khoa_hoc', $request->string('khoa_hoc'))))
+            ->when($request->filled('khoa_id'), fn ($q) => $q->whereHas('lopHanhChinh.nganh', fn ($nganh) => $nganh->where('khoa_id', $request->integer('khoa_id'))))
             ->when($request->filled('nganh_id'), fn ($q) => $q->whereHas('lopHanhChinh', fn ($lop) => $lop->where('nganh_id', $request->integer('nganh_id'))))
             ->when($request->has('gioi_tinh'), fn ($q) => $q->where('gioi_tinh', $request->boolean('gioi_tinh')))
             ->when($request->has('trang_thai'), fn ($q) => $q->where('trang_thai', $request->boolean('trang_thai')))
