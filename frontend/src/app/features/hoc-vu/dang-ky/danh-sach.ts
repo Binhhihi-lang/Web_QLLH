@@ -235,7 +235,7 @@ export class DangKyDanhSach {
   private readonly router = inject(Router, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('enrollments.override'));
   readonly rows = signal<DangKyHocPhan[]>([]);
   readonly meta = signal<PageMeta | null>(null);
   readonly hocKy = signal<LuaChon[]>([]);

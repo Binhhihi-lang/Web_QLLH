@@ -11,7 +11,8 @@ export type NguoiDungQuanTri = NguoiDung;
 export interface NguoiDungInput {
   name: string;
   email: string;
-  vai_tro: VaiTroNguoiDung;
+  vai_tro?: VaiTroNguoiDung;
+  assignments?: Array<{ role_id: number; khoa_id: number | null }>;
   trang_thai: boolean;
   avatar_url?: string | null;
 }
@@ -28,7 +29,7 @@ export interface BoLocNguoiDung {
   page?: number;
   per_page?: number;
   q?: string;
-  vai_tro?: VaiTroNguoiDung;
+  vai_tro?: string;
   trang_thai?: boolean;
   sort_by?: 'id' | 'name' | 'email' | 'vai_tro' | 'trang_thai';
   sort_dir?: 'asc' | 'desc';

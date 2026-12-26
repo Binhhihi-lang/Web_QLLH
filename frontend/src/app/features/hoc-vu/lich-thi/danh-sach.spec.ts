@@ -97,7 +97,10 @@ describe('LichThiTrang — chi tiết, sửa, xóa, trùng lịch', () => {
             nguoiDung: signal({ vai_tro: vaiTro, quyen }),
             coQuyen: (q: string) => vaiTro === 'ADMIN' || quyen.includes(q),
           }
-        : { nguoiDung: signal({ vai_tro: vaiTro }) };
+        : {
+            nguoiDung: signal({ vai_tro: vaiTro }),
+            coQuyen: () => vaiTro === 'ADMIN',
+          };
 
     toast = { hien: vi.fn() };
 

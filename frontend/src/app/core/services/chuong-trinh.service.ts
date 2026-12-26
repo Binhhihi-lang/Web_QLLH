@@ -82,6 +82,7 @@ export interface ChuongTrinhInput {
 }
 
 export interface BoLocChuongTrinh extends ThamSoDanhSach {
+  khoa_id?: number;
   nganh_id?: number;
   khoa_hoc?: string;
   trang_thai?: boolean;

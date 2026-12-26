@@ -16,6 +16,7 @@ export interface NhatKy {
   doi_tuong_loai: string;
   doi_tuong_loai_label: string;
   doi_tuong_id: number;
+  doi_tuong_ten?: string | null;
   hanh_dong: string;
   hanh_dong_label: string;
   gia_tri_cu: Record<string, unknown> | null;

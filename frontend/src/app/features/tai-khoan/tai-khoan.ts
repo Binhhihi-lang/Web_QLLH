@@ -62,7 +62,7 @@ import { AvatarInput } from '@shared/ui/avatar-input';
           </span>
         </section>
 
-        @if (user.vai_tro === 'ADMIN' || giangVien() || sinhVien()) {
+        @if (!user.ho_so || giangVien() || sinhVien()) {
           <form class="the form-ho-so" (submit)="luuHoSo($event)">
             <div class="tieu-de-the">
               <div>
@@ -82,7 +82,7 @@ import { AvatarInput } from '@shared/ui/avatar-input';
               />
             </div>
 
-            @if (user.vai_tro === 'ADMIN') {
+            @if (!user.ho_so) {
               <div class="luoi-truong">
                 <label>
                   Họ và tên
@@ -109,7 +109,7 @@ import { AvatarInput } from '@shared/ui/avatar-input';
                   />
                 </label>
               </div>
-            } @else if (user.vai_tro === 'GIANG_VIEN') {
+            } @else if (user.ho_so.loai === 'giang_vien') {
               @if (giangVien(); as gv) {
                 <div class="luoi-truong">
                   <div class="truong-chi-doc">
@@ -139,7 +139,7 @@ import { AvatarInput } from '@shared/ui/avatar-input';
               } @else if (!loi()) {
                 <p class="dang-tai-ho-so">Đang tải thông tin giảng viên...</p>
               }
-            } @else if (user.vai_tro === 'SINH_VIEN') {
+            } @else if (user.ho_so.loai === 'sinh_vien') {
               @if (sinhVien(); as sv) {
                 <h3 class="muc-ho-so">Định danh</h3>
                 <div class="luoi-truong">
@@ -343,10 +343,17 @@ import { AvatarInput } from '@shared/ui/avatar-input';
     }
 
     .mo-ta,
-    .tieu-de-the p {
-      margin-bottom: 0;
+    .tieu-de-the p,
+    .nhan-dien p,
+    .trang-thai,
+    .dang-tai-ho-so {
       color: var(--color-ink-muted);
       font-size: var(--text-small);
+    }
+
+    .mo-ta,
+    .tieu-de-the p {
+      margin-bottom: 0;
     }
 
     .doi-mat-khau {
@@ -425,21 +432,23 @@ import { AvatarInput } from '@shared/ui/avatar-input';
 
     .nhan-dien p {
       margin: 0;
-      color: var(--color-ink-muted);
-      font-size: var(--text-small);
+    }
+
+    .trang-thai-tk,
+    .huy-hieu-vai-tro {
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
 
     .trang-thai-tk {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 10px;
-      border-radius: 999px;
       background: var(--color-success-soft);
       color: var(--color-success);
       font-size: 12px;
       font-weight: 650;
-      white-space: nowrap;
     }
 
     .trang-thai-tk.bi-khoa {
@@ -477,13 +486,10 @@ import { AvatarInput } from '@shared/ui/avatar-input';
     }
 
     .huy-hieu-vai-tro {
-      padding: 6px 10px;
-      border-radius: 999px;
       background: var(--color-primary-soft);
       color: var(--color-primary);
       font-size: 11px;
       font-weight: 700;
-      white-space: nowrap;
     }
 
     .luoi-truong {
@@ -657,8 +663,6 @@ import { AvatarInput } from '@shared/ui/avatar-input';
       align-items: center;
       justify-content: center;
       gap: 12px;
-      color: var(--color-ink-muted);
-      font-size: var(--text-small);
     }
 
     .vong-xoay {
@@ -672,8 +676,6 @@ import { AvatarInput } from '@shared/ui/avatar-input';
 
     .dang-tai-ho-so {
       margin: 0;
-      color: var(--color-ink-muted);
-      font-size: var(--text-small);
     }
 
     @keyframes xoay {
@@ -766,18 +768,7 @@ export class TaiKhoanPage implements OnInit {
     const user = this.nguoiDung();
     return user?.ho_so?.ho_ten ?? user?.name ?? '';
   });
-  readonly tenVaiTro = computed(() => {
-    switch (this.nguoiDung()?.vai_tro) {
-      case 'ADMIN':
-        return 'Quản trị viên';
-      case 'GIANG_VIEN':
-        return 'Giảng viên';
-      case 'SINH_VIEN':
-        return 'Sinh viên';
-      default:
-        return '';
-    }
-  });
+  readonly tenVaiTro = computed(() => this.auth.tenVaiTroHienThi());
   readonly chuVietTat = computed(() => {
     const tu = this.tenHienThi().trim().split(/\s+/).filter(Boolean);
     if (tu.length === 0) return '?';
@@ -859,19 +850,13 @@ export class TaiKhoanPage implements OnInit {
     this.avatarUrl.set(user.avatar_url ?? null);
     this.avatarBanDau = user.avatar_url ?? null;
 
-    if (user.vai_tro === 'ADMIN') {
+    if (!user.ho_so) {
       this.dangTai.set(false);
       return;
     }
 
-    const hoSoId = user.ho_so?.id;
-    if (hoSoId === undefined) {
-      this.loi.set('Không tìm thấy hồ sơ gắn với tài khoản này.');
-      this.dangTai.set(false);
-      return;
-    }
-
-    if (user.vai_tro === 'GIANG_VIEN') {
+    const hoSoId = user.ho_so.id;
+    if (user.ho_so.loai === 'giang_vien') {
       this.giangVienService.layMot(hoSoId).subscribe({
         next: (giangVien) => {
           this.giangVien.set(giangVien);
@@ -908,8 +893,8 @@ export class TaiKhoanPage implements OnInit {
   private duLieuCapNhat(user: NguoiDung): CapNhatHoSoInput {
     const phanAvatar =
       this.avatarUrl() !== this.avatarBanDau ? { avatar_url: this.avatarUrl() } : {};
-    if (user.vai_tro === 'ADMIN') return { name: this.ten(), email: this.email(), ...phanAvatar };
-    if (user.vai_tro === 'GIANG_VIEN')
+    if (!user.ho_so) return { name: this.ten(), email: this.email(), ...phanAvatar };
+    if (user.ho_so.loai === 'giang_vien')
       return { so_dien_thoai: this.soDienThoai() || null, ...phanAvatar };
     return {
       so_dien_thoai: this.soDienThoai() || null,

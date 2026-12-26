@@ -47,7 +47,7 @@ function dung(
     providers: [
       provideRouter([]),
       { provide: GiangVienService, useValue: service },
-      { provide: AuthService, useValue: { nguoiDung: () => taiKhoan(vai_tro, hoSoId) } },
+      { provide: AuthService, useValue: { nguoiDung: () => taiKhoan(vai_tro, hoSoId), coQuyen: () => vai_tro === 'ADMIN' } },
     ],
   });
   const fixture = TestBed.createComponent(GiangVienChiTiet);
@@ -77,7 +77,7 @@ describe('GiangVienChiTiet', () => {
           provide: GiangVienService,
           useValue: { layMotLienHe: () => ({ subscribe: ({ error }: { error: () => void }) => error() }) },
         },
-        { provide: AuthService, useValue: { nguoiDung: () => taiKhoan('ADMIN') } },
+        { provide: AuthService, useValue: { nguoiDung: () => taiKhoan('ADMIN'), coQuyen: () => true } },
       ],
     });
     const fixture = TestBed.createComponent(GiangVienChiTiet);

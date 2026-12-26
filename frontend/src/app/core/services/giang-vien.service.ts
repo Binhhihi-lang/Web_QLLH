@@ -16,7 +16,7 @@ export class GiangVienService {
    * chung, nơi hiển thị phải chịu được trường vắng mặt.
    */
   layDanhSach(
-    thamSo: ThamSoDanhSach & { chuyen_mon?: string; trang_thai?: boolean },
+    thamSo: ThamSoDanhSach & { chuyen_mon?: string; khoa_id?: number; nganh_id?: number; trang_thai?: boolean },
   ): Observable<PaginatedResponse<GiangVienHoSo>> {
     let params = new HttpParams();
     for (const [k, v] of Object.entries(thamSo)) {

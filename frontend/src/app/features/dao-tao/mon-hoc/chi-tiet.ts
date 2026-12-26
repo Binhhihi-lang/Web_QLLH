@@ -206,7 +206,7 @@ export class MonHocChiTiet implements OnInit {
   readonly monHoc = signal<MonHoc | null>(null);
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
 
   ngOnInit(): void {
     const rawId = this.route.snapshot.paramMap.get('id');

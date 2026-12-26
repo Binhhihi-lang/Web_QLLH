@@ -426,7 +426,7 @@ export class LopHocPhanLichHoc {
   readonly xungDotThem = signal<XungDotLich | null>(null);
   readonly loiThem = signal('');
 
-  readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly laSinhVien = computed(() => this.auth.coVaiTro('SINH_VIEN'));
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
   readonly daChotDiem = computed(() => !!this.lop()?.da_chot_diem);
   readonly lopDaHuy = computed(() => this.lop()?.trang_thai === 'CANCELLED');
@@ -453,11 +453,10 @@ export class LopHocPhanLichHoc {
 
   readonly coQuyenGhi = computed(() => {
     if (this.lopDaKhoa()) return false;
-    const vaiTro = this.auth.nguoiDung()?.vai_tro;
-    return vaiTro === 'ADMIN' || vaiTro === 'GIANG_VIEN';
+    return this.auth.coQuyen('sessions.manage');
   });
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sessions.manage'));
 
   constructor() {
     this.lopHocPhan.layTuyChon('rooms').subscribe({ next: (rows) => this.phong.set(rows) });

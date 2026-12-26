@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { ChuongTrinhDaoTao, ChuongTrinhInput, ChuongTrinhService } from '@core/services/chuong-trinh.service';
 import { KhoaNganhService } from '@core/services/khoa-nganh.service';
-import { TuyChonNganh } from '@core/models/dao-tao.model';
+import { TuyChonKhoa, TuyChonNganh } from '@core/models/dao-tao.model';
 import { AppAlert } from '@shared/ui/app-alert';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
@@ -16,6 +16,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
 
 /** Giá trị đang chọn trên thanh lọc — chưa chắc đã áp dụng. */
 interface GiaTriLoc {
+  khoa: string;
   nganh: string;
   khoaHoc: string;
   trangThai: string;
@@ -23,6 +24,7 @@ interface GiaTriLoc {
 
 interface TrangThaiForm {
   id: number | null;
+  khoa_id: number | null;
   nganh_id: number | null;
   khoa_hoc: string;
   ma_ctdt: string;
@@ -42,7 +44,7 @@ interface MetaTrang {
   last_page: number;
 }
 
-const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
+const LOC_RONG: GiaTriLoc = { khoa: '', nganh: '', khoaHoc: '', trangThai: '' };
 
 /**
  * Danh sách chương trình đào tạo — SCR mới (mockup `docs/design/ctdt-va-quyen-buoi-hoc.html` §04).
@@ -87,10 +89,20 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       />
 
       <label class="loc">
+        <span>Khoa</span>
+        <select id="loc-khoa-don-vi" name="khoa_id" [value]="locTam().khoa" (change)="doiLoc('khoa', $event)">
+          <option value="">Tất cả khoa</option>
+          @for (k of dsKhoaDonVi(); track k.id) {
+            <option [value]="k.id" [selected]="locTam().khoa === k.id.toString()">{{ k.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="loc">
         <span>Ngành</span>
         <select id="loc-nganh" name="nganh_id" [value]="locTam().nganh" (change)="doiLoc('nganh', $event)">
           <option value="">Tất cả ngành</option>
-          @for (n of dsNganh(); track n.id) {
+          @for (n of dsNganhLoc(); track n.id) {
             <option [value]="n.id" [selected]="locTam().nganh === n.id.toString()">{{ n.label }}</option>
           }
         </select>
@@ -234,93 +246,128 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       <div class="lop-phu">
         <div class="nen" (click)="dongForm()" aria-hidden="true"></div>
         <div class="hop" role="dialog" aria-modal="true" aria-labelledby="tieu-de-form">
-          <h2 id="tieu-de-form">
-            {{ f.id === null ? 'Tạo chương trình đào tạo' : 'Sửa chương trình đào tạo' }}
-          </h2>
-          <p class="phu-hop">Mỗi cặp ngành — khóa chỉ có một chương trình.</p>
-
-          <div class="luoi">
-            <label class="truong">
-              <span>Ngành <b aria-hidden="true">*</b></span>
-              <select autofocus [value]="f.nganh_id ?? ''" (change)="doiNganh($event)">
-                <option value="">Chọn ngành</option>
-                @for (n of dsNganh(); track n.id) {
-                  <option [value]="n.id" [selected]="f.nganh_id === n.id">{{ n.label }}</option>
-                }
-              </select>
-            </label>
-
-            <label class="truong">
-              <span>Khóa <b aria-hidden="true">*</b></span>
-              <input
-                type="text"
-                placeholder="K69"
-                [value]="f.khoa_hoc"
-                (input)="doiKhoaHoc($event)"
-                autocomplete="off"
-              />
-            </label>
-
-            <label class="truong">
-              <span>Mã chương trình <b aria-hidden="true">*</b></span>
-              <input
-                type="text"
-                placeholder="CT-KTPM-K69"
-                [value]="f.ma_ctdt"
-                (input)="doiMa($event)"
-                autocomplete="off"
-              />
-              <small>Tự sinh từ ngành và khóa, sửa được.</small>
-            </label>
-
-            <label class="truong">
-              <span>Tên chương trình <b aria-hidden="true">*</b></span>
-              <input
-                type="text"
-                placeholder="Kỹ thuật phần mềm — Khóa K69"
-                [value]="f.ten"
-                (input)="doiTen($event)"
-                autocomplete="off"
-              />
-            </label>
-
-            <label class="truong">
-              <span>Số năm đào tạo <b aria-hidden="true">*</b></span>
-              <input
-                type="number"
-                step="0.5"
-                min="1"
-                max="10"
-                [value]="f.so_nam"
-                (input)="doiSoNam($event)"
-              />
-            </label>
-
-            <label class="truong">
-              <span>Số kỳ đào tạo <b aria-hidden="true">*</b></span>
-              <input
-                type="number"
-                min="1"
-                max="20"
-                [value]="f.so_ky"
-                (input)="doiSoKy($event)"
-              />
-            </label>
-
-            <label class="truong truong--rong">
-              <span>Mô tả</span>
-              <textarea rows="3" [value]="f.mo_ta" (input)="doiMoTa($event)"></textarea>
-            </label>
-
-            <label class="truong truong--rong check">
-              <input type="checkbox" [checked]="f.trang_thai" (change)="doiTrangThaiForm($event)" />
-              Đang áp dụng
-            </label>
+          <div class="dau-hop">
+            <div>
+              <h2 id="tieu-de-form">
+                {{ f.id === null ? 'Tạo chương trình đào tạo' : 'Sửa chương trình đào tạo' }}
+              </h2>
+              <p class="phu-hop">Mỗi cặp ngành — khóa chỉ có một chương trình.</p>
+            </div>
+            <button
+              type="button"
+              class="nut-dong"
+              aria-label="Đóng hộp thoại"
+              (click)="dongForm()"
+            >
+              <span class="material-icons" aria-hidden="true">close</span>
+            </button>
           </div>
 
-          @if (loiForm()) {
-            <p class="loi" role="alert">{{ loiForm() }}</p>
-          }
+          <div class="than-hop">
+            <div class="luoi">
+              <label class="truong">
+                <span>Khoa</span>
+                <select
+                  id="form-khoa"
+                  autofocus
+                  [value]="f.khoa_id ?? ''"
+                  (change)="doiKhoaForm($event)"
+                >
+                  <option value="">Tất cả khoa</option>
+                  @for (k of dsKhoaDonVi(); track k.id) {
+                    <option [value]="k.id" [selected]="f.khoa_id === k.id">{{ k.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="truong">
+                <span>Ngành <b aria-hidden="true">*</b></span>
+                <select
+                  id="form-nganh"
+                  [value]="f.nganh_id ?? ''"
+                  (change)="doiNganh($event)"
+                >
+                  <option value="">
+                    {{ dsNganhForm().length ? 'Chọn ngành' : 'Khoa này chưa có ngành' }}
+                  </option>
+                  @for (n of dsNganhForm(); track n.id) {
+                    <option [value]="n.id" [selected]="f.nganh_id === n.id">{{ n.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="truong">
+                <span>Khóa <b aria-hidden="true">*</b></span>
+                <input
+                  type="text"
+                  placeholder="K69"
+                  [value]="f.khoa_hoc"
+                  (input)="doiKhoaHoc($event)"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label class="truong">
+                <span>Mã chương trình <b aria-hidden="true">*</b></span>
+                <input
+                  type="text"
+                  placeholder="CT-KTPM-K69"
+                  [value]="f.ma_ctdt"
+                  (input)="doiMa($event)"
+                  autocomplete="off"
+                />
+                <small>Tự sinh từ ngành và khóa, sửa được.</small>
+              </label>
+
+              <label class="truong truong--rong">
+                <span>Tên chương trình <b aria-hidden="true">*</b></span>
+                <input
+                  type="text"
+                  placeholder="Kỹ thuật phần mềm — Khóa K69"
+                  [value]="f.ten"
+                  (input)="doiTen($event)"
+                  autocomplete="off"
+                />
+              </label>
+
+              <label class="truong">
+                <span>Số năm đào tạo <b aria-hidden="true">*</b></span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="1"
+                  max="10"
+                  [value]="f.so_nam"
+                  (input)="doiSoNam($event)"
+                />
+              </label>
+
+              <label class="truong">
+                <span>Số kỳ đào tạo <b aria-hidden="true">*</b></span>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  [value]="f.so_ky"
+                  (input)="doiSoKy($event)"
+                />
+              </label>
+
+              <label class="truong truong--rong">
+                <span>Mô tả</span>
+                <textarea rows="3" [value]="f.mo_ta" (input)="doiMoTa($event)"></textarea>
+              </label>
+
+              <label class="truong truong--rong check">
+                <input type="checkbox" [checked]="f.trang_thai" (change)="doiTrangThaiForm($event)" />
+                Đang áp dụng
+              </label>
+            </div>
+
+            @if (loiForm()) {
+              <p class="loi" role="alert">{{ loiForm() }}</p>
+            }
+          </div>
 
           <div class="chan-hop">
             <app-button variant="secondary" (click)="dongForm()">Hủy</app-button>
@@ -481,7 +528,7 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
     }
 
     .nen {
@@ -492,39 +539,75 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
 
     .hop {
       position: relative;
-      width: 100%;
-      max-width: 560px;
-      max-height: calc(100vh - 40px);
-      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      width: min(640px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow: hidden;
       background: var(--color-surface);
+      border: 1px solid var(--color-border);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-lg);
-      padding: 22px;
+    }
+
+    .dau-hop {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--color-border);
     }
 
     .hop h2 {
+      margin: 0 0 4px;
       font-size: var(--text-h3);
       font-weight: 600;
       color: var(--color-ink);
-      margin-bottom: 4px;
     }
 
     .phu-hop {
-      margin: 0 0 16px;
+      margin: 0;
       font-size: var(--text-small);
       color: var(--color-ink-muted);
     }
 
+    .nut-dong {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--color-ink-muted);
+      cursor: pointer;
+    }
+
+    .nut-dong:hover {
+      background: var(--color-surface-alt);
+      color: var(--color-ink);
+    }
+
+    .than-hop {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 18px 22px;
+    }
+
     .luoi {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
     }
 
     .truong {
       display: flex;
       flex-direction: column;
       gap: 5px;
+      min-width: 0;
       font-size: var(--text-small);
       font-weight: 600;
       color: var(--color-ink-muted);
@@ -540,11 +623,17 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
     }
 
     .truong input[type='text'],
+    .truong input[type='number'],
     .truong select,
     .truong textarea {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
       font-family: inherit;
       font-size: var(--text-small);
       font-weight: 400;
+      min-height: 40px;
       padding: 9px 11px;
       border: 1.5px solid var(--color-border);
       border-radius: var(--radius);
@@ -552,9 +641,13 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
       color: var(--color-ink);
     }
 
+    .truong select {
+      text-overflow: ellipsis;
+    }
+
     .truong textarea {
       resize: vertical;
-      min-height: 70px;
+      min-height: 76px;
     }
 
     .truong input:focus,
@@ -596,8 +689,10 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
     .chan-hop {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
-      margin-top: 18px;
+      gap: 10px;
+      padding: 14px 22px;
+      border-top: 1px solid var(--color-border);
+      background: var(--color-surface-alt);
     }
 
     @media (max-width: 900px) {
@@ -617,6 +712,17 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
     }
 
     @media (max-width: 640px) {
+      .lop-phu {
+        padding: 10px;
+      }
+
+      .dau-hop,
+      .than-hop,
+      .chan-hop {
+        padding-left: 14px;
+        padding-right: 14px;
+      }
+
       .loc {
         flex-basis: calc(50% - 5px);
       }
@@ -632,6 +738,11 @@ const LOC_RONG: GiaTriLoc = { nganh: '', khoaHoc: '', trangThai: '' };
 
       .luoi {
         grid-template-columns: 1fr;
+      }
+
+      .chan-hop {
+        flex-direction: column-reverse;
+        align-items: stretch;
       }
     }
   `,
@@ -650,6 +761,7 @@ export class ChuongTrinhDanhSach {
 
   readonly tuKhoa = signal(docQueryString(this.route, 'q'));
   private readonly locBanDau: GiaTriLoc = {
+    khoa: docQueryString(this.route, 'khoa_id'),
     nganh: docQueryString(this.route, 'nganh_id'),
     khoaHoc: docQueryString(this.route, 'khoa_hoc'),
     trangThai: docQueryString(this.route, 'trang_thai'),
@@ -657,7 +769,18 @@ export class ChuongTrinhDanhSach {
   readonly locTam = signal<GiaTriLoc>({ ...this.locBanDau });
   readonly loc = signal<GiaTriLoc>({ ...this.locBanDau });
 
+  readonly dsKhoaDonVi = signal<TuyChonKhoa[]>([]);
   readonly dsNganh = signal<TuyChonNganh[]>([]);
+  readonly dsNganhLoc = computed(() => {
+    const khoaId = this.locTam().khoa ? Number(this.locTam().khoa) : null;
+    if (khoaId === null) return this.dsNganh();
+    return this.dsNganh().filter((n) => n.khoa_id === khoaId);
+  });
+  readonly dsNganhForm = computed(() => {
+    const khoaId = this.form()?.khoa_id ?? null;
+    if (khoaId === null) return this.dsNganh();
+    return this.dsNganh().filter((n) => n.khoa_id === khoaId);
+  });
   /** Danh sách khóa có trong dữ liệu — nạp một lần từ trang đầu, đủ lớn (100). */
   readonly dsKhoa = signal<string[]>([]);
 
@@ -679,13 +802,14 @@ export class ChuongTrinhDanhSach {
 
   readonly coLoc = computed(() => {
     const f = this.loc();
-    return !!(this.tuKhoa() || f.nganh || f.khoaHoc || f.trangThai);
+    return !!(this.tuKhoa() || f.khoa || f.nganh || f.khoaHoc || f.trangThai);
   });
 
   readonly coThayDoi = computed(() => {
     const daApDung = this.loc();
     const dangChon = this.locTam();
     return (
+      daApDung.khoa !== dangChon.khoa ||
       daApDung.nganh !== dangChon.nganh ||
       daApDung.khoaHoc !== dangChon.khoaHoc ||
       daApDung.trangThai !== dangChon.trangThai
@@ -710,6 +834,7 @@ export class ChuongTrinhDanhSach {
 
   constructor() {
     this.tai();
+    this.taiDsKhoaDonVi();
     this.taiDsNganh();
     this.taiDsKhoa();
   }
@@ -725,7 +850,17 @@ export class ChuongTrinhDanhSach {
 
   doiLoc(khoa: keyof GiaTriLoc, su: Event): void {
     const value = (su.target as HTMLSelectElement).value;
-    this.locTam.update((f) => ({ ...f, [khoa]: value }));
+    this.locTam.update((f) => {
+      const moi = { ...f, [khoa]: value };
+      if (khoa === 'khoa' && value) {
+        const khoaId = Number(value);
+        const nganhHienTai = this.dsNganh().find((n) => n.id.toString() === moi.nganh);
+        if (nganhHienTai && nganhHienTai.khoa_id !== khoaId) {
+          moi.nganh = '';
+        }
+      }
+      return moi;
+    });
     this.apDungLoc();
   }
 
@@ -769,6 +904,7 @@ export class ChuongTrinhDanhSach {
         page: this.trang,
         per_page: this.coTrang,
         q: this.tuKhoa(),
+        khoa_id: f.khoa,
         nganh_id: f.nganh,
         khoa_hoc: f.khoaHoc,
         trang_thai: f.trangThai,
@@ -781,6 +917,7 @@ export class ChuongTrinhDanhSach {
         page: this.trang,
         per_page: this.coTrang as 10 | 25 | 50 | 100,
         q: this.tuKhoa() || undefined,
+        khoa_id: f.khoa ? Number(f.khoa) : undefined,
         nganh_id: f.nganh ? Number(f.nganh) : undefined,
         khoa_hoc: f.khoaHoc || undefined,
         trang_thai: f.trangThai === '' ? undefined : f.trangThai === 'true',
@@ -796,6 +933,14 @@ export class ChuongTrinhDanhSach {
           this.dangTai.set(false);
         },
       });
+  }
+
+  private taiDsKhoaDonVi(): void {
+    if (typeof this.khoaNganh.layTuyChonKhoa !== 'function') return;
+    this.khoaNganh.layTuyChonKhoa().subscribe({
+      next: (ds) => this.dsKhoaDonVi.set(ds),
+      error: () => this.dsKhoaDonVi.set([]),
+    });
   }
 
   private taiDsNganh(): void {
@@ -856,6 +1001,7 @@ export class ChuongTrinhDanhSach {
     this.loiForm.set('');
     this.form.set({
       id: null,
+      khoa_id: null,
       nganh_id: null,
       khoa_hoc: '',
       ma_ctdt: '',
@@ -871,9 +1017,16 @@ export class ChuongTrinhDanhSach {
   moSua(ct: ChuongTrinhDaoTao): void {
     this.menuMo.set(null);
     this.loiForm.set('');
+    const nganhId = ct.nganh?.id ?? null;
+    const khoaId =
+      ct.khoa?.id ??
+      ct.nganh?.khoa?.id ??
+      this.dsNganh().find((n) => n.id === nganhId)?.khoa_id ??
+      null;
     this.form.set({
       id: ct.id,
-      nganh_id: ct.nganh?.id ?? null,
+      khoa_id: khoaId,
+      nganh_id: nganhId,
       khoa_hoc: ct.khoa_hoc,
       ma_ctdt: ct.ma_ctdt,
       ten: ct.ten,
@@ -891,10 +1044,35 @@ export class ChuongTrinhDanhSach {
     this.loiForm.set('');
   }
 
+  doiKhoaForm(su: Event): void {
+    const raw = (su.target as HTMLSelectElement).value;
+    const khoaId = raw ? Number(raw) : null;
+    this.form.update((f) => {
+      if (!f) return f;
+      const nganhHienTai = this.dsNganh().find((n) => n.id === f.nganh_id);
+      const giuNganh =
+        khoaId === null || (nganhHienTai !== undefined && nganhHienTai.khoa_id === khoaId);
+      return {
+        ...f,
+        khoa_id: khoaId,
+        nganh_id: giuNganh ? f.nganh_id : null,
+      };
+    });
+    this.capNhatMaTuDong();
+  }
+
   doiNganh(su: Event): void {
     const value = (su.target as HTMLSelectElement).value;
+    const nganhId = value ? Number(value) : null;
+    const nganh = nganhId !== null ? this.dsNganh().find((n) => n.id === nganhId) : undefined;
     this.form.update((f) =>
-      f ? { ...f, nganh_id: value ? Number(value) : null } : f,
+      f
+        ? {
+            ...f,
+            nganh_id: nganhId,
+            khoa_id: nganh?.khoa_id ?? f.khoa_id,
+          }
+        : f,
     );
     this.capNhatMaTuDong();
   }

@@ -40,7 +40,7 @@ describe('KhoaDanhSach', () => {
       providers: [
         provideRouter([]),
         { provide: KhoaNganhService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
       ],
     });
     fixture = TestBed.createComponent(KhoaDanhSach);

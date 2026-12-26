@@ -501,7 +501,7 @@ export class PhongHocDanhSach {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
   readonly rows = signal<PhongHoc[]>([]);

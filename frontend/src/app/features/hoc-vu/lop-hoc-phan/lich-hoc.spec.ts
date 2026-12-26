@@ -59,7 +59,14 @@ describe('LopHocPhanLichHoc — hủy buổi, hình thức học, trùng lịch'
             layTiet: () => of([{ id: 1, so_tiet: 1, label: 'Tiết 1' }]),
           },
         },
-        { provide: AuthService, useValue: { nguoiDung: signal({ vai_tro: vaiTro }) } },
+        {
+          provide: AuthService,
+          useValue: {
+            nguoiDung: signal({ vai_tro: vaiTro }),
+            coQuyen: (q: string) => vaiTro === 'ADMIN' || (vaiTro === 'PHONG_DAO_TAO' && q === 'sessions.manage'),
+            coVaiTro: (r: string) => vaiTro === r,
+          },
+        },
       ],
     }).compileComponents();
 
@@ -77,8 +84,8 @@ describe('LopHocPhanLichHoc — hủy buổi, hình thức học, trùng lịch'
 
     TestBed.resetTestingModule();
     await taoTrang([buoi(1, 'DONE'), buoi(2, 'SCHEDULED')], 'GIANG_VIEN');
-    // Giảng viên chỉ còn nút Hủy của buổi chưa dạy.
-    expect(than().querySelectorAll('.nut-huy').length).toBe(1);
+    // Backend chỉ cho phép quyền sessions.manage hủy buổi; giảng viên không thấy nút Hủy.
+    expect(than().querySelectorAll('.nut-huy').length).toBe(0);
   });
 
   it('bấm Hủy mở hộp thoại xác nhận chứ không hủy ngay', async () => {

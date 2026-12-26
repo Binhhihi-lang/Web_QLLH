@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import {
   BoLocNguoiDung,
@@ -16,6 +17,7 @@ import {
   NguoiDungService,
   VaiTroNguoiDung,
 } from '@core/services/nguoi-dung.service';
+import { PhanQuyenService, VaiTroRbac } from '@core/services/phan-quyen.service';
 import { AuthService } from '@core/auth/auth.service';
 import { KetQuaDong, PageMeta } from '@core/mock/mock-response';
 import { AppAlert } from '@shared/ui/app-alert';
@@ -81,9 +83,9 @@ import { StatusBadge } from '@shared/ui/status-badge';
         <span>Vai trò</span>
         <select [value]="boLoc().vai_tro ?? ''" (change)="doiVaiTro($event)">
           <option value="">Tất cả vai trò</option>
-          <option value="ADMIN">Quản trị viên</option>
-          <option value="GIANG_VIEN">Giảng viên</option>
-          <option value="SINH_VIEN">Sinh viên</option>
+          @for (vt of dsVaiTroLoc(); track vt.ma_vai_tro) {
+            <option [value]="vt.ma_vai_tro">{{ vt.ten_vai_tro }}</option>
+          }
         </select>
       </label>
       <label class="loc">
@@ -146,7 +148,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
       (thuLai)="taiDanhSach()"
     >
       <ng-template appOTuyChinh="vai_tro" let-row>
-        {{ tenVaiTro(row.vai_tro) }}
+        {{ hienThiVaiTro(row) }}
       </ng-template>
       <ng-template appOTuyChinh="trang_thai" let-row>
         <app-status-badge
@@ -401,6 +403,7 @@ import { StatusBadge } from '@shared/ui/status-badge';
 })
 export class NguoiDungDanhSach {
   private readonly service = inject(NguoiDungService);
+  private readonly phanQuyenService = inject(PhanQuyenService, { optional: true });
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly auth = inject(AuthService);
@@ -416,10 +419,7 @@ export class NguoiDungDanhSach {
     page: docQuerySo(this.route, 'page', 1),
     per_page: docQuerySo(this.route, 'per_page', 10, [10, 25, 50, 100]),
     q: docQueryString(this.route, 'q') || undefined,
-    vai_tro:
-      this.vaiTroQuery === 'ADMIN' || this.vaiTroQuery === 'GIANG_VIEN' || this.vaiTroQuery === 'SINH_VIEN'
-        ? this.vaiTroQuery
-        : undefined,
+    vai_tro: this.vaiTroQuery || undefined,
     trang_thai:
       this.trangThaiQuery === 'true' ? true : this.trangThaiQuery === 'false' ? false : undefined,
     sort_by:
@@ -432,6 +432,11 @@ export class NguoiDungDanhSach {
     sort_dir: docQueryString(this.route, 'sort_dir', 'asc') === 'desc' ? 'desc' : 'asc',
   });
   readonly danhSach = signal<NguoiDungQuanTri[]>([]);
+  readonly dsVaiTroLoc = signal<Array<{ ma_vai_tro: string; ten_vai_tro: string }>>([
+    { ma_vai_tro: 'ADMIN', ten_vai_tro: 'Quản trị viên' },
+    { ma_vai_tro: 'GIANG_VIEN', ten_vai_tro: 'Giảng viên' },
+    { ma_vai_tro: 'SINH_VIEN', ten_vai_tro: 'Sinh viên' },
+  ]);
   readonly meta = signal<PageMeta | null>(null);
   readonly daChon = signal<Array<string | number>>([]);
   readonly dangTai = signal(false);
@@ -471,7 +476,22 @@ export class NguoiDungDanhSach {
     effect(() => {
       if (this.matKhauTam()) this.tieuDeMatKhau()?.nativeElement.focus();
     });
+    this.taiDanhSachVaiTro();
     this.taiDanhSach();
+  }
+
+  private taiDanhSachVaiTro(): void {
+    if (!this.phanQuyenService) return;
+    this.phanQuyenService
+      .layDanhSachVaiTro()
+      .pipe(catchError(() => of([] as VaiTroRbac[])))
+      .subscribe((roles) => {
+        if (roles.length > 0) {
+          this.dsVaiTroLoc.set(
+            roles.map((r) => ({ ma_vai_tro: r.ma_vai_tro, ten_vai_tro: r.ten_vai_tro })),
+          );
+        }
+      });
   }
 
   doiLoc(thayDoi: Partial<BoLocNguoiDung>): void {
@@ -481,7 +501,7 @@ export class NguoiDungDanhSach {
   }
 
   doiVaiTro(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value as VaiTroNguoiDung | '';
+    const value = (event.target as HTMLSelectElement).value;
     this.doiLoc({ vai_tro: value || undefined });
   }
 
@@ -511,6 +531,13 @@ export class NguoiDungDanhSach {
 
   tenVaiTro(vaiTro: VaiTroNguoiDung): string {
     return { ADMIN: 'Quản trị viên', GIANG_VIEN: 'Giảng viên', SINH_VIEN: 'Sinh viên' }[vaiTro];
+  }
+
+  hienThiVaiTro(row: NguoiDungQuanTri): string {
+    if (row.ten_vai_tro_rbac && row.ten_vai_tro_rbac.length > 0) {
+      return row.ten_vai_tro_rbac.join(', ');
+    }
+    return this.tenVaiTro(row.vai_tro);
   }
 
   moChinhSua(user: NguoiDungQuanTri): void {

@@ -29,15 +29,9 @@ export const vaiTroCanMatch =
     if (!auth.layToken()) return false;
 
     const khop = (nguoiDung: NguoiDung): boolean => {
-      const rolesRbac = nguoiDung.vai_tro_rbac ?? [];
-      if (choPhep.includes(nguoiDung.vai_tro)) return true;
-      if (choPhep.some((vt) => rolesRbac.includes(vt))) return true;
-      if (
-        choPhep.includes('ADMIN') &&
-        rolesRbac.some((r) =>
-          ['ADMIN', 'PHONG_DAO_TAO', 'PHONG_KHAO_THI', 'TRUONG_KHOA'].includes(r),
-        )
-      ) {
+      const rolesHieuLuc = auth.vaiTroHieuLuc(nguoiDung);
+      if (choPhep.some((vt) => rolesHieuLuc.includes(vt))) return true;
+      if (choPhep.includes('ADMIN') && auth.coVaiTroQuanTri(nguoiDung)) {
         return true;
       }
       return false;

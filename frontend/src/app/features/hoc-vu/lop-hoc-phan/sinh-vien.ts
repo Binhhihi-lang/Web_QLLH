@@ -133,7 +133,7 @@ export class LopHocPhanSinhVien {
   readonly dangTai = signal(true);
   readonly loi = signal<string | null>(null);
   readonly dangHuy = signal<Set<number>>(new Set());
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('enrollments.override'));
   readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
   readonly khoaHuyDangKy = computed(

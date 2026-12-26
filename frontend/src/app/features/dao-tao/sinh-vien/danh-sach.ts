@@ -80,14 +80,11 @@ import { SinhVienChiTiet } from './chi-tiet';
       </label>
 
       <label class="loc">
-        <span>Lớp hành chính</span>
-        <!-- Option render bằng @for nên phải chọn bằng "selected" trên từng
-             option; đặt "value" trên thẻ select sẽ không khớp khi danh sách
-             còn đang tải (lúc đó chưa có option nào). -->
-        <select id="loc-lop" name="lop_hanh_chinh_id" (change)="doiLocLop($event)">
-          <option value="" [selected]="locLop() === ''">Tất cả lớp</option>
-          @for (l of dsLopHienThi(); track l.id) {
-            <option [value]="l.id" [selected]="l.id.toString() === locLop()">{{ l.label }}</option>
+        <span>Khoa</span>
+        <select id="loc-khoa-don-vi" name="khoa_id" (change)="doiLocKhoaDonVi($event)">
+          <option value="" [selected]="locKhoaDonVi() === ''">Tất cả khoa</option>
+          @for (k of dsKhoaDonVi(); track k.id) {
+            <option [value]="k.id" [selected]="k.id.toString() === locKhoaDonVi()">{{ k.label }}</option>
           }
         </select>
       </label>
@@ -99,6 +96,19 @@ import { SinhVienChiTiet } from './chi-tiet';
           <option value="" [selected]="locNganh() === ''">Tất cả ngành</option>
           @for (n of dsNganhHienThi(); track n.id) {
             <option [value]="n.id" [selected]="n.id.toString() === locNganh()">{{ n.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="loc">
+        <span>Lớp hành chính</span>
+        <!-- Option render bằng @for nên phải chọn bằng "selected" trên từng
+             option; đặt "value" trên thẻ select sẽ không khớp khi danh sách
+             còn đang tải (lúc đó chưa có option nào). -->
+        <select id="loc-lop" name="lop_hanh_chinh_id" (change)="doiLocLop($event)">
+          <option value="" [selected]="locLop() === ''">Tất cả lớp</option>
+          @for (l of dsLopHienThi(); track l.id) {
+            <option [value]="l.id" [selected]="l.id.toString() === locLop()">{{ l.label }}</option>
           }
         </select>
       </label>
@@ -608,6 +618,7 @@ export class SinhVienDanhSach {
   // ngày đến, áp dụng ngay giữa hai lần chọn sẽ ra kết quả của một nửa bộ lọc.
   readonly tuKhoa = signal(docQueryString(this.route, 'q'));
   readonly locKhoa = signal(docQueryString(this.route, 'khoa_hoc'));
+  readonly locKhoaDonVi = signal(docQueryString(this.route, 'khoa_id'));
   readonly locNganh = signal(docQueryString(this.route, 'nganh_id'));
   readonly locLop = signal(docQueryString(this.route, 'lop_hanh_chinh_id'));
   readonly locGioiTinh = signal(docQueryString(this.route, 'gioi_tinh'));
@@ -619,6 +630,7 @@ export class SinhVienDanhSach {
   private readonly daApDung = signal({
     tuKhoa: docQueryString(this.route, 'q'),
     khoa: docQueryString(this.route, 'khoa_hoc'),
+    khoaDonVi: docQueryString(this.route, 'khoa_id'),
     nganh: docQueryString(this.route, 'nganh_id'),
     lop: docQueryString(this.route, 'lop_hanh_chinh_id'),
     gioiTinh: docQueryString(this.route, 'gioi_tinh'),
@@ -627,6 +639,7 @@ export class SinhVienDanhSach {
     ngayDen: docQueryString(this.route, 'ngay_sinh_den'),
   });
 
+  readonly dsKhoaDonVi = signal<Array<{ id: number; ma_khoa: string; label: string }>>([]);
   readonly dsLop = signal<TuyChonLopHanhChinh[]>([]);
   readonly dsNganh = signal<TuyChonNganh[]>([]);
   readonly daChon = signal<Array<string | number>>([]);
@@ -642,19 +655,26 @@ export class SinhVienDanhSach {
     return [...tap].sort((a, b) => a.localeCompare(b, 'vi'));
   });
 
-  /** Chọn ngành thì ô lớp chỉ còn lớp thuộc ngành đó — tránh chọn ra tổ hợp rỗng. */
+  /** Chọn khoa thì ô ngành chỉ còn ngành thuộc khoa đó. */
   readonly dsNganhHienThi = computed(() => {
-    const nganh = this.locNganh();
-    return nganh ? this.dsNganh().filter((n) => String(n.id) === nganh) : this.dsNganh();
+    const khoaDonVi = this.locKhoaDonVi();
+    return khoaDonVi
+      ? this.dsNganh().filter((n) => String(n.khoa_id) === khoaDonVi)
+      : this.dsNganh();
   });
 
-  /** Chọn khóa thì ô lớp chỉ còn lớp thuộc khóa đó — tránh chọn ra tổ hợp rỗng. */
+  /** Chọn khóa/khoa/ngành thì ô lớp chỉ còn lớp tương ứng — tránh chọn ra tổ hợp rỗng. */
   readonly dsLopHienThi = computed(() => {
     const khoa = this.locKhoa();
+    const khoaDonVi = this.locKhoaDonVi();
     const nganh = this.locNganh();
+    const nganhIdsThuocKhoa = khoaDonVi
+      ? new Set(this.dsNganhHienThi().map((n) => n.id))
+      : null;
     return this.dsLop().filter(
       (l) =>
         (!khoa || l.khoa_hoc === khoa) &&
+        (!nganhIdsThuocKhoa || (l.nganh_id !== null && nganhIdsThuocKhoa.has(l.nganh_id))) &&
         (!nganh || (l.nganh_id !== null && String(l.nganh_id) === nganh)),
     );
   });
@@ -665,6 +685,7 @@ export class SinhVienDanhSach {
     return !!(
       f.tuKhoa ||
       f.khoa ||
+      f.khoaDonVi ||
       f.nganh ||
       f.lop ||
       f.gioiTinh ||
@@ -680,6 +701,7 @@ export class SinhVienDanhSach {
     return (
       this.tuKhoa() !== f.tuKhoa ||
       this.locKhoa() !== f.khoa ||
+      this.locKhoaDonVi() !== f.khoaDonVi ||
       this.locNganh() !== f.nganh ||
       this.locLop() !== f.lop ||
       this.locGioiTinh() !== f.gioiTinh ||
@@ -736,6 +758,7 @@ export class SinhVienDanhSach {
 
   constructor() {
     this.tai();
+    this.taiDsKhoaDonVi();
     this.taiDsLop();
     this.taiDsNganh();
     this.theoDoiChieuRong();
@@ -789,6 +812,7 @@ export class SinhVienDanhSach {
         sort_dir: sx.sort_dir === 'asc' ? null : sx.sort_dir,
         lop_hanh_chinh_id: f.lop,
         khoa_hoc: f.khoa,
+        khoa_id: f.khoaDonVi,
         nganh_id: f.nganh,
         gioi_tinh: f.gioiTinh,
         trang_thai: f.trangThai,
@@ -807,6 +831,7 @@ export class SinhVienDanhSach {
         sort_dir: sx.sort_dir,
         lop_hanh_chinh_id: f.lop ? Number(f.lop) : undefined,
         khoa_hoc: f.khoa || undefined,
+        khoa_id: f.khoaDonVi ? Number(f.khoaDonVi) : undefined,
         nganh_id: f.nganh ? Number(f.nganh) : undefined,
         gioi_tinh: f.gioiTinh === '' ? undefined : f.gioiTinh === 'true',
         trang_thai: f.trangThai === '' ? undefined : f.trangThai === 'true',
@@ -824,6 +849,14 @@ export class SinhVienDanhSach {
           this.dangTai.set(false);
         },
       });
+  }
+
+  private taiDsKhoaDonVi(): void {
+    if (typeof this.khoaNganh.layTuyChonKhoa !== 'function') return;
+    this.khoaNganh.layTuyChonKhoa().subscribe({
+      next: (ds) => this.dsKhoaDonVi.set(ds),
+      error: () => this.dsKhoaDonVi.set([]),
+    });
   }
 
   /** Nạp danh sách lớp cho ô lọc — một lần khi mở màn, không nạp lại mỗi lần lọc. */
@@ -862,6 +895,23 @@ export class SinhVienDanhSach {
     const lopDangChon = this.dsLop().find((l) => String(l.id) === this.locLop());
     if (lopDangChon && this.locKhoa() && lopDangChon.khoa_hoc !== this.locKhoa()) {
       this.locLop.set('');
+    }
+    this.apDungLoc();
+  }
+
+  doiLocKhoaDonVi(suKien: Event): void {
+    const value = (suKien.target as HTMLSelectElement).value;
+    this.locKhoaDonVi.set(value);
+    if (value) {
+      const nganhDangChon = this.dsNganh().find((n) => String(n.id) === this.locNganh());
+      if (nganhDangChon && String(nganhDangChon.khoa_id) !== value) {
+        this.locNganh.set('');
+      }
+      const nganhIds = new Set(this.dsNganhHienThi().map((n) => n.id));
+      const lopDangChon = this.dsLop().find((l) => String(l.id) === this.locLop());
+      if (lopDangChon && (lopDangChon.nganh_id === null || !nganhIds.has(lopDangChon.nganh_id))) {
+        this.locLop.set('');
+      }
     }
     this.apDungLoc();
   }
@@ -911,6 +961,7 @@ export class SinhVienDanhSach {
     this.daApDung.set({
       tuKhoa: this.tuKhoa(),
       khoa: this.locKhoa(),
+      khoaDonVi: this.locKhoaDonVi(),
       nganh: this.locNganh(),
       lop: this.locLop(),
       gioiTinh: this.locGioiTinh(),
@@ -925,6 +976,7 @@ export class SinhVienDanhSach {
   xoaLoc(): void {
     this.tuKhoa.set('');
     this.locKhoa.set('');
+    this.locKhoaDonVi.set('');
     this.locNganh.set('');
     this.locLop.set('');
     this.locGioiTinh.set('');
@@ -934,6 +986,7 @@ export class SinhVienDanhSach {
     this.daApDung.set({
       tuKhoa: '',
       khoa: '',
+      khoaDonVi: '',
       nganh: '',
       lop: '',
       gioiTinh: '',

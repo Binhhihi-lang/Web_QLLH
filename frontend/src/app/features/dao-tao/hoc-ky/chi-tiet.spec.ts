@@ -32,7 +32,7 @@ describe('HocKyChiTiet', () => {
           useValue: { snapshot: { paramMap: convertToParamMap({ id: String(hocKy.id) }) } },
         },
         { provide: HocKyService, useValue: { layMot } },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: vaiTro }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: vaiTro }), coQuyen: () => vaiTro === 'ADMIN' } },
       ],
     });
     const fixture = TestBed.createComponent(HocKyChiTiet);

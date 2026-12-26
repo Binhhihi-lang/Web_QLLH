@@ -42,7 +42,18 @@ function taoComponent() {
     capNhat: vi.fn(() => of(CTDT)),
   };
   const khoaNganh = {
-    layTuyChonNganh: vi.fn(() => of([{ id: 4, label: 'KTPM — Kỹ thuật phần mềm', ma_nganh: 'KTPM', khoa_id: 1 }])),
+    layTuyChonKhoa: vi.fn(() =>
+      of([
+        { id: 1, label: 'CNTT — Công nghệ thông tin', ma_khoa: 'CNTT' },
+        { id: 2, label: 'KT — Kinh tế', ma_khoa: 'KT' },
+      ]),
+    ),
+    layTuyChonNganh: vi.fn(() =>
+      of([
+        { id: 4, label: 'KTPM — Kỹ thuật phần mềm', ma_nganh: 'KTPM', khoa_id: 1 },
+        { id: 5, label: 'QTKD — Quản trị kinh doanh', ma_nganh: 'QTKD', khoa_id: 2 },
+      ]),
+    ),
   };
 
   TestBed.configureTestingModule({
@@ -107,5 +118,39 @@ describe('ChuongTrinhDanhSach', () => {
     xacNhan.click();
 
     expect(service.xoa).toHaveBeenCalledWith(CTDT.id);
+  });
+
+  it('filters majors by selected faculty inside the create curriculum dialog', () => {
+    const { fixture } = taoComponent();
+    fixture.componentInstance.moTao();
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const khoaSelect = el.querySelector<HTMLSelectElement>('#form-khoa')!;
+    const nganhSelect = el.querySelector<HTMLSelectElement>('#form-nganh')!;
+    expect(khoaSelect.options.length).toBe(3);
+    expect(nganhSelect.options.length).toBe(3);
+
+    khoaSelect.value = '1';
+    khoaSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(nganhSelect.options.length).toBe(2);
+    expect(nganhSelect.textContent).toContain('KTPM');
+    expect(nganhSelect.textContent).not.toContain('QTKD');
+  });
+
+  it('filters curricula by faculty on the filter bar', () => {
+    const { fixture, service } = taoComponent();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const khoaLoc = el.querySelector<HTMLSelectElement>('#loc-khoa-don-vi')!;
+    khoaLoc.value = '2';
+    khoaLoc.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(service.layDanhSach).toHaveBeenLastCalledWith(
+      expect.objectContaining({ khoa_id: 2, page: 1 }),
+    );
   });
 });

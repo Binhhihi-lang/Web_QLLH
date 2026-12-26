@@ -596,7 +596,7 @@ export class LichHocTuan {
   /** Giảng viên đang mở trong hộp thoại; `null` = đóng. */
   readonly giangVienDangXem = signal<{ id: number; ten: string } | null>(null);
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sessions.manage'));
 
   readonly ngay = computed<Ngay[]>(() => {
     const dau = this.neo();

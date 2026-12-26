@@ -17,6 +17,15 @@ export type TrangThaiTaiKhoan = boolean;
 
 export type GioiTinh = boolean; // true = Nam, khớp cột boolean trong DB
 
+export interface GanVaiTroNguoiDung {
+  id?: number;
+  role_id: number;
+  ma_vai_tro?: string | null;
+  ten_vai_tro?: string | null;
+  khoa_id: number | null;
+  khoa?: { id: number; ma_khoa: string; ten_khoa: string } | null;
+}
+
 export interface NguoiDung {
   id: number;
   name: string;
@@ -25,6 +34,8 @@ export interface NguoiDung {
   avatar_url: string | null;
   vai_tro: VaiTro;
   vai_tro_rbac?: string[];
+  ten_vai_tro_rbac?: string[];
+  assignments?: GanVaiTroNguoiDung[];
   trang_thai: boolean;
   must_change_password: boolean;
   quyen?: string[];

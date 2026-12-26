@@ -62,22 +62,26 @@ import { StatusBadge } from '@shared/ui/status-badge';
               <span class="material-icons" aria-hidden="true">refresh</span>
               Khôi phục
             </app-button>
-            <app-button
-              variant="secondary"
-              size="sm"
-              (click)="luu()"
-              [disabled]="!hopLe() || !coTheNhapDiem()"
-              [loading]="dangLuu()"
-              ><span class="material-icons" aria-hidden="true">save</span> Lưu điểm</app-button
-            >
-            <app-button
-              variant="primary"
-              size="sm"
-              (click)="chot()"
-              [disabled]="!duDiem() || !coTheNhapDiem()"
-              [loading]="dangLuu()"
-              ><span class="material-icons" aria-hidden="true">lock</span> Chốt điểm</app-button
-            >
+            @if (coTheSuaDiem()) {
+              <app-button
+                variant="secondary"
+                size="sm"
+                (click)="luu()"
+                [disabled]="!hopLe() || !coTheNhapDiem()"
+                [loading]="dangLuu()"
+                ><span class="material-icons" aria-hidden="true">save</span> Lưu điểm</app-button
+              >
+            }
+            @if (coTheChotDiem()) {
+              <app-button
+                variant="primary"
+                size="sm"
+                (click)="chot()"
+                [disabled]="!duDiem() || !coTheNhapDiem()"
+                [loading]="dangLuu()"
+                ><span class="material-icons" aria-hidden="true">lock</span> Chốt điểm</app-button
+              >
+            }
           } @else if (laAdmin() && trangThaiHocKy() !== 'CLOSED') {
             <app-button
               variant="secondary"
@@ -242,6 +246,10 @@ import { StatusBadge } from '@shared/ui/status-badge';
     }
   `,
   styles: `
+    app-alert {
+      display: block;
+      margin: 12px 0 16px;
+    }
     .back {
       color: var(--color-primary);
       font-weight: 600;
@@ -431,7 +439,9 @@ export class LopHocPhanDiem {
   readonly daChot = signal(false);
   readonly dangMoKhoa = signal(false);
   lyDoMoKhoa = '';
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('grades.unlock'));
+  readonly coTheSuaDiem = computed(() => this.auth.coQuyen('grades.edit'));
+  readonly coTheChotDiem = computed(() => this.auth.coQuyen('grades.lock'));
   readonly ngayBatDauNhapDiem = signal<string | null>(null);
   readonly trangThaiHocKy = signal<TrangThaiHocKy | null>(null);
   readonly coTheNhapDiem = computed(() => {

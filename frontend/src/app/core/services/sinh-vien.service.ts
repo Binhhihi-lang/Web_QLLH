@@ -43,6 +43,7 @@ export class SinhVienService {
     thamSo: ThamSoDanhSach & {
       lop_hanh_chinh_id?: number;
       khoa_hoc?: string;
+      khoa_id?: number;
       nganh_id?: number;
       gioi_tinh?: boolean;
       trang_thai?: boolean;

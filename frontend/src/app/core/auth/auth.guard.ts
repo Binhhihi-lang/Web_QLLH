@@ -75,13 +75,11 @@ export function coQuyenVaoRoute(
   idHoSo?: string | null,
 ): boolean {
   if (!nguoiDung) return false;
-  const tapVaiTro = new Set<string>([
-    nguoiDung.vai_tro,
-    ...(nguoiDung.vai_tro_rbac ?? []),
-  ]);
+  const rolesRbac = nguoiDung.vai_tro_rbac ?? [];
+  const tapVaiTro = new Set<string>(rolesRbac.length > 0 ? rolesRbac : [nguoiDung.vai_tro]);
   if (vaiTroChoPhep && !vaiTroChoPhep.some((r) => tapVaiTro.has(r))) return false;
 
-  if (chiHoSoGiangVienCuaMinh && nguoiDung.vai_tro === 'GIANG_VIEN' && !tapVaiTro.has('ADMIN')) {
+  if (chiHoSoGiangVienCuaMinh && tapVaiTro.has('GIANG_VIEN') && !tapVaiTro.has('ADMIN')) {
     return nguoiDung.ho_so?.loai === 'giang_vien' && `${nguoiDung.ho_so.id}` === idHoSo;
   }
   return true;

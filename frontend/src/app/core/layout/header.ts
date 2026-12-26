@@ -12,7 +12,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { MenuApi, MenuService } from '@core/services/menu.service';
 import { ThongBaoService } from '@core/services/thong-bao.service';
-import { vaiTroDuocThayMenu } from '@core/utils/menu-vai-tro';
 
 /**
  * Header trên cùng.
@@ -508,6 +507,9 @@ export class Header implements OnDestroy {
     ADMIN: 'Quản trị viên',
     GIANG_VIEN: 'Giảng viên',
     SINH_VIEN: 'Sinh viên',
+    PHONG_DAO_TAO: 'Phòng Đào tạo',
+    PHONG_KHAO_THI: 'Phòng Khảo thí',
+    TRUONG_KHOA: 'Trưởng khoa',
   };
 
   readonly tenVaiTro = computed(() => Header.TEN_VAI_TRO[this.vaiTro()] ?? this.vaiTro());
@@ -517,9 +519,8 @@ export class Header implements OnDestroy {
     this.loiMenu.set(null);
     this.menuService.layMenuHeader().subscribe({
       next: (menus) => {
-        this.menuDauTrang.set(
-          menus.filter((menu) => vaiTroDuocThayMenu(this.vaiTro(), menu.vai_tro)),
-        );
+        // Backend `/api/menus?vi_tri=HEADER` đã lọc theo vai trò RBAC & quyền thực tế.
+        this.menuDauTrang.set(menus);
         this.dangTaiMenu.set(false);
       },
       error: () => {

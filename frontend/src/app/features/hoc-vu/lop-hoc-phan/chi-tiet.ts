@@ -47,7 +47,7 @@ import { nhanLoaiHocPhan, sacLoaiHocPhan } from '@shared/utils/loai-hoc-phan';
               Hủy lớp
             </app-button>
           }
-          @if (x.da_chot_diem) {
+          @if (x.da_chot_diem && coTheMoKhoaDiem()) {
             <app-button variant="secondary" (click)="moHopMoKhoa()">
               <span class="material-icons" aria-hidden="true">lock_open</span>
               Mở khóa điểm
@@ -312,10 +312,11 @@ export class LopHocPhanChiTiet {
   readonly dangMoKhoa = signal(false);
   readonly dangXuLyMoKhoa = signal(false);
   lyDoMoKhoa = '';
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sections.manage'));
+  readonly coTheMoKhoaDiem = computed(() => this.auth.coQuyen('grades.unlock'));
   readonly nhanLoai = nhanLoaiHocPhan;
   readonly sacLoai = sacLoaiHocPhan;
-  readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly laSinhVien = computed(() => this.auth.coVaiTro('SINH_VIEN'));
   readonly hocKyDaDong = computed(() => this.lop()?.hoc_ky?.trang_thai === 'CLOSED');
 
   constructor() {
@@ -361,7 +362,7 @@ export class LopHocPhanChiTiet {
   }
 
   moHopMoKhoa(): void {
-    if (!this.laAdmin() || this.hocKyDaDong() || !this.lop()?.da_chot_diem) return;
+    if (!this.coTheMoKhoaDiem() || this.hocKyDaDong() || !this.lop()?.da_chot_diem) return;
     this.lyDoMoKhoa = '';
     this.dangMoKhoa.set(true);
   }

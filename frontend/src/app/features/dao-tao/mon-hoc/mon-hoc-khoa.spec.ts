@@ -26,7 +26,7 @@ describe('Môn học theo Khoa', () => {
       providers: [
         provideRouter([]),
         { provide: MonHocService, useValue: service },
-        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }) } },
+        { provide: AuthService, useValue: { nguoiDung: () => ({ vai_tro: 'ADMIN' }), coQuyen: () => true } },
       ],
     });
     const fixture = TestBed.createComponent(MonHocDanhSach);

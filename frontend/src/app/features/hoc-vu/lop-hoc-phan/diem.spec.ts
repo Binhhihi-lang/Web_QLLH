@@ -128,6 +128,12 @@ describe('LopHocPhanDiem — tìm kiếm trong bảng điểm', () => {
           provide: AuthService,
           useValue: {
             nguoiDung: () => ({ id: 1, name: 'Test', email: 't@e.vn', vai_tro: options?.vaiTro ?? 'GIANG_VIEN' }),
+            coQuyen: (q: string) => {
+              const vt = options?.vaiTro ?? 'GIANG_VIEN';
+              if (vt === 'ADMIN') return true;
+              if (vt === 'GIANG_VIEN') return q === 'grades.edit' || q === 'grades.lock' || q === 'grades.view';
+              return false;
+            },
           },
         },
         {

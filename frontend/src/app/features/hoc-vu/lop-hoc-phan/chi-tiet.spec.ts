@@ -38,7 +38,14 @@ describe('LopHocPhanChiTiet — tab theo vai trò', () => {
       providers: [
         provideRouter([]),
         { provide: LopHocPhanService, useValue: { layMot: () => of(lop) } },
-        { provide: AuthService, useValue: { nguoiDung: signal({ vai_tro: vaiTro }) } },
+        {
+          provide: AuthService,
+          useValue: {
+            nguoiDung: signal({ vai_tro: vaiTro }),
+            coQuyen: () => vaiTro === 'ADMIN',
+            coVaiTro: (r: string) => vaiTro === r,
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => '7' } } },

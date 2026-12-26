@@ -266,6 +266,9 @@ export class Sidebar {
   private readonly auth = inject(AuthService);
   private readonly taiLaiMenuKhiThayDoi = effect(() => {
     this.menuService.phienBan();
+    this.auth.nguoiDung()?.id;
+    this.auth.nguoiDung()?.vai_tro_rbac?.join(',');
+    this.auth.nguoiDung()?.quyen?.join(',');
     this.taiMenu();
   });
 
@@ -282,19 +285,22 @@ export class Sidebar {
   readonly nhomHienThi = computed(() => {
     const vaiTro = this.vaiTro();
     const user = this.auth.nguoiDung();
-    const cacVaiTro = Array.from(
-      new Set([vaiTro, ...(user?.vai_tro_rbac ?? [])]),
-    );
-    const coRoleMoRong = cacVaiTro.some((r) =>
-      !['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'].includes(r),
-    );
+    const rolesRbac = user?.vai_tro_rbac ?? [];
+    const cacVaiTro = rolesRbac.length > 0 ? rolesRbac : vaiTro ? [vaiTro] : [];
     const nhomTheoTen = new Map<string, MucMenu[]>();
 
     for (const menu of this.menus()) {
-      // Backend MenuController đã lọc theo cả vai trò RBAC và tập quyền thực tế.
-      // Ở FE chỉ chặn chéo khi tài khoản chỉ có 1 vai trò truyền thống thuần túy.
-      const khopVaiTro = cacVaiTro.some((vt) => vaiTroDuocThayMenu(vt, menu.vai_tro));
-      if (!khopVaiTro && !coRoleMoRong) continue;
+      // Đồng bộ quy tắc AND chuẩn RBAC giống Backend Menu::hienThiChoNguoiDung:
+      // 1) Nếu menu khai báo `vai_tro`: user phải có ít nhất 1 vai trò khớp.
+      if (menu.vai_tro && menu.vai_tro.length > 0) {
+        const khopVaiTro = cacVaiTro.some((vt) => vaiTroDuocThayMenu(vt, menu.vai_tro));
+        if (!khopVaiTro) continue;
+      }
+
+      // 2) Nếu menu khai báo `quyen`: user phải có ít nhất 1 quyền RBAC khớp.
+      if (menu.quyen && menu.quyen.length > 0 && !this.auth.coBatKyQuyen(menu.quyen)) {
+        continue;
+      }
 
       const tenNhom = menu.nhom?.trim() || 'Khác';
       const mucNhom = nhomTheoTen.get(tenNhom) ?? [];

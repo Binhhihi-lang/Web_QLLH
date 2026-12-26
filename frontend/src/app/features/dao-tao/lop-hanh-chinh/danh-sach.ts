@@ -3,7 +3,8 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { docQuerySo, docQueryString, dongBoQueryUrl } from '@shared/utils/bo-loc-url';
 import { AuthService } from '@core/auth/auth.service';
-import { LopHanhChinh, ThamSoDanhSach, TuyChonNganh } from '@core/models/dao-tao.model';
+import { LopHanhChinh, ThamSoDanhSach, TuyChonKhoa, TuyChonNganh } from '@core/models/dao-tao.model';
+import { KhoaNganhService } from '@core/services/khoa-nganh.service';
 import { PageMeta } from '@core/mock/mock-response';
 import { AppButton } from '@shared/ui/app-button';
 import { AppToastService } from '@shared/ui/app-toast.service';
@@ -77,10 +78,20 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
         </label>
 
         <label class="loc">
+          <span>Khoa</span>
+          <select id="loc-khoa-lhc" [value]="locKhoaId()" (change)="doiLocKhoaDonVi($event)">
+            <option value="">Tất cả khoa</option>
+            @for (k of dsKhoa(); track k.id) {
+              <option [value]="k.id" [selected]="locKhoaId() === k.id.toString()">{{ k.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="loc">
           <span>Ngành</span>
           <select [value]="locNganhId()" (change)="doiLocNganh($event)">
             <option value="">Tất cả ngành</option>
-            @for (n of dsNganh(); track n.id) {
+            @for (n of dsNganhHienThi(); track n.id) {
               <option [value]="n.id" [selected]="locNganhId() === n.id.toString()">{{ n.label }}</option>
             }
           </select>
@@ -409,6 +420,7 @@ import { LopHanhChinhService } from './lop-hanh-chinh.service';
 })
 export class LopHanhChinhDanhSach {
   private readonly service = inject(LopHanhChinhService);
+  private readonly khoaNganh = inject(KhoaNganhService, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -423,11 +435,18 @@ export class LopHanhChinhDanhSach {
   readonly lopChoXoa = signal<LopHanhChinh | null>(null);
   readonly dangXoa = signal(false);
   readonly lyDoChanXoa = signal('');
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('students.manage'));
   readonly tuKhoa = signal(docQueryString(this.route, 'q'));
   readonly locKhoa = signal(docQueryString(this.route, 'khoa_hoc'));
+  readonly locKhoaId = signal(docQueryString(this.route, 'khoa_id'));
+  readonly dsKhoa = signal<TuyChonKhoa[]>([]);
   readonly locNganhId = signal(docQueryString(this.route, 'nganh_id'));
   readonly dsNganh = signal<TuyChonNganh[]>([]);
+  readonly dsNganhHienThi = computed(() => {
+    const khoaId = this.locKhoaId() ? Number(this.locKhoaId()) : null;
+    if (khoaId === null) return this.dsNganh();
+    return this.dsNganh().filter((n) => n.khoa_id === khoaId);
+  });
   readonly locTrangThai = signal(docQueryString(this.route, 'trang_thai'));
   readonly sapXepHienTai = signal<SapXep>({
     sort_by: docQueryString(this.route, 'sort_by', 'ma_lop'),
@@ -437,6 +456,7 @@ export class LopHanhChinhDanhSach {
   private readonly boLoc = signal({
     tuKhoa: docQueryString(this.route, 'q'),
     khoa: docQueryString(this.route, 'khoa_hoc'),
+    khoaId: docQueryString(this.route, 'khoa_id'),
     nganhId: docQueryString(this.route, 'nganh_id'),
     trangThai: docQueryString(this.route, 'trang_thai'),
   });
@@ -462,7 +482,7 @@ export class LopHanhChinhDanhSach {
 
   readonly coLoc = computed(() => {
     const filter = this.boLoc();
-    return Boolean(filter.tuKhoa || filter.khoa || filter.nganhId || filter.trangThai);
+    return Boolean(filter.tuKhoa || filter.khoa || filter.khoaId || filter.nganhId || filter.trangThai);
   });
   readonly tongSiSo = computed(() => this.rows().reduce((total, row) => total + row.si_so, 0));
 
@@ -470,6 +490,12 @@ export class LopHanhChinhDanhSach {
     this.destroyRef.onDestroy(() => {
       if (this.khoaTimer) clearTimeout(this.khoaTimer);
     });
+    if (this.khoaNganh && typeof this.khoaNganh.layTuyChonKhoa === 'function') {
+      this.khoaNganh.layTuyChonKhoa().subscribe({
+        next: (ds) => this.dsKhoa.set(ds),
+        error: () => this.dsKhoa.set([]),
+      });
+    }
     this.service.layTuyChonNganh().subscribe({
       next: (ds) => this.dsNganh.set(ds),
       error: () => this.dsNganh.set([]),
@@ -487,13 +513,14 @@ export class LopHanhChinhDanhSach {
     this.loi.set(null);
     const sort = this.sapXepHienTai();
     const filter = this.boLoc();
-    const thamSo: ThamSoDanhSach & { khoa_hoc?: string; nganh_id?: number; trang_thai?: boolean } = {
+    const thamSo: ThamSoDanhSach & { khoa_hoc?: string; khoa_id?: number; nganh_id?: number; trang_thai?: boolean } = {
       page: this.trang,
       per_page: this.coTrang,
       q: filter.tuKhoa || undefined,
       sort_by: sort.sort_by,
       sort_dir: sort.sort_dir,
       khoa_hoc: filter.khoa || undefined,
+      khoa_id: filter.khoaId === '' ? undefined : Number(filter.khoaId),
       nganh_id: filter.nganhId === '' ? undefined : Number(filter.nganhId),
       trang_thai:
         filter.trangThai === '' ? undefined : filter.trangThai === 'true',
@@ -503,6 +530,7 @@ export class LopHanhChinhDanhSach {
       per_page: this.coTrang,
       q: filter.tuKhoa,
       khoa_hoc: filter.khoa,
+      khoa_id: filter.khoaId,
       nganh_id: filter.nganhId,
       trang_thai: filter.trangThai,
       sort_by: sort.sort_by === 'ma_lop' ? null : sort.sort_by,
@@ -538,6 +566,19 @@ export class LopHanhChinhDanhSach {
     this.khoaTimer = setTimeout(() => this.apDungLoc(), 300);
   }
 
+  doiLocKhoaDonVi(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.locKhoaId.set(value);
+    if (value) {
+      const khoaId = Number(value);
+      const nganhHienTai = this.dsNganh().find((n) => n.id.toString() === this.locNganhId());
+      if (nganhHienTai && nganhHienTai.khoa_id !== khoaId) {
+        this.locNganhId.set('');
+      }
+    }
+    this.apDungLoc();
+  }
+
   doiLocNganh(event: Event): void {
     this.locNganhId.set((event.target as HTMLSelectElement).value);
     this.apDungLoc();
@@ -552,6 +593,7 @@ export class LopHanhChinhDanhSach {
     this.boLoc.update((filter) => ({
       ...filter,
       khoa: this.locKhoa().trim(),
+      khoaId: this.locKhoaId(),
       nganhId: this.locNganhId(),
       trangThai: this.locTrangThai(),
     }));
@@ -562,9 +604,10 @@ export class LopHanhChinhDanhSach {
   xoaLoc(): void {
     this.tuKhoa.set('');
     this.locKhoa.set('');
+    this.locKhoaId.set('');
     this.locNganhId.set('');
     this.locTrangThai.set('');
-    this.boLoc.set({ tuKhoa: '', khoa: '', nganhId: '', trangThai: '' });
+    this.boLoc.set({ tuKhoa: '', khoa: '', khoaId: '', nganhId: '', trangThai: '' });
     this.trang = 1;
     this.tai();
   }

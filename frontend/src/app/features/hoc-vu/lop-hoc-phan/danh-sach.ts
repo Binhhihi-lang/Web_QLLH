@@ -176,8 +176,8 @@ export class LopHocPhanDanhSach {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly toast = inject(AppToastService);
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
-  readonly laSinhVien = computed(() => this.auth.nguoiDung()?.vai_tro === 'SINH_VIEN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('sections.manage'));
+  readonly laSinhVien = computed(() => this.auth.coVaiTro('SINH_VIEN'));
   readonly dangKyHoatDong = signal<DangKyHocPhan[]>([]);
   readonly dangKyId = signal<number | null>(null);
   readonly thongBao = signal<string | null>(null);

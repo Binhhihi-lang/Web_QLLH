@@ -309,6 +309,17 @@ interface NhomKy {
               <code>MATH101,1,BAT_BUOC</code>. Cột <code>ky_thu</code> để trống nghĩa là chưa gán kỳ.
             </p>
 
+            <div class="csv-mau-bar">
+              <app-button variant="secondary" size="sm" type="button" (click)="dienCsvMau()">
+                <span class="material-icons" aria-hidden="true">content_paste_go</span>
+                Điền dữ liệu mẫu
+              </app-button>
+              <app-button variant="secondary" size="sm" type="button" (click)="taiCsvMau()">
+                <span class="material-icons" aria-hidden="true">download</span>
+                Tải tệp CSV mẫu
+              </app-button>
+            </div>
+
             <label class="truong">
               <span>Tệp CSV</span>
               <input type="file" accept=".csv,text/csv,text/plain" (change)="docTep($event)" />
@@ -803,6 +814,13 @@ interface NhomKy {
       margin-top: 12px;
     }
 
+    .csv-mau-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
     .ds-kq {
       list-style: none;
       margin: 8px 0 0;
@@ -1216,6 +1234,37 @@ export class ChuongTrinhChiTiet {
   doiNoiDungCsv(su: Event): void {
     this.noiDungCsv.set((su.target as HTMLTextAreaElement).value);
     this.ketQuaImport.set(null);
+  }
+
+  dienCsvMau(): void {
+    this.noiDungCsv.set(this.noiDungCsvMau());
+    this.ketQuaImport.set(null);
+    this.loiImport.set('');
+  }
+
+  taiCsvMau(): void {
+    const blob = new Blob([`\uFEFF${this.noiDungCsvMau()}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mau-import-mon-ctdt.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private noiDungCsvMau(): string {
+    return [
+      'ma_mon,ky_thu,loai_mon',
+      '091701,1,BAT_BUOC',
+      '250101,1,1',
+      '250102,2,BAT_BUOC',
+      '250103,2,DIEU_KIEN',
+      '362401,3,0',
+      '368802,3,TU_CHON',
+      '291801,,TU_CHON',
+    ].join('\n');
   }
 
   docTep(su: Event): void {

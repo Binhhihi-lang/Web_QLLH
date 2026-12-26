@@ -250,9 +250,9 @@ interface CauHinhMonForm {
             </table>
           </div>
         </div>
-      } @else if (mau.chuong_trinh_id > 0 && chuongTrinhChiTiet()) {
+      } @else if (chuongTrinhId() > 0 && chuongTrinhChiTiet() && coTheMo() && kyThuHienTai() > 0) {
         <app-alert muc="info">
-          Chương trình đào tạo hiện tại chưa có môn học nào được gán cho Kỳ thứ {{ mau.ky_thu }}.
+          Chương trình đào tạo hiện tại chưa có môn học nào được gán cho Kỳ thứ {{ kyThuHienTai() }}.
         </app-alert>
       }
 
@@ -696,12 +696,16 @@ export class MoLopTheoChuongTrinh {
       .timGiangVien(tuKhoa, 30)
       .pipe(map((ds) => ds.map((g) => ({ id: g.id, label: g.ho_ten, ma: g.ma_gv, phu: null }))));
 
+  readonly hocKyId = signal(0);
+  readonly chuongTrinhId = signal(0);
+  readonly kyThuHienTai = signal(0);
+
   readonly chuongTrinhDangChon = computed(() =>
-    this.dsChuongTrinh().find((ct) => ct.id === this.mau.chuong_trinh_id) ?? null,
+    this.dsChuongTrinh().find((ct) => ct.id === this.chuongTrinhId()) ?? null,
   );
 
   readonly hocKyDangChon = computed(() =>
-    this.dsHocKy().find((hk) => hk.id === this.mau.hoc_ky_id) ?? null,
+    this.dsHocKy().find((hk) => hk.id === this.hocKyId()) ?? null,
   );
 
   readonly thongTinKyThu = computed(() => {
@@ -778,7 +782,7 @@ export class MoLopTheoChuongTrinh {
 
   readonly monXemTruoc = computed(() => {
     const ct = this.chuongTrinhChiTiet();
-    const kyThu = this.mau.ky_thu;
+    const kyThu = this.kyThuHienTai();
     if (!ct?.mon || !kyThu) return [];
     return ct.mon.filter((m) => m.ky_thu === kyThu);
   });
@@ -805,26 +809,23 @@ export class MoLopTheoChuongTrinh {
 
   readonly hopLe = computed(
     () =>
-      this.mau.chuong_trinh_id > 0 &&
-      this.mau.hoc_ky_id > 0 &&
+      this.chuongTrinhId() > 0 &&
+      this.hocKyId() > 0 &&
       this.monDaChon().length > 0 &&
       this.monDaChon().every((mon) => {
         const config = this.mapCauHinh().get(mon.mon_hoc.id);
-        return (
-          !!config?.ma_lop_hp.trim() &&
-          Number.isInteger(config.si_so_toi_da) &&
-          config.si_so_toi_da >= 1 &&
-          config.si_so_toi_da <= 500
-        );
+        const maLop = (config?.ma_lop_hp ?? '').trim();
+        const siSo = Number(config?.si_so_toi_da);
+        return Boolean(maLop) && Number.isInteger(siSo) && siSo >= 1 && siSo <= 500;
       }),
   );
 
   readonly lyDoChuaMoDuoc = computed(() => {
-    if (!this.mau.hoc_ky_id) return 'Vui lòng chọn học kỳ cần mở lớp.';
+    if (!this.hocKyId()) return 'Vui lòng chọn học kỳ cần mở lớp.';
     if (this.hocKyDangChon()?.trang_thai === 'CLOSED') return 'Học kỳ đã đóng, không thể mở thêm lớp.';
-    if (!this.mau.chuong_trinh_id) return 'Vui lòng chọn chương trình đào tạo.';
+    if (!this.chuongTrinhId()) return 'Vui lòng chọn chương trình đào tạo.';
     if (!this.coTheMo()) return this.thongTinKyThu()?.thongBao || 'Không thể mở lớp cho chương trình và học kỳ đã chọn theo tiến độ chuẩn.';
-    if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.mau.ky_thu} chưa có môn học nào.`;
+    if (this.monXemTruoc().length === 0) return `Kỳ thứ ${this.kyThuHienTai()} chưa có môn học nào.`;
     if (this.monDaChon().length === 0) return 'Hãy tích chọn ít nhất một môn học để mở lớp.';
     if (!this.hopLe()) return 'Có môn được chọn đang thiếu mã lớp hoặc sĩ số chưa hợp lệ (1–500).';
     return '';
@@ -843,10 +844,18 @@ export class MoLopTheoChuongTrinh {
           const hkMo =
             rows.find(
               (r) =>
+                ((r as HocKyOption).trang_thai === 'UPCOMING' ||
+                  (r as HocKyOption).trang_thai === 'ONGOING') &&
+                (r as HocKyOption).ky_thu !== 3,
+            ) ??
+            rows.find(
+              (r) =>
                 (r as HocKyOption).trang_thai === 'UPCOMING' ||
                 (r as HocKyOption).trang_thai === 'ONGOING',
-            ) ?? rows[0];
+            ) ??
+            rows[0];
           this.mau.hoc_ky_id = hkMo.id;
+          this.hocKyId.set(hkMo.id);
           this.capNhatKyThuTuDong();
         }
       },
@@ -865,20 +874,24 @@ export class MoLopTheoChuongTrinh {
   }
 
   chonHocKy(id: number): void {
-    this.mau.hoc_ky_id = id;
+    const hocKyId = Number(id) || 0;
+    this.mau.hoc_ky_id = hocKyId;
+    this.hocKyId.set(hocKyId);
     this.ketQua.set(null);
     this.loi.set('');
     this.capNhatKyThuTuDong();
   }
 
   chonChuongTrinh(id: number): void {
-    this.mau.chuong_trinh_id = id;
+    const ctId = Number(id) || 0;
+    this.mau.chuong_trinh_id = ctId;
+    this.chuongTrinhId.set(ctId);
     this.ketQua.set(null);
     this.loi.set('');
     this.capNhatKyThuTuDong();
 
-    if (id > 0) {
-      this.chuongTrinh.layMot(id).subscribe({
+    if (ctId > 0) {
+      this.chuongTrinh.layMot(ctId).subscribe({
         next: (ct) => {
           this.chuongTrinhChiTiet.set(ct);
           this.damBaoCauHinhMon(true);
@@ -911,6 +924,7 @@ export class MoLopTheoChuongTrinh {
   }
 
   toggleChonMon(monHocId: number): void {
+    this.damBaoCauHinhMon(false);
     this.monDuocChon.update((tap) => {
       const moi = new Set(tap);
       if (moi.has(monHocId)) moi.delete(monHocId);
@@ -922,6 +936,7 @@ export class MoLopTheoChuongTrinh {
   toggleTatCaMon(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     if (checked) {
+      this.damBaoCauHinhMon(false);
       this.monDuocChon.set(new Set(this.monXemTruoc().map((m) => m.mon_hoc.id)));
     } else {
       this.monDuocChon.set(new Set());
@@ -1006,9 +1021,16 @@ export class MoLopTheoChuongTrinh {
   luuThietLapMon(): void {
     const m = this.monDangSua();
     if (!m) return;
+    const siSo = Math.round(Number(this.formMon.si_so_toi_da) || 0);
+    const maLop = String(this.formMon.ma_lop_hp ?? '').trim();
     this.mapCauHinh.update((map) => {
       const moi = new Map(map);
-      moi.set(m.mon_hoc.id, { ...this.formMon, lich: [...this.formMon.lich] });
+      moi.set(m.mon_hoc.id, {
+        ...this.formMon,
+        ma_lop_hp: maLop || this.maLopGoiY(m),
+        si_so_toi_da: siSo,
+        lich: [...this.formMon.lich],
+      });
       return moi;
     });
     this.monDuocChon.update((tap) => new Set([...tap, m.mon_hoc.id]));
@@ -1019,9 +1041,12 @@ export class MoLopTheoChuongTrinh {
     const tt = this.thongTinKyThu();
     if (tt?.kyThu) {
       this.mau.ky_thu = tt.kyThu;
+      this.kyThuHienTai.set(tt.kyThu);
       this.damBaoCauHinhMon(true);
     } else {
       this.mau.ky_thu = 0;
+      this.kyThuHienTai.set(0);
+      this.monDuocChon.set(new Set());
     }
   }
 

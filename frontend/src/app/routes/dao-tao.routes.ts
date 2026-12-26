@@ -18,7 +18,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'sinh-vien',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'] },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['students.view'] },
     loadComponent: () =>
       import('@features/dao-tao/sinh-vien/danh-sach').then((m) => m.SinhVienDanhSach),
   },
@@ -39,7 +39,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'giang-vien',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'] },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['lecturers.view'] },
     loadComponent: () =>
       import('@features/dao-tao/giang-vien/danh-sach').then((m) => m.GiangVienDanhSach),
   },
@@ -59,7 +59,7 @@ export const daoTaoRoutes: Routes = [
     path: 'giang-vien/:id',
     canActivate: [roleGuard],
     // Sinh viên xem được chi tiết (chỉ khối liên hệ), giảng viên xem hồ sơ mình.
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ownTeacherProfile: true },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['lecturers.view'], ownTeacherProfile: true },
     loadComponent: () =>
       import('@features/dao-tao/giang-vien/chi-tiet').then((m) => m.GiangVienChiTiet),
   },
@@ -68,7 +68,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'lop-hanh-chinh',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN'], ma: 'SCR-16', title: 'Lớp hành chính' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN'], permissions: ['students.view'], ma: 'SCR-16', title: 'Lớp hành chính' },
     loadComponent: () =>
       import('@features/dao-tao/lop-hanh-chinh/danh-sach').then(
         (m) => m.LopHanhChinhDanhSach,
@@ -100,7 +100,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'mon-hoc',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-19', title: 'Môn học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view', 'catalog.manage'], ma: 'SCR-19', title: 'Môn học' },
     loadComponent: () =>
       import('@features/dao-tao/mon-hoc/danh-sach').then((m) => m.MonHocDanhSach),
   },
@@ -113,7 +113,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'mon-hoc/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-19', title: 'Chi tiết môn học' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view', 'catalog.manage'], ma: 'SCR-19', title: 'Chi tiết môn học' },
     loadComponent: () => import('@features/dao-tao/mon-hoc/chi-tiet').then((m) => m.MonHocChiTiet),
   },
   {
@@ -196,7 +196,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'hoc-ky',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-21', title: 'Học kỳ' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view', 'catalog.manage'], ma: 'SCR-21', title: 'Học kỳ' },
     loadComponent: () =>
       import('@features/dao-tao/hoc-ky/danh-sach').then((m) => m.HocKyDanhSach),
   },
@@ -215,7 +215,7 @@ export const daoTaoRoutes: Routes = [
   {
     path: 'hoc-ky/:id',
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], ma: 'SCR-21', title: 'Chi tiết học kỳ' },
+    data: { roles: ['ADMIN', 'GIANG_VIEN', 'SINH_VIEN'], permissions: ['sections.view', 'catalog.manage'], ma: 'SCR-21', title: 'Chi tiết học kỳ' },
     loadComponent: () =>
       import('@features/dao-tao/hoc-ky/chi-tiet').then((m) => m.HocKyChiTiet),
   },

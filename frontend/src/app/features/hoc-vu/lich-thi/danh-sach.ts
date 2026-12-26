@@ -1264,7 +1264,7 @@ export class LichThiTrang {
     if (typeof auth.coQuyen === 'function') {
       return auth.coQuyen(maQuyen);
     }
-    return this.auth.nguoiDung()?.vai_tro === 'ADMIN';
+    return this.auth.coQuyen('exams.manage');
   }
 
   /** Mở form với dữ liệu ca đã có. `capNhat` giữ nguyên id để `luu()` biết là sửa. */

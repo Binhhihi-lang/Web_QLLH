@@ -45,6 +45,7 @@ describe('TaiKhoanPage', () => {
       nguoiDung: signal(nguoiDung),
       layNguoiDung: vi.fn(() => of(nguoiDung)),
       capNhatHoSo: vi.fn(() => of(nguoiDung)),
+      tenVaiTroHienThi: vi.fn(() => (nguoiDung.vai_tro === 'GIANG_VIEN' ? 'Giảng viên' : 'Sinh viên')),
     };
     const sinhVienService = { layMot: vi.fn(() => of(hoSo)) };
 
@@ -109,6 +110,7 @@ describe('TaiKhoanPage', () => {
       nguoiDung: signal(nguoiDung),
       layNguoiDung: vi.fn(() => of(nguoiDung)),
       capNhatHoSo: vi.fn(() => of(nguoiDung)),
+      tenVaiTroHienThi: vi.fn(() => (nguoiDung.vai_tro === 'GIANG_VIEN' ? 'Giảng viên' : 'Sinh viên')),
     };
 
     TestBed.configureTestingModule({

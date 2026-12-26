@@ -59,6 +59,8 @@ describe('MainLayout', () => {
           useValue: {
             nguoiDung: nguoiDungSignal,
             dangXuat: vi.fn(() => of(null)),
+            vaiTroHieuLuc: () => (nguoiDungSignal()?.vai_tro ? [nguoiDungSignal()!.vai_tro] : []),
+            tenVaiTroHienThi: () => 'Quản trị viên',
           },
         },
       ],

@@ -394,7 +394,7 @@ export class HocKyDanhSach {
   private readonly destroyRef = inject(DestroyRef);
   private namHocTimer: ReturnType<typeof setTimeout> | null = null;
 
-  readonly laAdmin = computed(() => this.auth.nguoiDung()?.vai_tro === 'ADMIN');
+  readonly laAdmin = computed(() => this.auth.coQuyen('catalog.manage'));
   readonly dangTai = signal(true);
   readonly dangXuLy = signal(false);
   readonly loi = signal<string | null>(null);
