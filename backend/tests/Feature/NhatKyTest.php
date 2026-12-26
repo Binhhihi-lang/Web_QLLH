@@ -209,7 +209,7 @@ class NhatKyTest extends TestCase
             nguoiThucHienId: $this->admin->id,
         );
 
-        $this->assertSame('Tạo mới lịch thi #7 (INT3306-01)', $nhatKy->ghi_chu);
+        $this->assertSame('Tạo mới lịch thi INT3306-01', $nhatKy->ghi_chu);
 
         $logNullGhiChu = NhatKy::factory()->create([
             'doi_tuong_loai' => 'hoc_ky',
@@ -225,6 +225,6 @@ class NhatKyTest extends TestCase
             ->getJson("/api/logs/{$logNullGhiChu->id}")
             ->assertOk()
             ->assertJsonPath('data.doi_tuong_loai_label', 'Học kỳ')
-            ->assertJsonPath('data.ghi_chu', 'Đổi trạng thái học kỳ #9 (UPCOMING → ONGOING)');
+            ->assertJsonPath('data.ghi_chu', 'Đổi trạng thái học kỳ #9 (Sắp diễn ra → Đang diễn ra)');
     }
 }

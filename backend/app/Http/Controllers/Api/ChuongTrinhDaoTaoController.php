@@ -35,6 +35,7 @@ class ChuongTrinhDaoTaoController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'in:10,25,50,100'],
             'q' => ['sometimes', 'string', 'max:255'],
+            'khoa_id' => ['sometimes', 'integer'],
             'nganh_id' => ['sometimes', 'integer'],
             'khoa_hoc' => ['sometimes', 'string', 'max:20'],
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
@@ -42,7 +43,7 @@ class ChuongTrinhDaoTaoController extends Controller
             'sort_dir' => ['sometimes', 'in:asc,desc'],
         ]);
 
-        $loc = $request->only(['q', 'nganh_id', 'khoa_hoc', 'page', 'per_page', 'sort_by', 'sort_dir']);
+        $loc = $request->only(['q', 'khoa_id', 'nganh_id', 'khoa_hoc', 'page', 'per_page', 'sort_by', 'sort_dir']);
         // null = không lọc; false/true = lọc theo trạng thái (has() phân biệt với vắng mặt).
         $loc['trang_thai'] = $request->has('trang_thai') ? $request->boolean('trang_thai') : null;
 

@@ -28,6 +28,7 @@ class Menu extends Model
         'vi_tri',
         'nhom',
         'vai_tro',
+        'quyen',
         'thu_tu',
         'trang_thai',
     ];
@@ -36,6 +37,7 @@ class Menu extends Model
     {
         return [
             'vai_tro' => 'array',
+            'quyen' => 'array',
             'trang_thai' => 'boolean',
             'thu_tu' => 'integer',
         ];
@@ -64,12 +66,19 @@ class Menu extends Model
      */
     public function scopeHienThiCho(Builder $query, ?string $vaiTro): Builder
     {
+        $quyenMacDinh = $vaiTro !== null ? User::quyenMacDinhTheoVaiTro($vaiTro) : [];
+
         return $query
             ->where('trang_thai', true)
-            ->when($vaiTro !== null, function (Builder $q) use ($vaiTro) {
+            ->when($vaiTro !== null, function (Builder $q) use ($vaiTro, $quyenMacDinh) {
                 $q->where(function (Builder $con) use ($vaiTro) {
                     $con->whereNull('vai_tro')
                         ->orWhereJsonContains('vai_tro', $vaiTro);
+                })->where(function (Builder $con) use ($quyenMacDinh) {
+                    $con->whereNull('quyen');
+                    foreach ($quyenMacDinh as $maQuyen) {
+                        $con->orWhereJsonContains('quyen', $maQuyen);
+                    }
                 });
             })
             ->orderBy('thu_tu')
@@ -90,5 +99,37 @@ class Menu extends Model
         $vaiTroMenu = is_array($this->vai_tro) ? $this->vai_tro : [$this->vai_tro];
 
         return $vaiTro !== null && in_array($vaiTro, $vaiTroMenu, true);
+    }
+
+    /**
+     * Kiểm tra quyền hiển thị mục menu cho một tài khoản theo nguồn chân lý RBAC.
+     *
+     * Quy tắc kết hợp AND:
+     * - Nếu menu khai báo `vai_tro` (không rỗng): user phải có ít nhất 1 vai trò RBAC khớp.
+     * - Nếu menu khai báo `quyen` (không rỗng): user phải có ít nhất 1 quyền RBAC khớp.
+     * - Bỏ trống điều kiện nào thì bỏ qua điều kiện đó; bỏ trống cả hai = mọi người đều thấy.
+     */
+    public function hienThiChoNguoiDung(User $nguoiDung): bool
+    {
+        if (! $this->trang_thai) {
+            return false;
+        }
+
+        $vaiTroMenu = is_array($this->vai_tro) ? array_values(array_filter($this->vai_tro)) : [];
+        if ($vaiTroMenu !== []) {
+            $vaiTroUser = $nguoiDung->danhSachMaVaiTroRbac();
+            if (array_intersect($vaiTroUser, $vaiTroMenu) === []) {
+                return false;
+            }
+        }
+
+        $quyenMenu = is_array($this->quyen) ? array_values(array_filter($this->quyen)) : [];
+        if ($quyenMenu !== []) {
+            if (! $nguoiDung->coBatKyQuyen($quyenMenu)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

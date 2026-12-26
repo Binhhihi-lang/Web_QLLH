@@ -47,8 +47,8 @@ class AuthController extends Controller
             $vaiTroCong = $duLieu['vai_tro'];
             $hopLeCong = match ($vaiTroCong) {
                 User::ADMIN => $nguoiDung->coVaiTroQuanTri(),
-                User::GIANG_VIEN => $nguoiDung->vai_tro === User::GIANG_VIEN || $nguoiDung->coVaiTroRbac(User::GIANG_VIEN),
-                User::SINH_VIEN => $nguoiDung->vai_tro === User::SINH_VIEN,
+                User::GIANG_VIEN => $nguoiDung->coVaiTroRbac(User::GIANG_VIEN),
+                User::SINH_VIEN => $nguoiDung->coVaiTroRbac(User::SINH_VIEN),
                 default => false,
             };
 

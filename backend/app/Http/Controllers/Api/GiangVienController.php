@@ -114,7 +114,12 @@ class GiangVienController extends Controller
                 throw new AuthorizationException;
             }
         } elseif (! $coQuyenToanTruong) {
-            $this->kiemTraSoHuu($request, $giangVien);
+            // Giảng viên xem hồ sơ của chính mình nhận đủ thông tin; xem đồng nghiệp
+            // trả về khối liên hệ giống sinh viên thay vì 403.
+            $laChinhMinh = $nguoiDung->giangVien?->is($giangVien) ?? false;
+            if (! $laChinhMinh) {
+                return $this->success(new GiangVienLienHeResource($giangVien->load('user')));
+            }
         }
 
         return $this->success(new GiangVienResource($giangVien->load(['user', 'nganh'])));

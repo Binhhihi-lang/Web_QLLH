@@ -70,8 +70,7 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     Route::get('/me/gpa', [DiemController::class, 'gpaCuaToi'])
         ->middleware('vai.tro:SINH_VIEN')->name('api/me/gpa');
 
-    Route::get('/schedules', [LichHocController::class, 'index'])
-        ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN')->name('api/schedules');
+    Route::get('/schedules', [LichHocController::class, 'index'])->name('api/schedules');
 
     Route::prefix('options')->group(function () {
         Route::get('subjects', [OptionController::class, 'subjects']);
@@ -85,11 +84,9 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
         Route::get('nganh', [OptionController::class, 'nganh']);
     });
 
-    Route::get('/semesters', [HocKyController::class, 'index'])
-        ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+    Route::get('/semesters', [HocKyController::class, 'index']);
     Route::post('/semesters', [HocKyController::class, 'store'])->middleware('quyen:catalog.manage');
-    Route::get('/semesters/{hocKy}', [HocKyController::class, 'show'])
-        ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+    Route::get('/semesters/{hocKy}', [HocKyController::class, 'show']);
     Route::put('/semesters/{hocKy}', [HocKyController::class, 'update'])->middleware('quyen:catalog.manage');
     Route::delete('/semesters/{hocKy}', [HocKyController::class, 'destroy'])->middleware('quyen:catalog.manage');
     Route::patch('/semesters/{hocKy}/status', [HocKyController::class, 'capNhatTrangThai'])
@@ -99,8 +96,7 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     // Cả 3 vai trò đọc cấu hình điểm (trọng số, bảng quy đổi) — màn nhập điểm của
     // giảng viên và màn điểm của sinh viên cần. Controller lọc còn khoá `diem.*`
     // khi người gọi không phải ADMIN. Ghi cấu hình vẫn chỉ ADMIN (dưới đây).
-    Route::get('/settings', [CauHinhController::class, 'index'])
-        ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN')->name('api/settings');
+    Route::get('/settings', [CauHinhController::class, 'index'])->name('api/settings');
     Route::post('/menus', [MenuController::class, 'store'])->middleware('quyen:menus.manage')->name('api/menus/tao');
     Route::get('/menus/{menu}', [MenuController::class, 'show'])->middleware('quyen:menus.manage')->name('api/menus/chi-tiet');
     Route::put('/menus/{menu}', [MenuController::class, 'update'])->middleware('quyen:menus.manage')->name('api/menus/cap-nhat');
@@ -108,8 +104,7 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     Route::put('/settings', [CauHinhController::class, 'update'])->middleware('quyen:settings.manage')->name('api/settings/cap-nhat');
     Route::get('/settings/semesters', [CauHinhController::class, 'semesters'])
         ->middleware('quyen:settings.manage')->name('api/settings/semesters');
-    Route::get('/dashboard/admin', [DashboardController::class, 'admin'])
-        ->middleware('vai.tro:ADMIN,PHONG_DAO_TAO,PHONG_KHAO_THI,TRUONG_KHOA')->name('api/dashboard/admin');
+    Route::get('/dashboard/admin', [DashboardController::class, 'admin'])->name('api/dashboard/admin');
     Route::get('/trash/{type}', [ThungRacController::class, 'index'])->middleware('quyen:trash.restore')->name('api/trash/danh-sach');
     Route::post('/trash/{type}/{id}/restore', [ThungRacController::class, 'restore'])->middleware('quyen:trash.restore')->name('api/trash/khoi-phuc');
     Route::get('/logs/options', [NhatKyController::class, 'options'])->middleware('quyen:audit_logs.view')->name('api/logs/options');
@@ -123,23 +118,12 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     Route::get('/dashboard/student', [DashboardController::class, 'student'])
         ->middleware('vai.tro:SINH_VIEN')->name('api/dashboard/student');
 
-    Route::prefix('semesters')->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN')->group(function () {
-        Route::get('/', [HocKyController::class, 'index']);
-        Route::get('{hocKy}', [HocKyController::class, 'show']);
-        Route::middleware('quyen:catalog.manage')->group(function () {
-            Route::post('/', [HocKyController::class, 'store']);
-            Route::put('{hocKy}', [HocKyController::class, 'update']);
-            Route::delete('{hocKy}', [HocKyController::class, 'destroy']);
-            Route::patch('{hocKy}/status', [HocKyController::class, 'capNhatTrangThai']);
-        });
-    });
-
     Route::prefix('subjects')->group(function () {
-        Route::get('/', [MonHocController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('/', [MonHocController::class, 'index']);
         Route::post('/', [MonHocController::class, 'store'])->middleware('quyen:catalog.manage');
         Route::patch('bulk-status', [MonHocController::class, 'capNhatTrangThaiHangLoat'])->middleware('quyen:catalog.manage');
         Route::post('bulk-delete', [MonHocController::class, 'xoaHangLoat'])->middleware('quyen:catalog.manage');
-        Route::get('{monHoc}', [MonHocController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('{monHoc}', [MonHocController::class, 'show']);
         Route::put('{monHoc}', [MonHocController::class, 'update'])->middleware('quyen:catalog.manage');
         Route::delete('{monHoc}', [MonHocController::class, 'destroy'])->middleware('quyen:catalog.manage');
         Route::patch('{monHoc}/status', [MonHocController::class, 'capNhatTrangThai'])->middleware('quyen:catalog.manage');
@@ -161,7 +145,7 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
         Route::post('/', [SinhVienController::class, 'store'])->middleware('quyen:students.manage');
         Route::patch('bulk-status', [SinhVienController::class, 'capNhatTrangThaiHangLoat'])->middleware('quyen:students.manage');
         Route::post('bulk-delete', [SinhVienController::class, 'xoaHangLoat'])->middleware('quyen:students.manage');
-        Route::get('{sinhVien}', [SinhVienController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN,PHONG_DAO_TAO,TRUONG_KHOA');
+        Route::get('{sinhVien}', [SinhVienController::class, 'show']);
         Route::put('{sinhVien}', [SinhVienController::class, 'update'])->middleware('quyen:students.manage');
         Route::delete('{sinhVien}', [SinhVienController::class, 'destroy'])->middleware('quyen:students.manage');
         Route::patch('{sinhVien}/status', [SinhVienController::class, 'capNhatTrangThai'])->middleware('quyen:students.manage');
@@ -179,7 +163,7 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     });
 
     Route::prefix('admin-classes')->group(function () {
-        Route::get('/', [LopHanhChinhController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN,PHONG_DAO_TAO,TRUONG_KHOA');
+        Route::get('/', [LopHanhChinhController::class, 'index']);
         Route::post('/', [LopHanhChinhController::class, 'store'])->middleware('quyen:students.manage');
         Route::get('{lopHanhChinh}', [LopHanhChinhController::class, 'show'])->middleware('quyen:students.view');
         Route::put('{lopHanhChinh}', [LopHanhChinhController::class, 'update'])->middleware('quyen:students.manage');
@@ -217,17 +201,17 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     | ghi chỉ ADMIN. Dropdown ở FE dùng `/options/khoa` và `/options/nganh` cho nhẹ.
     */
     Route::prefix('khoa')->group(function () {
-        Route::get('/', [KhoaController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('/', [KhoaController::class, 'index']);
         Route::post('/', [KhoaController::class, 'store'])->middleware('quyen:catalog.manage');
-        Route::get('{khoa}', [KhoaController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('{khoa}', [KhoaController::class, 'show']);
         Route::put('{khoa}', [KhoaController::class, 'update'])->middleware('quyen:catalog.manage');
         Route::delete('{khoa}', [KhoaController::class, 'destroy'])->middleware('quyen:catalog.manage');
     });
 
     Route::prefix('nganh')->group(function () {
-        Route::get('/', [NganhController::class, 'index'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('/', [NganhController::class, 'index']);
         Route::post('/', [NganhController::class, 'store'])->middleware('quyen:catalog.manage');
-        Route::get('{nganh}', [NganhController::class, 'show'])->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('{nganh}', [NganhController::class, 'show']);
         Route::put('{nganh}', [NganhController::class, 'update'])->middleware('quyen:catalog.manage');
         Route::delete('{nganh}', [NganhController::class, 'destroy'])->middleware('quyen:catalog.manage');
     });
@@ -237,12 +221,10 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
     | đọc vì sinh viên cần biết môn theo kỳ khi đăng ký học phần.
     */
     Route::prefix('curriculums')->group(function () {
-        Route::get('/', [ChuongTrinhDaoTaoController::class, 'index'])
-            ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('/', [ChuongTrinhDaoTaoController::class, 'index']);
         Route::post('/', [ChuongTrinhDaoTaoController::class, 'store'])
             ->middleware('quyen:catalog.manage');
-        Route::get('{chuongTrinh}', [ChuongTrinhDaoTaoController::class, 'show'])
-            ->middleware('vai.tro:ADMIN,GIANG_VIEN,SINH_VIEN');
+        Route::get('{chuongTrinh}', [ChuongTrinhDaoTaoController::class, 'show']);
         Route::put('{chuongTrinh}', [ChuongTrinhDaoTaoController::class, 'update'])
             ->middleware('quyen:catalog.manage');
         Route::delete('{chuongTrinh}', [ChuongTrinhDaoTaoController::class, 'destroy'])
@@ -327,12 +309,15 @@ Route::middleware(['auth:sanctum', 'tai.khoan.hoat.dong', 'doi.mat.khau'])->grou
         Route::post('{nguoiDung}/reset-password', [NguoiDungController::class, 'datLaiMatKhau']);
     });
 
+    Route::get('rbac/roles', [PhanQuyenController::class, 'danhSachVaiTro'])
+        ->middleware('quyen:roles.manage,users.manage,menus.manage');
+    Route::get('rbac/permissions', [PhanQuyenController::class, 'danhSachQuyen'])
+        ->middleware('quyen:roles.manage,menus.manage');
+
     Route::prefix('rbac')->middleware('quyen:roles.manage')->group(function () {
-        Route::get('roles', [PhanQuyenController::class, 'danhSachVaiTro']);
         Route::post('roles', [PhanQuyenController::class, 'taoVaiTro']);
         Route::put('roles/{role}', [PhanQuyenController::class, 'capNhatVaiTro']);
         Route::delete('roles/{role}', [PhanQuyenController::class, 'xoaVaiTro']);
-        Route::get('permissions', [PhanQuyenController::class, 'danhSachQuyen']);
         Route::get('users/{user}/roles', [PhanQuyenController::class, 'xemVaiTroNguoiDung']);
         Route::put('users/{user}/roles', [PhanQuyenController::class, 'ganVaiTroNguoiDung']);
     });

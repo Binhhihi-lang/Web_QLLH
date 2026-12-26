@@ -25,6 +25,6 @@ class LoiNghiepVu extends \RuntimeException
             'message' => $this->getMessage(),
             'ma_loi' => $this->maLoi,
             'errors' => $this->errors,
-        ], $this->status);
+        ], $this->status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

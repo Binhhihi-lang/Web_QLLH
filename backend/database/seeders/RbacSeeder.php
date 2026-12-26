@@ -18,7 +18,7 @@ class RbacSeeder extends Seeder
     {
         $cacQuyen = [
             // Nhóm Đào tạo
-            ['ma_quyen' => 'catalog.manage', 'nhom' => 'dao_tao', 'ten_quyen' => 'Quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng)'],
+            ['ma_quyen' => 'catalog.manage', 'nhom' => 'dao_tao', 'ten_quyen' => 'Quản lý danh mục đào tạo (Khoa, Ngành, Môn, CTĐT, Học kỳ, Phòng, Giảng viên)'],
             ['ma_quyen' => 'students.view', 'nhom' => 'dao_tao', 'ten_quyen' => 'Xem danh sách & hồ sơ sinh viên'],
             ['ma_quyen' => 'students.manage', 'nhom' => 'dao_tao', 'ten_quyen' => 'Thêm, sửa, xóa sinh viên & lớp hành chính'],
             ['ma_quyen' => 'lecturers.view', 'nhom' => 'dao_tao', 'ten_quyen' => 'Xem danh sách & hồ sơ giảng viên'],

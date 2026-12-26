@@ -34,9 +34,13 @@ class NguoiDungRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($nguoiDung?->id),
             ],
             'vai_tro' => [
-                $laCapNhat ? 'sometimes' : 'required',
+                $laCapNhat ? 'sometimes' : 'required_without:assignments',
+                'nullable',
                 Rule::in(array_keys(User::VAI_TRO)),
             ],
+            'assignments' => ['sometimes', 'array', 'min:1'],
+            'assignments.*.role_id' => ['required', 'integer', 'exists:roles,id'],
+            'assignments.*.khoa_id' => ['nullable', 'integer', 'exists:khoa,id'],
             'avatar_url' => ['sometimes', 'nullable', 'string', 'max:65000'],
             'trang_thai' => ['sometimes', 'boolean'],
         ];

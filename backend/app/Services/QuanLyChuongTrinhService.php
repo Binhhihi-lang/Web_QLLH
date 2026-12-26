@@ -529,6 +529,10 @@ class QuanLyChuongTrinhService
             ->selectSub($soSinhVien, 'so_sinh_vien');
 
         return $query
+            ->when(! empty($loc['khoa_id']), fn ($query) => $query->whereHas(
+                'nganh',
+                fn ($q) => $q->where('khoa_id', (int) $loc['khoa_id']),
+            ))
             ->when(! empty($loc['nganh_id']), fn ($query) => $query->where('nganh_id', (int) $loc['nganh_id']))
             ->when(! empty($loc['khoa_hoc']), fn ($query) => $query->where('khoa_hoc', $loc['khoa_hoc']))
             ->when(isset($loc['trang_thai']), fn ($query) => $query->where('trang_thai', (bool) $loc['trang_thai']))

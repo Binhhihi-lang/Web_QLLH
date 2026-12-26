@@ -18,6 +18,10 @@ class DiemDanhSeeder extends Seeder
      */
     public function run(): void
     {
+        if (DiemDanh::query()->exists()) {
+            return;
+        }
+
         DB::connection()->disableQueryLog();
 
         $hocKyIds = HocKy::query()

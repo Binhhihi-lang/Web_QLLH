@@ -16,6 +16,7 @@ class MenuResource extends JsonResource
             'vi_tri' => $this->vi_tri,
             'nhom' => $this->nhom,
             'vai_tro' => $this->vai_tro,
+            'quyen' => $this->quyen,
             'thu_tu' => $this->thu_tu,
             'trang_thai' => $this->trang_thai,
         ];

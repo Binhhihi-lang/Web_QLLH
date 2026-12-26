@@ -23,6 +23,10 @@ class DiemDanhPolicy
             return false;
         }
 
+        if (! $nguoiDung->coQuyen('attendance.manage')) {
+            return false;
+        }
+
         return $nguoiDung->giangVien !== null
             && $lop->giang_vien_id === $nguoiDung->giangVien->id;
     }
@@ -39,10 +43,14 @@ class DiemDanhPolicy
             return $nguoiDung->giangVien?->id === $lop->giang_vien_id;
         }
 
-        // STUDENT xem điểm danh của lớp mình đã đăng ký.
-        return $lop->dangKyHocPhan()
-            ->where('sinh_vien_id', $nguoiDung->sinhVien?->id)
-            ->where('trang_thai', 'ACTIVE')
-            ->exists();
+        if ($nguoiDung->laSinhVien()) {
+            // STUDENT xem điểm danh của lớp mình đã đăng ký.
+            return $lop->dangKyHocPhan()
+                ->where('sinh_vien_id', $nguoiDung->sinhVien?->id)
+                ->where('trang_thai', 'ACTIVE')
+                ->exists();
+        }
+
+        return false;
     }
 }

@@ -33,6 +33,7 @@ class SinhVienController extends Controller
             'sort_dir' => ['sometimes', 'in:asc,desc'],
             'lop_hanh_chinh_id' => ['sometimes', 'integer'],
             'khoa_hoc' => ['sometimes', 'string', 'max:20'],
+            'khoa_id' => ['sometimes', 'integer'],
             'nganh_id' => ['sometimes', 'integer'],
             'gioi_tinh' => ['sometimes', 'in:true,false,1,0'],
             'trang_thai' => ['sometimes', 'in:true,false,1,0'],
@@ -80,6 +81,7 @@ class SinhVienController extends Controller
             }))
             ->when($request->filled('lop_hanh_chinh_id'), fn ($q) => $q->where('lop_hanh_chinh_id', $request->integer('lop_hanh_chinh_id')))
             ->when($request->filled('khoa_hoc'), fn ($q) => $q->whereHas('lopHanhChinh', fn ($lop) => $lop->where('khoa_hoc', $request->string('khoa_hoc'))))
+            ->when($request->filled('khoa_id'), fn ($q) => $q->whereHas('lopHanhChinh.nganh', fn ($nganh) => $nganh->where('khoa_id', $request->integer('khoa_id'))))
             ->when($request->filled('nganh_id'), fn ($q) => $q->whereHas('lopHanhChinh', fn ($lop) => $lop->where('nganh_id', $request->integer('nganh_id'))))
             ->when($request->has('gioi_tinh'), fn ($q) => $q->where('gioi_tinh', $request->boolean('gioi_tinh')))
             ->when($request->has('trang_thai'), fn ($q) => $q->where('trang_thai', $request->boolean('trang_thai')))

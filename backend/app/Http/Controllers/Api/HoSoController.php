@@ -42,7 +42,7 @@ class HoSoController extends Controller
                 $nguoiDung->update($thuocTaiKhoan);
             }
 
-            $hoSo = $nguoiDung->laGiangVien() ? $nguoiDung->giangVien : $nguoiDung->sinhVien;
+            $hoSo = $nguoiDung->giangVien ?? $nguoiDung->sinhVien;
             $thuocHoSo = Arr::only($duLieu, ['so_dien_thoai', 'dia_chi']);
 
             if ($hoSo !== null && $thuocHoSo !== []) {

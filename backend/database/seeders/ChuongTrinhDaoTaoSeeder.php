@@ -26,6 +26,7 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
 
         if (ChuongTrinhDaoTao::query()->exists()) {
             $this->dongBoChuongTrinhHienCo($monIdTheoMa, $metaTheoMaNganh);
+            $this->taoChuongTrinhMauKhoaMoRong($monIdTheoMa);
 
             return;
         }
@@ -97,6 +98,86 @@ class ChuongTrinhDaoTaoSeeder extends Seeder
 
         foreach (array_chunk($rowsMon, 500) as $chunk) {
             ChuongTrinhMon::query()->insert($chunk);
+        }
+
+        $this->taoChuongTrinhMauKhoaMoRong($monIdTheoMa);
+    }
+
+    public static function seedKhoaMoRong(): void
+    {
+        $monIdTheoMa = MonHoc::query()->pluck('id', 'ma_mon')->all();
+        (new self)->taoChuongTrinhMauKhoaMoRong($monIdTheoMa);
+    }
+
+    /**
+     * Tạo chương trình đào tạo mẫu cho các ngành thuộc Khoa mở rộng (KTQLXD)
+     * để phục vụ lọc theo Khoa và demo Import môn từ CSV.
+     *
+     * @param  array<string, int>  $monIdTheoMa
+     */
+    private function taoChuongTrinhMauKhoaMoRong(array $monIdTheoMa): void
+    {
+        $cauHinh = [
+            'KTXD' => [
+                'khoa_hoc' => ['K69', 'K70'],
+                'so_nam' => 4.0,
+                'so_ky' => 8,
+                'mon_mau' => [
+                    ['ma_mon' => '091701', 'ky_thu' => 1, 'loai_mon' => 'BAT_BUOC'],
+                    ['ma_mon' => '250101', 'ky_thu' => 1, 'loai_mon' => 'BAT_BUOC'],
+                    ['ma_mon' => '362401', 'ky_thu' => 2, 'loai_mon' => 'BAT_BUOC'],
+                    ['ma_mon' => '368802', 'ky_thu' => 3, 'loai_mon' => 'BAT_BUOC'],
+                ],
+            ],
+            'QLDA' => [
+                'khoa_hoc' => ['K69', 'K70'],
+                'so_nam' => 4.0,
+                'so_ky' => 8,
+                'mon_mau' => [
+                    ['ma_mon' => '091701', 'ky_thu' => 1, 'loai_mon' => 'BAT_BUOC'],
+                    ['ma_mon' => '362401', 'ky_thu' => 2, 'loai_mon' => 'BAT_BUOC'],
+                    ['ma_mon' => '368802', 'ky_thu' => 2, 'loai_mon' => 'TU_CHON'],
+                ],
+            ],
+        ];
+
+        $nganhs = Nganh::query()
+            ->whereIn('ma_nganh', array_keys($cauHinh))
+            ->get(['id', 'ma_nganh', 'ten_nganh', 'mo_ta']);
+
+        foreach ($nganhs as $nganh) {
+            $cfg = $cauHinh[$nganh->ma_nganh];
+
+            foreach ($cfg['khoa_hoc'] as $khoaHoc) {
+                $ct = ChuongTrinhDaoTao::query()->updateOrCreate(
+                    ['ma_ctdt' => sprintf('CT-%s-%s', $nganh->ma_nganh, $khoaHoc)],
+                    [
+                        'nganh_id' => $nganh->id,
+                        'khoa_hoc' => $khoaHoc,
+                        'ten' => sprintf('%s — Khóa %s', $nganh->ten_nganh, $khoaHoc),
+                        'so_nam' => $cfg['so_nam'],
+                        'so_ky' => $cfg['so_ky'],
+                        'mo_ta' => $nganh->mo_ta,
+                        'trang_thai' => true,
+                    ],
+                );
+
+                foreach ($cfg['mon_mau'] as $mon) {
+                    $monId = $monIdTheoMa[$mon['ma_mon']] ?? null;
+                    if ($monId === null) {
+                        continue;
+                    }
+
+                    ChuongTrinhMon::query()->updateOrCreate(
+                        ['chuong_trinh_id' => $ct->id, 'mon_hoc_id' => $monId],
+                        [
+                            'ky_thu' => $mon['ky_thu'],
+                            'bat_buoc' => $mon['loai_mon'] !== 'TU_CHON',
+                            'loai_mon' => $mon['loai_mon'],
+                        ],
+                    );
+                }
+            }
         }
     }
 

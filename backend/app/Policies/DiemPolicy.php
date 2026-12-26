@@ -46,6 +46,10 @@ class DiemPolicy
             return true;
         }
 
+        if (! $nguoiDung->coQuyen('grades.edit')) {
+            return false;
+        }
+
         return $this->laGiangVienCuaLop($nguoiDung, $diem->dangKyHocPhan->lopHocPhan);
     }
 

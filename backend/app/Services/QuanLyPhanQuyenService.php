@@ -98,9 +98,14 @@ class QuanLyPhanQuyenService
                 ->pluck('user_id')
                 ->unique();
 
+            $permissionChanged = array_key_exists('permission_ids', $duLieu);
+
             foreach ($userIds as $uid) {
                 $u = User::query()->find($uid);
                 $u?->xoaCacheQuyen();
+                if ($permissionChanged && (int) $uid !== $nguoiThucHienId) {
+                    $u?->tokens()->delete();
+                }
             }
 
             NhatKy::ghi('roles', $role->id, NhatKy::CAP_NHAT, $cu, [
@@ -304,6 +309,10 @@ class QuanLyPhanQuyenService
             }
 
             $nguoiDung->xoaCacheQuyen();
+
+            if ($nguoiDung->id !== $nguoiThucHienId) {
+                $nguoiDung->tokens()->delete();
+            }
 
             NhatKy::ghi('user_role', $nguoiDung->id, NhatKy::CAP_NHAT, $cu, array_map(
                 fn ($r) => ['role_id' => $r['role_id'], 'khoa_id' => $r['khoa_id']],

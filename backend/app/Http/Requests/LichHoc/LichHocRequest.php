@@ -10,7 +10,7 @@ class LichHocRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->laAdmin() || $this->user()?->laGiangVien() || $this->user()?->laSinhVien();
+        return $this->user() !== null;
     }
 
     public function rules(): array

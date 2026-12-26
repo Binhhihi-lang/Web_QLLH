@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\GiangVien;
+use App\Models\Khoa;
+use App\Models\Role;
 use App\Models\SinhVien;
 use App\Models\User;
+use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -289,5 +292,75 @@ class NguoiDungTest extends TestCase
             ->putJson('/api/me', ['email' => 'dadung@example.com'])
             ->assertUnprocessable()
             ->assertJsonPath('ma_loi', 'VALIDATION_ERROR');
+    }
+
+    public function test_tao_va_cap_nhat_nguoi_dung_voi_vai_tro_rbac_va_pham_vi_khoa(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $khoa = Khoa::factory()->create();
+        $rolePdt = Role::query()->where('ma_vai_tro', Role::PHONG_DAO_TAO)->firstOrFail();
+        $roleTruongKhoa = Role::query()->where('ma_vai_tro', Role::TRUONG_KHOA)->firstOrFail();
+        $roleSv = Role::query()->where('ma_vai_tro', Role::SINH_VIEN)->firstOrFail();
+
+        $this->actingAs($this->admin, 'sanctum');
+
+        // Tạo tài khoản với vai trò Phòng Đào tạo + Trưởng khoa (có phạm vi Khoa)
+        $res = $this->postJson('/api/users', [
+            'name' => 'Cán bộ đào tạo',
+            'email' => 'cbdt@example.com',
+            'assignments' => [
+                ['role_id' => $rolePdt->id, 'khoa_id' => null],
+                ['role_id' => $roleTruongKhoa->id, 'khoa_id' => $khoa->id],
+            ],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.vai_tro', User::ADMIN)
+            ->assertJsonPath('data.pham_vi_khoa_ids.0', $khoa->id);
+
+        $userId = (int) $res->json('data.id');
+        $this->assertEqualsCanonicalizing(
+            [Role::PHONG_DAO_TAO, Role::TRUONG_KHOA],
+            $res->json('data.vai_tro_rbac'),
+        );
+        $this->assertCount(2, $res->json('data.assignments'));
+
+        // Lọc danh sách theo vai trò RBAC mở rộng
+        $this->getJson('/api/users?vai_tro=PHONG_DAO_TAO')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.email', 'cbdt@example.com');
+
+        // Cập nhật lại chỉ còn vai trò Phòng Đào tạo
+        $this->putJson("/api/users/{$userId}", [
+            'name' => 'Cán bộ PĐT',
+            'assignments' => [
+                ['role_id' => $rolePdt->id, 'khoa_id' => null],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Cán bộ PĐT')
+            ->assertJsonPath('data.vai_tro_rbac', [Role::PHONG_DAO_TAO])
+            ->assertJsonPath('data.pham_vi_khoa_ids', []);
+
+        // Chặn Trưởng khoa thiếu phạm vi Khoa
+        $this->postJson('/api/users', [
+            'name' => 'Trưởng khoa thiếu khoa',
+            'email' => 'tkthieu@example.com',
+            'assignments' => [
+                ['role_id' => $roleTruongKhoa->id, 'khoa_id' => null],
+            ],
+        ])->assertUnprocessable()
+            ->assertJsonPath('ma_loi', 'FACULTY_SCOPE_REQUIRED');
+
+        // Chặn trộn SINH_VIEN với vai trò khác
+        $this->postJson('/api/users', [
+            'name' => 'Sinh viên trộn quyền',
+            'email' => 'svtron@example.com',
+            'assignments' => [
+                ['role_id' => $roleSv->id, 'khoa_id' => null],
+                ['role_id' => $rolePdt->id, 'khoa_id' => null],
+            ],
+        ])->assertUnprocessable()
+            ->assertJsonPath('ma_loi', 'STUDENT_ROLE_RESTRICTED');
     }
 }

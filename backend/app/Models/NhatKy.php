@@ -129,12 +129,16 @@ class NhatKy extends Model
     ): string {
         $nhanHanhDong = self::HANH_DONG[$hanhDong] ?? $hanhDong;
         $nhanDoiTuong = mb_strtolower(self::DOI_TUONG[$doiTuongLoai] ?? $doiTuongLoai);
-        $moTa = $doiTuongId !== null && $doiTuongId > 0
-            ? "{$nhanHanhDong} {$nhanDoiTuong} #{$doiTuongId}"
-            : "{$nhanHanhDong} {$nhanDoiTuong}";
+        $dinhDanh = self::trichTenTuDuLieu($doiTuongLoai, $giaTriMoi, $giaTriCu)
+            ?? self::trichDinhDanhChinh($giaTriMoi ?? $giaTriCu ?? []);
+
+        $moTa = $dinhDanh !== null
+            ? "{$nhanHanhDong} {$nhanDoiTuong} {$dinhDanh}"
+            : ($doiTuongId !== null && $doiTuongId > 0
+                ? "{$nhanHanhDong} {$nhanDoiTuong} #{$doiTuongId}"
+                : "{$nhanHanhDong} {$nhanDoiTuong}");
 
         $duLieu = $giaTriMoi ?? $giaTriCu ?? [];
-        $dinhDanh = self::trichDinhDanhChinh($duLieu);
         $chuyenTrangThai = null;
 
         if (
@@ -148,15 +152,59 @@ class NhatKy extends Model
             $chuyenTrangThai = self::dinhDangTrangThai($duLieu['trang_thai']);
         }
 
-        if ($dinhDanh !== null && $chuyenTrangThai !== null) {
-            $moTa .= " ({$dinhDanh}: {$chuyenTrangThai})";
-        } elseif ($dinhDanh !== null) {
-            $moTa .= " ({$dinhDanh})";
-        } elseif ($chuyenTrangThai !== null) {
+        if ($chuyenTrangThai !== null) {
             $moTa .= " ({$chuyenTrangThai})";
         }
 
         return mb_strlen($moTa) > 255 ? mb_substr($moTa, 0, 252).'...' : $moTa;
+    }
+
+    /**
+     * Trích tên đối tượng nghiệp vụ dễ đọc từ snapshot dữ liệu cũ/mới.
+     *
+     * @param  array<string, mixed>|null  $giaTriMoi
+     * @param  array<string, mixed>|null  $giaTriCu
+     */
+    public static function trichTenTuDuLieu(string $doiTuongLoai, ?array $giaTriMoi, ?array $giaTriCu): ?string
+    {
+        $duLieu = array_merge($giaTriCu ?? [], $giaTriMoi ?? []);
+
+        $lay = static function (string $khoa) use ($duLieu): ?string {
+            if (! isset($duLieu[$khoa]) || is_array($duLieu[$khoa])) {
+                return null;
+            }
+            $val = trim((string) $duLieu[$khoa]);
+
+            return $val !== '' ? $val : null;
+        };
+
+        $ten = match ($doiTuongLoai) {
+            'sinh_vien' => self::ghepMaTen($lay('ho_ten'), $lay('ma_sv')),
+            'giang_vien' => self::ghepMaTen($lay('ho_ten'), $lay('ma_gv')),
+            'users' => self::ghepMaTen($lay('name'), $lay('email')),
+            'mon_hoc' => self::ghepMaTen($lay('ten_mon'), $lay('ma_mon')),
+            'khoa' => self::ghepMaTen($lay('ten_khoa'), $lay('ma_khoa')),
+            'nganh' => self::ghepMaTen($lay('ten_nganh'), $lay('ma_nganh')),
+            'phong_hoc' => self::ghepMaTen($lay('ten_phong'), $lay('ma_phong')),
+            'lop_hanh_chinh' => self::ghepMaTen($lay('ten_lop'), $lay('ma_lop')),
+            'lop_hoc_phan' => $lay('ma_lop_hp'),
+            'hoc_ky' => $lay('ten_hoc_ky') ?? $lay('ma_hoc_ky'),
+            'roles' => self::ghepMaTen($lay('ten_vai_tro'), $lay('ma_vai_tro')),
+            'chuong_trinh_dao_tao' => self::ghepMaTen($lay('ten'), $lay('ma_ctdt')),
+            'menu' => $lay('ten') ?? $lay('ten_menu') ?? $lay('url'),
+            default => null,
+        };
+
+        return $ten ?? self::trichDinhDanhChinh($duLieu);
+    }
+
+    private static function ghepMaTen(?string $ten, ?string $ma): ?string
+    {
+        if ($ten !== null && $ma !== null && $ten !== $ma) {
+            return "{$ten} ({$ma})";
+        }
+
+        return $ten ?? $ma;
     }
 
     /**
@@ -204,9 +252,19 @@ class NhatKy extends Model
     private static function dinhDangTrangThai(mixed $trangThai): string
     {
         if (is_bool($trangThai)) {
-            return $trangThai ? 'Hoạt động' : 'Khóa';
+            return $trangThai ? 'Hoạt động' : 'Đã khóa';
         }
 
-        return (string) $trangThai;
+        return match (strtoupper(trim((string) $trangThai))) {
+            'UPCOMING' => 'Sắp diễn ra',
+            'ONGOING' => 'Đang diễn ra',
+            'CLOSED' => 'Đã đóng',
+            'OPEN' => 'Đang mở',
+            'CANCELLED' => 'Đã hủy',
+            'SCHEDULED' => 'Đã xếp lịch',
+            'DONE' => 'Đã dạy',
+            'ACTIVE' => 'Đang hiệu lực',
+            default => (string) $trangThai,
+        };
     }
 }

@@ -34,7 +34,7 @@ class CheckVaiTro
 
         $duocPhep = false;
         foreach ($vaiTro as $vt) {
-            if ($nguoiDung->vai_tro === $vt || $nguoiDung->coVaiTroRbac($vt)) {
+            if ($nguoiDung->coVaiTroRbac($vt)) {
                 $duocPhep = true;
                 break;
             }

@@ -31,12 +31,12 @@ class LopHocPhanPolicy
             return $this->laGiangVienCuaLop($nguoiDung, $lop);
         }
 
-        // STUDENT thấy lớp đang mở, hoặc lớp mình đã đăng ký.
-        if ($lop->trang_thai === LopHocPhan::OPEN) {
-            return true;
+        if ($nguoiDung->laSinhVien()) {
+            // STUDENT thấy lớp đang mở, hoặc lớp mình đã đăng ký.
+            return $lop->trang_thai === LopHocPhan::OPEN || $this->daDangKy($nguoiDung, $lop);
         }
 
-        return $this->daDangKy($nguoiDung, $lop);
+        return false;
     }
 
     public function tao(User $nguoiDung): bool

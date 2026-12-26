@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BuoiHoc;
 use App\Models\GiangVien;
 use App\Models\HocKy;
 use App\Models\Khoa;
@@ -14,6 +15,7 @@ use App\Models\PhongHoc;
 use App\Models\Role;
 use App\Models\SinhVien;
 use App\Models\User;
+use Database\Seeders\MenuSeeder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\TietHocSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -415,5 +417,149 @@ class PhanQuyenRbacTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$dtToken)
             ->getJson('/api/rbac/roles')
             ->assertStatus(403);
+    }
+
+    public function test_chuyen_han_giang_vien_sang_phong_dao_tao_mat_quyen_cu_thu_hoi_token_va_dung_menu_moi(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed([RbacSeeder::class, MenuSeeder::class]);
+
+        $khoa = Khoa::factory()->create(['ma_khoa' => 'CNTT', 'ten_khoa' => 'Công nghệ thông tin']);
+        $nganh = Nganh::factory()->create(['khoa_id' => $khoa->id]);
+        $gv = GiangVien::factory()->create(['nganh_id' => $nganh->id, 'trang_thai' => true]);
+        $gv->user->update(['password' => Hash::make('password'), 'must_change_password' => false]);
+
+        $hocKy = HocKy::factory()->create(['trang_thai' => HocKy::ONGOING]);
+        $mon = MonHoc::factory()->create(['khoa_id' => $khoa->id]);
+        $phong = PhongHoc::factory()->create();
+        $lop = LopHocPhan::factory()->create([
+            'mon_hoc_id' => $mon->id,
+            'hoc_ky_id' => $hocKy->id,
+            'giang_vien_id' => $gv->id,
+            'trang_thai' => LopHocPhan::OPEN,
+        ]);
+        $buoi = BuoiHoc::factory()->create([
+            'lop_hoc_phan_id' => $lop->id,
+            'phong_hoc_id' => $phong->id,
+            'trang_thai' => BuoiHoc::SCHEDULED,
+        ]);
+
+        // GV đang có phiên đăng nhập hoạt động trước khi đổi vai trò.
+        $oldGvToken = $gv->user->createToken('gv-old')->plainTextToken;
+        $daoTaoRole = Role::query()->where('ma_vai_tro', Role::PHONG_DAO_TAO)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gv->user_id}/roles", [
+                'assignments' => [['role_id' => $daoTaoRole->id, 'khoa_id' => null]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.vai_tro_rbac', [Role::PHONG_DAO_TAO]);
+
+        // 1. Token cũ bị thu hồi ngay lập tức.
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$oldGvToken)
+            ->getJson('/api/auth/me')
+            ->assertStatus(401);
+
+        // 2. Cổng GIANG_VIEN bị chặn ROLE_MISMATCH.
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', [
+            'email' => $gv->user->email,
+            'password' => 'password',
+            'vai_tro' => User::GIANG_VIEN,
+        ])
+            ->assertStatus(403)
+            ->assertJsonPath('ma_loi', 'ROLE_MISMATCH');
+
+        // 3. Cổng ADMIN đăng nhập thành công và nhận đúng ten_vai_tro_rbac.
+        $login = $this->postJson('/api/auth/login', [
+            'email' => $gv->user->email,
+            'password' => 'password',
+            'vai_tro' => User::ADMIN,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.nguoi_dung.vai_tro_rbac', [Role::PHONG_DAO_TAO])
+            ->assertJsonPath('data.nguoi_dung.ten_vai_tro_rbac', ['Phòng Đào tạo']);
+
+        $dtToken = $login->json('data.token');
+
+        // 4. Menu không còn /diem-danh nhưng có đầy đủ menu đào tạo/học vụ.
+        $this->app['auth']->forgetGuards();
+        $menusRes = $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/menus?vi_tri=sidebar')
+            ->assertOk();
+        $urls = collect($menusRes->json('data'))->pluck('url')->all();
+        $this->assertNotContains('/diem-danh', $urls);
+        $this->assertContains('/khoa', $urls);
+        $this->assertContains('/mon-hoc', $urls);
+        $this->assertContains('/lop-hoc-phan', $urls);
+        $this->assertContains('/dang-ky', $urls);
+
+        // 5. Không còn quyền điểm danh (403).
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->putJson("/api/sessions/{$buoi->id}/attendance", ['danh_sach' => []])
+            ->assertStatus(403);
+
+        // 6. Vào được Dashboard Admin và toàn bộ endpoint đọc/ghi danh mục đào tạo.
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/dashboard/admin')
+            ->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/subjects')
+            ->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/semesters')
+            ->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->getJson('/api/khoa')
+            ->assertOk();
+        $this->withHeader('Authorization', 'Bearer '.$dtToken)
+            ->postJson('/api/subjects', [
+                'ma_mon' => 'DT888',
+                'ten_mon' => 'Môn đào tạo mới',
+                'so_tin_chi' => 3,
+                'loai_hoc_phan' => 'LY_THUYET',
+            ])
+            ->assertCreated();
+    }
+
+    public function test_sua_quyen_role_thu_hoi_token_user_lien_quan_nhung_giu_token_admin(): void
+    {
+        $admin = $this->taoAdmin();
+        $this->seed(RbacSeeder::class);
+
+        $gv = GiangVien::factory()->create(['trang_thai' => true]);
+        $daoTaoRole = Role::query()->where('ma_vai_tro', Role::PHONG_DAO_TAO)->firstOrFail();
+
+        $adminToken = $admin->createToken('admin')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/users/{$gv->user_id}/roles", [
+                'assignments' => [['role_id' => $daoTaoRole->id, 'khoa_id' => null]],
+            ])
+            ->assertOk();
+
+        $userToken = $gv->user->createToken('dt-active')->plainTextToken;
+        $permIds = $daoTaoRole->permissions()->pluck('permissions.id')->all();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->putJson("/api/rbac/roles/{$daoTaoRole->id}", [
+                'ten_vai_tro' => 'Phòng Đào tạo',
+                'permission_ids' => $permIds,
+            ])
+            ->assertOk();
+
+        // Token của user thuộc role bị thu hồi.
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->getJson('/api/auth/me')
+            ->assertStatus(401);
+
+        // Token của Admin đang thao tác vẫn hoạt động bình thường.
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$adminToken)
+            ->getJson('/api/auth/me')
+            ->assertOk();
     }
 }

@@ -20,6 +20,10 @@ class DashboardController extends Controller
      */
     public function admin(Request $request): JsonResponse
     {
+        if (! $request->user()->coVaiTroQuanTri()) {
+            return $this->error('Bạn không có quyền truy cập trang tổng quan quản trị.', 403, 'FORBIDDEN');
+        }
+
         $data = $this->service->layThongKeAdmin();
 
         return $this->success($data, 'Tải số liệu dashboard thành công.');

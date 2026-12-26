@@ -36,6 +36,23 @@ class User extends Authenticatable
 
     public const SINH_VIEN = 'SINH_VIEN';
 
+    /** @var array<int, string>|null */
+    private ?array $memoVaiTroRbac = null;
+
+    /** @var array<int, string>|null */
+    private ?array $memoQuyenRbac = null;
+
+    /** @var array<int, int>|null */
+    private ?array $memoPhamViKhoaIds = null;
+
+    /** @var array<string, bool> */
+    private static array $memoBangRbac = [];
+
+    private static function coBangRbac(string $tenBang): bool
+    {
+        return self::$memoBangRbac[$tenBang] ??= Schema::hasTable($tenBang);
+    }
+
     protected function casts(): array
     {
         return [
@@ -88,20 +105,24 @@ class User extends Authenticatable
      */
     public function danhSachMaQuyen(): array
     {
-        $macDinhTheoVaiTro = self::quyenMacDinhTheoVaiTro($this->vai_tro);
-
-        if (! Schema::hasTable('user_role') || ! Schema::hasTable('role_permission') || ! Schema::hasTable('permissions')) {
-            return $macDinhTheoVaiTro;
+        if ($this->memoQuyenRbac !== null) {
+            return $this->memoQuyenRbac;
         }
 
-        return Cache::remember("rbac:user:{$this->id}:permissions", 600, function () use ($macDinhTheoVaiTro): array {
+        $macDinhTheoVaiTro = self::quyenMacDinhTheoVaiTro($this->vai_tro);
+
+        if (! self::coBangRbac('user_role') || ! self::coBangRbac('role_permission') || ! self::coBangRbac('permissions')) {
+            return $this->memoQuyenRbac = $macDinhTheoVaiTro;
+        }
+
+        return $this->memoQuyenRbac = Cache::remember("rbac:user:{$this->id}:permissions", 600, function () use ($macDinhTheoVaiTro): array {
             $coGanVaiTro = DB::table('user_role')->where('user_id', $this->id)->exists();
 
             if (! $coGanVaiTro) {
                 return $macDinhTheoVaiTro;
             }
 
-            if ($this->vai_tro === self::ADMIN || in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true)) {
+            if (in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true)) {
                 $tatCa = Permission::query()->orderBy('ma_quyen')->pluck('ma_quyen')->all();
 
                 return $tatCa !== [] ? $tatCa : $macDinhTheoVaiTro;
@@ -153,13 +174,17 @@ class User extends Authenticatable
      */
     public function danhSachMaVaiTroRbac(): array
     {
-        $macDinh = $this->vai_tro ? [$this->vai_tro] : [];
-
-        if (! Schema::hasTable('user_role') || ! Schema::hasTable('roles')) {
-            return $macDinh;
+        if ($this->memoVaiTroRbac !== null) {
+            return $this->memoVaiTroRbac;
         }
 
-        return Cache::remember("rbac:user:{$this->id}:roles", 600, function () use ($macDinh): array {
+        $macDinh = $this->vai_tro ? [$this->vai_tro] : [];
+
+        if (! self::coBangRbac('user_role') || ! self::coBangRbac('roles')) {
+            return $this->memoVaiTroRbac = $macDinh;
+        }
+
+        return $this->memoVaiTroRbac = Cache::remember("rbac:user:{$this->id}:roles", 600, function () use ($macDinh): array {
             $roles = DB::table('user_role')
                 ->join('roles', 'roles.id', '=', 'user_role.role_id')
                 ->where('user_role.user_id', $this->id)
@@ -174,10 +199,6 @@ class User extends Authenticatable
 
     public function coVaiTroRbac(string $maVaiTro): bool
     {
-        if ($this->vai_tro === $maVaiTro) {
-            return true;
-        }
-
         return in_array($maVaiTro, $this->danhSachMaVaiTroRbac(), true);
     }
 
@@ -215,11 +236,15 @@ class User extends Authenticatable
     /** @return array<int, int> */
     public function phamViKhoaIds(): array
     {
-        if (! Schema::hasTable('user_role')) {
-            return [];
+        if ($this->memoPhamViKhoaIds !== null) {
+            return $this->memoPhamViKhoaIds;
         }
 
-        return Cache::remember("rbac:user:{$this->id}:khoa_ids", 600, function (): array {
+        if (! self::coBangRbac('user_role')) {
+            return $this->memoPhamViKhoaIds = [];
+        }
+
+        return $this->memoPhamViKhoaIds = Cache::remember("rbac:user:{$this->id}:khoa_ids", 600, function (): array {
             return DB::table('user_role')
                 ->where('user_id', $this->id)
                 ->whereNotNull('khoa_id')
@@ -232,6 +257,9 @@ class User extends Authenticatable
 
     public function xoaCacheQuyen(): void
     {
+        $this->memoVaiTroRbac = null;
+        $this->memoQuyenRbac = null;
+        $this->memoPhamViKhoaIds = null;
         Cache::forget("rbac:user:{$this->id}:permissions");
         Cache::forget("rbac:user:{$this->id}:khoa_ids");
         Cache::forget("rbac:user:{$this->id}:roles");
@@ -291,18 +319,17 @@ class User extends Authenticatable
 
     public function laAdmin(): bool
     {
-        return $this->vai_tro === self::ADMIN
-            || in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true);
+        return in_array(Role::ADMIN, $this->danhSachMaVaiTroRbac(), true);
     }
 
     public function laGiangVien(): bool
     {
-        return $this->vai_tro === self::GIANG_VIEN;
+        return in_array(self::GIANG_VIEN, $this->danhSachMaVaiTroRbac(), true);
     }
 
     public function laSinhVien(): bool
     {
-        return $this->vai_tro === self::SINH_VIEN;
+        return in_array(self::SINH_VIEN, $this->danhSachMaVaiTroRbac(), true);
     }
 
     public function tenVaiTro(): string
